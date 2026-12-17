@@ -142,6 +142,8 @@ public partial class IslandWindow : Window
     {
         var now = DateTime.UtcNow;
         var v = Machine.Current(now);
+        // İçeri çekilmiş görünüm: fare üstünde değilse ince çizgi olarak çiz, üstüne gelince asıl görünüm açılır.
+        if (v.Tucked && !_hovered) v = v with { Kind = IslandViewKind.Idle, Secondary = null };
         bool kindChanged = v.Kind != _view.Kind;
         _view = v;
 

@@ -16,6 +16,8 @@ Windows 11 için ekranın üst ortasında duran, iPhone'daki **Dynamic Island** 
 | Şarj takıldı / çıkarıldı | 3 saniye pil yüzdesi. |
 
 Aynı anda birden fazla şey olursa sıra: ses/parlaklık → pil → yapay zeka → müzik.
+Müzik ve çalışan yapay zeka yeni bir olayda (müzik başladı, şarkı değişti, durum değişti) 5 saniye görünür, sonra ada
+ince bir çizgiye çekilir; fareyle üstüne gelince açılır. Onay bekleyen ya da biten yapay zeka çekilmez.
 Tam ekran oyun, video ya da sunum açıkken ada kendini gizler.
 
 ## Token çubuğu

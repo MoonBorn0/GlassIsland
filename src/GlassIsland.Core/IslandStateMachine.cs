@@ -19,7 +19,8 @@ public record IslandView(
     IslandSecondary? Secondary = null,
     IReadOnlyList<SourceLimits>? Limits = null,
     IReadOnlyList<SourceUsage>? Usage = null,
-    SystemStats? System = null);
+    SystemStats? System = null,
+    bool Tucked = false);
 
 /// <summary>Adada o an neyin görüneceğine karar verir. Öncelik: Level > Battery > Ai > Media > Idle.</summary>
 public sealed class IslandStateMachine
@@ -31,6 +32,10 @@ public sealed class IslandStateMachine
     public static readonly TimeSpan AiRunningTimeout = TimeSpan.FromMinutes(10);
 
     MediaInfo? _media;
+    DateTime _mediaShowUntil, _aiShowUntil;
+
+    /// <summary>Yeni bir olay (müzik başladı, şarkı değişti, AI durumu değişti) bu kadar görünür, sonra ada içeri çekilir.</summary>
+    public static readonly TimeSpan PeekDuration = TimeSpan.FromSeconds(5);
     readonly Dictionary<string, AiStatus> _ai = new(StringComparer.OrdinalIgnoreCase);
     (LevelKind Kind, double Value, DateTime Until)? _level;
     (int Percent, bool Charging, DateTime Until)? _battery;
@@ -38,9 +43,19 @@ public sealed class IslandStateMachine
     readonly Dictionary<string, SourceUsage> _usage = new(StringComparer.OrdinalIgnoreCase);
     SystemStats? _system;
 
-    public void SetMedia(MediaInfo? media) => _media = media;
+    public void SetMedia(MediaInfo? media, DateTime? now = null)
+    {
+        if (media != null && (_media == null || _media.Title != media.Title || (!_media.IsPlaying && media.IsPlaying)))
+            _mediaShowUntil = (now ?? DateTime.UtcNow) + PeekDuration;
+        _media = media;
+    }
     /// <summary>Her kaynak (Claude, Codex, ...) kendi durumunu tutar; biri diğerini ezmez.</summary>
-    public void SetAi(AiStatus status) => _ai[status.Source] = status;
+    public void SetAi(AiStatus status, DateTime? now = null)
+    {
+        if (!_ai.TryGetValue(status.Source, out var old) || old.State != status.State)
+            _aiShowUntil = (now ?? DateTime.UtcNow) + PeekDuration;
+        _ai[status.Source] = status;
+    }
 
     /// <summary>Kaynağın son bilinen abonelik limitleri (her görünüme eklenir; süresi geçen pencereler düşer).</summary>
     public void SetLimits(SourceLimits limits) => _limits[limits.Source] = limits;
@@ -61,8 +76,21 @@ public sealed class IslandStateMachine
         var limits = _limits.Values.Select(l => l.Live(now)).OfType<SourceLimits>()
                                    .OrderBy(l => l.Source, StringComparer.OrdinalIgnoreCase).ToList();
         var usage = _usage.Values.OrderBy(u => u.Source, StringComparer.OrdinalIgnoreCase).ToList();
-        return Pick(now) with { Limits = limits, Usage = usage, System = _system };
+        var view = Pick(now) with { Limits = limits, Usage = usage, System = _system };
+        return view with { Tucked = ShouldTuck(view, now) };
     }
+
+    /// <summary>
+    /// Müzik ve çalışan AI, ilk 5 saniyeden sonra içeri çekilir (fareyle üstüne gelince açılır).
+    /// Onay bekleyen AI, biten/hatalı AI, ses ve pil hiç çekilmez.
+    /// </summary>
+    bool ShouldTuck(IslandView v, DateTime now) => v.Kind switch
+    {
+        IslandViewKind.Media => now >= _mediaShowUntil,
+        IslandViewKind.Ai => v.Ai?.State == AiState.Running && now >= _aiShowUntil
+                             && v.Secondary?.Ai?.State != AiState.Waiting,
+        _ => false,
+    };
 
     IslandView Pick(DateTime now)
     {
