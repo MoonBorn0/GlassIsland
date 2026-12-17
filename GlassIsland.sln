@@ -1,0 +1,36 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{94D435FC-19FE-4C99-B83E-2B293288DF62}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GlassIsland.Core", "src\GlassIsland.Core\GlassIsland.Core.csproj", "{39B2938F-992D-4D11-B66C-7392289290C1}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{85EAC6AD-2AD7-48A0-AC74-E77D2BB84D1E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GlassIsland.Core.Tests", "tests\GlassIsland.Core.Tests\GlassIsland.Core.Tests.csproj", "{D55AFA7B-078F-4944-9D70-F5FDA5C5D229}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{39B2938F-992D-4D11-B66C-7392289290C1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{39B2938F-992D-4D11-B66C-7392289290C1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{39B2938F-992D-4D11-B66C-7392289290C1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{39B2938F-992D-4D11-B66C-7392289290C1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D55AFA7B-078F-4944-9D70-F5FDA5C5D229}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D55AFA7B-078F-4944-9D70-F5FDA5C5D229}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D55AFA7B-078F-4944-9D70-F5FDA5C5D229}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D55AFA7B-078F-4944-9D70-F5FDA5C5D229}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{39B2938F-992D-4D11-B66C-7392289290C1} = {94D435FC-19FE-4C99-B83E-2B293288DF62}
+		{D55AFA7B-078F-4944-9D70-F5FDA5C5D229} = {85EAC6AD-2AD7-48A0-AC74-E77D2BB84D1E}
+	EndGlobalSection
+EndGlobal
