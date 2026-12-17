@@ -36,6 +36,8 @@ public partial class IslandWindow : Window
     public event Action? PreviousRequested;
     /// <summary>Kullanıcı adadaki yapay zeka durumuna tıkladı (ör. Claude penceresini öne getirmek için).</summary>
     public event Action<AiStatus>? AiActivated;
+    /// <summary>Adadaki ayarlar panelinden bir ayar değişti (uygulama kaydeder ve tepsi menüsünü günceller).</summary>
+    public event Action<AppSettings>? SettingsChanged;
 
     AppSettings _settings;
     IntPtr _hwnd;

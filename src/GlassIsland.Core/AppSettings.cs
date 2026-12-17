@@ -2,12 +2,20 @@ using System.Text.Json;
 
 namespace GlassIsland.Core;
 
+/// <summary>Halkaların altında ne yazacağı.</summary>
+public enum RingDisplay { Percent, Tokens, Cost }
+
+/// <summary>Token / maliyet özetinin kapsadığı dönem (bugün, son 7 gün, son 30 gün).</summary>
+public enum UsagePeriod { Today, Week, Month }
+
 public sealed record AppSettings
 {
     public bool Acrylic { get; set; } = true;
     public bool LightGlass { get; set; }
     public bool HideNativeOsd { get; set; }
     public bool StartWithWindows { get; set; }
+    public RingDisplay RingDisplay { get; set; } = RingDisplay.Percent;
+    public UsagePeriod Period { get; set; } = UsagePeriod.Today;
 
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GlassIsland", "settings.json");

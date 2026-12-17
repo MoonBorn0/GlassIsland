@@ -17,7 +17,9 @@ public record IslandView(
     double Value = 0,
     bool Charging = false,
     IslandSecondary? Secondary = null,
-    IReadOnlyList<SourceLimits>? Limits = null);
+    IReadOnlyList<SourceLimits>? Limits = null,
+    IReadOnlyList<SourceUsage>? Usage = null,
+    SystemStats? System = null);
 
 /// <summary>Adada o an neyin görüneceğine karar verir. Öncelik: Level > Battery > Ai > Media > Idle.</summary>
 public sealed class IslandStateMachine
@@ -33,6 +35,8 @@ public sealed class IslandStateMachine
     (LevelKind Kind, double Value, DateTime Until)? _level;
     (int Percent, bool Charging, DateTime Until)? _battery;
     readonly Dictionary<string, SourceLimits> _limits = new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string, SourceUsage> _usage = new(StringComparer.OrdinalIgnoreCase);
+    SystemStats? _system;
 
     public void SetMedia(MediaInfo? media) => _media = media;
     /// <summary>Her kaynak (Claude, Codex, ...) kendi durumunu tutar; biri diğerini ezmez.</summary>
@@ -40,6 +44,11 @@ public sealed class IslandStateMachine
 
     /// <summary>Kaynağın son bilinen abonelik limitleri (her görünüme eklenir; süresi geçen pencereler düşer).</summary>
     public void SetLimits(SourceLimits limits) => _limits[limits.Source] = limits;
+
+    /// <summary>Kaynağın dönem kullanım özeti (bugün / 7 gün / 30 gün).</summary>
+    public void SetUsage(SourceUsage usage) => _usage[usage.Source] = usage;
+
+    public void SetSystemStats(SystemStats stats) => _system = stats;
 
     public void ShowLevel(LevelKind kind, double value, DateTime now) =>
         _level = (kind, Math.Clamp(value, 0, 1), now + LevelDuration);
@@ -51,7 +60,8 @@ public sealed class IslandStateMachine
     {
         var limits = _limits.Values.Select(l => l.Live(now)).OfType<SourceLimits>()
                                    .OrderBy(l => l.Source, StringComparer.OrdinalIgnoreCase).ToList();
-        return Pick(now) with { Limits = limits };
+        var usage = _usage.Values.OrderBy(u => u.Source, StringComparer.OrdinalIgnoreCase).ToList();
+        return Pick(now) with { Limits = limits, Usage = usage, System = _system };
     }
 
     IslandView Pick(DateTime now)
