@@ -29,7 +29,9 @@ public partial class DockWindow : Window
     const double IconSize = 36.0;
 
     static readonly CultureInfo TrCulture = CultureInfo.GetCultureInfo("tr-TR");
-    static readonly Duration HoverAnimDuration = new(TimeSpan.FromMilliseconds(110));
+    static readonly Duration HoverAnimDuration = new(TimeSpan.FromMilliseconds(140));
+    // Üstüne gelinen simge büyüyüp yukarı kalkar; dock şeridinin (56 px) içinde kalacak kadar.
+    const double HoverScale = 1.22, HoverLift = -5.0;
     static readonly Duration PressAnimDuration = new(TimeSpan.FromMilliseconds(70));
     static readonly CubicEase EaseOut = FrozenEase();
 
@@ -314,7 +316,7 @@ public partial class DockWindow : Window
         Resources["DockTooltipBorder"] = light ? LightTooltipBorder : DarkTooltipBorder;
         Resources["DockTooltipFg"] = primaryFg;
 
-        StartIconPath.Fill = light ? SourceIcons.DockStartLightBrush : SourceIcons.OtherBrush;
+        StartIconPath.Fill = SourceIcons.DockStartBrush;
         LeftDivider.Background = dividerBrush;
         RightDivider.Background = dividerBrush;
         DateText.Foreground = mutedFg;
@@ -421,8 +423,14 @@ public partial class DockWindow : Window
         if (bat is int pct)
         {
             BatteryPanel.Visibility = Visibility.Visible;
-            BatteryGlyph.Text = status.Charging ? "\uEA93" : BatteryLevelGlyph(pct);
-            BatteryGlyph.Foreground = status.Charging ? chargingFg : pct <= 20 ? dangerFg : primaryFg;
+            var levelFg = status.Charging ? chargingFg : pct <= 20 ? dangerFg : primaryFg;
+            BatteryBody.BorderBrush = primaryFg;
+            BatteryNub.Background = primaryFg;
+            BatteryFill.Background = levelFg;
+            BatteryFill.Width = (26 - 2 * 1.6 - 2 * 1.6) * Math.Max(pct, 8) / 100.0;
+            // Şarjda: dolu çubuğun üstünde şimşek (zemin rengiyle oyulmuş görünür).
+            BatteryGlyph.Visibility = status.Charging ? Visibility.Visible : Visibility.Collapsed;
+            BatteryGlyph.Foreground = light ? Brushes.White : Brushes.Black;
             BatteryPercentText.Text = $"%{pct}";
             BatteryPercentText.Foreground = !status.Charging && pct <= 20 ? dangerFg : primaryFg;
         }
@@ -441,12 +449,6 @@ public partial class DockWindow : Window
         bool hasBattery = BatteryPanel.Visibility == Visibility.Visible;
         if (animateWidthOnChange && (hadBattery != hasBattery))
             SetTargetWidth(ComputeTargetWidth());
-    }
-
-    static string BatteryLevelGlyph(int percent)
-    {
-        int step = Math.Clamp((percent + 5) / 10, 0, 10);
-        return ((char)(0xE850 + step)).ToString();
     }
 
     void RefreshItems(bool animateWidth)
@@ -636,16 +638,21 @@ public partial class DockWindow : Window
             indicatorPrimary,
             indicatorSecondary);
 
-        button.MouseEnter += (_, _) => AnimateTileIcon(visual, 1.08, -1.5, HoverAnimDuration);
+        button.MouseEnter += (_, _) =>
+        {
+            Panel.SetZIndex(button, 1); // büyüyen simge komşularının üstünde çizilsin
+            AnimateTileIcon(visual, HoverScale, HoverLift, HoverAnimDuration);
+        };
         button.MouseLeave += (_, _) =>
         {
+            Panel.SetZIndex(button, 0);
             visual.MiddlePressed = false;
             AnimateTileIcon(visual, 1.0, 0.0, HoverAnimDuration);
         };
         button.PreviewMouseLeftButtonDown += (_, _) => AnimateTileIcon(visual, 0.95, 0.5, PressAnimDuration);
         button.PreviewMouseLeftButtonUp += (_, _) =>
         {
-            if (button.IsMouseOver) AnimateTileIcon(visual, 1.08, -1.5, HoverAnimDuration);
+            if (button.IsMouseOver) AnimateTileIcon(visual, HoverScale, HoverLift, HoverAnimDuration);
             else AnimateTileIcon(visual, 1.0, 0.0, HoverAnimDuration);
         };
 

@@ -152,17 +152,27 @@ internal static class SourceIcons
         return geo;
     }
 
+    /// <summary>Başlat: dört mavi kare, aralarında ince boşluk (Windows 11 başlat düğmesi gibi).</summary>
     static Geometry BuildDockStartGeometry()
     {
-        const double size = 5.8;
-        const double radius = 1.9;
+        const double size = 7.4, gap = 1.2, radius = 0.6;
         var group = new GeometryGroup();
-        group.Children.Add(new RectangleGeometry(new Rect(1.2, 1.2, size, size), radius, radius));
-        group.Children.Add(new RectangleGeometry(new Rect(9.0, 1.2, size, size), radius, radius));
-        group.Children.Add(new RectangleGeometry(new Rect(1.2, 9.0, size, size), radius, radius));
-        group.Children.Add(new RectangleGeometry(new Rect(9.0, 9.0, size, size), radius, radius));
+        group.Children.Add(new RectangleGeometry(new Rect(0, 0, size, size), radius, radius));
+        group.Children.Add(new RectangleGeometry(new Rect(size + gap, 0, size, size), radius, radius));
+        group.Children.Add(new RectangleGeometry(new Rect(0, size + gap, size, size), radius, radius));
+        group.Children.Add(new RectangleGeometry(new Rect(size + gap, size + gap, size, size), radius, radius));
         group.Freeze();
         return group;
+    }
+
+    /// <summary>Başlat düğmesi dolgusu: açık maviden koyu maviye çapraz geçiş.</summary>
+    public static Brush DockStartBrush { get; } = BuildDockStartBrush();
+
+    static Brush BuildDockStartBrush()
+    {
+        var b = new LinearGradientBrush(Color.FromRgb(0x4C, 0xC2, 0xFF), Color.FromRgb(0x00, 0x67, 0xC0), new Point(0, 0), new Point(1, 1));
+        b.Freeze();
+        return b;
     }
 
     static SolidColorBrush Frozen(Color c)
