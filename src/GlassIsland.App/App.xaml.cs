@@ -12,6 +12,7 @@ public partial class App : System.Windows.Application
     TrayIcon? _tray;
     IslandWindow? _window;
     SidebarWindow? _sidebar;
+    LauncherWindow? _launcher;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -24,6 +25,7 @@ public partial class App : System.Windows.Application
         var settings = AppSettings.Load(AppSettings.DefaultPath);
         _window = new IslandWindow(settings);
         _sidebar = new SidebarWindow(_window.Machine, settings);
+        _launcher = new LauncherWindow(_window, settings, new Launcher.LauncherBackend());
         bool startup = settings.StartWithWindows;
         void Apply(AppSettings s)
         {
@@ -39,6 +41,7 @@ public partial class App : System.Windows.Application
             }
             _window.ApplySettings(s);
             _sidebar.ApplySettings(s);
+            _launcher.ApplySettings(s);
         }
         _sidebar.SettingsChanged += Apply;
         _window.Show();
@@ -47,8 +50,8 @@ public partial class App : System.Windows.Application
         StartServices(settings);
     }
 
-    partial void StartServicesCore(AppSettings settings, IslandWindow window, SidebarWindow sidebar);
-    void StartServices(AppSettings settings) => StartServicesCore(settings, _window!, _sidebar!);
+    partial void StartServicesCore(AppSettings settings, IslandWindow window, SidebarWindow sidebar, LauncherWindow launcher);
+    void StartServices(AppSettings settings) => StartServicesCore(settings, _window!, _sidebar!, _launcher!);
     partial void StopServices();
 
     protected override void OnExit(ExitEventArgs e)

@@ -32,6 +32,14 @@ public partial class IslandWindow : Window
     public event Action? PlayPauseRequested;
     public event Action? NextRequested;
     public event Action? PreviousRequested;
+
+    // Başlatıcının medya düğmeleri aynı olayları kullanır.
+    public void RequestPlayPause() => PlayPauseRequested?.Invoke();
+    public void RequestNext() => NextRequested?.Invoke();
+    public void RequestPrevious() => PreviousRequested?.Invoke();
+
+    /// <summary>Çalan medyanın kapak resmi (yoksa null).</summary>
+    public BitmapSource? Artwork { get; private set; }
     /// <summary>Kullanıcı adadaki yapay zeka durumuna tıkladı (ör. Claude penceresini öne getirmek için).</summary>
     public event Action<AiStatus>? AiActivated;
 
@@ -348,6 +356,7 @@ public partial class IslandWindow : Window
 
     public void SetArtwork(BitmapSource? image)
     {
+        Artwork = image;
         Brush? brush = image == null ? null : new ImageBrush(image) { Stretch = Stretch.UniformToFill };
         ArtSmall.Background = brush;
         ArtLarge.Background = brush;
