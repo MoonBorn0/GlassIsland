@@ -13,6 +13,9 @@ public partial class App : System.Windows.Application
     IslandWindow? _window;
     SidebarWindow? _sidebar;
     LauncherWindow? _launcher;
+    DockWindow? _dock;
+    Dock.DockBackend? _dockBackend;
+    Services.TaskbarTintService? _taskbarTint;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -26,6 +29,9 @@ public partial class App : System.Windows.Application
         _window = new IslandWindow(settings);
         _sidebar = new SidebarWindow(_window.Machine, settings);
         _launcher = new LauncherWindow(_window, settings, new Launcher.LauncherBackend());
+        _dockBackend = new Dock.DockBackend();
+        _dock = new DockWindow(settings, _dockBackend);
+        _taskbarTint = new Services.TaskbarTintService(settings, Dispatcher);
         bool startup = settings.StartWithWindows;
         void Apply(AppSettings s)
         {
@@ -42,21 +48,27 @@ public partial class App : System.Windows.Application
             _window.ApplySettings(s);
             _sidebar.ApplySettings(s);
             _launcher.ApplySettings(s);
+            _dock.ApplySettings(s);
+            _taskbarTint.ApplySettings(s);
         }
         _sidebar.SettingsChanged += Apply;
         _window.Show();
         _sidebar.Show();
+        _dock.Show();
+        _taskbarTint.Start();
         _tray = new TrayIcon(settings, Apply, () => Shutdown(), _launcher.Toggle);
         StartServices(settings);
     }
 
-    partial void StartServicesCore(AppSettings settings, IslandWindow window, SidebarWindow sidebar, LauncherWindow launcher);
-    void StartServices(AppSettings settings) => StartServicesCore(settings, _window!, _sidebar!, _launcher!);
+    partial void StartServicesCore(AppSettings settings, IslandWindow window, SidebarWindow sidebar, LauncherWindow launcher, DockWindow dock);
+    void StartServices(AppSettings settings) => StartServicesCore(settings, _window!, _sidebar!, _launcher!, _dock!);
     partial void StopServices();
 
     protected override void OnExit(ExitEventArgs e)
     {
         StopServices();
+        _taskbarTint?.Dispose();
+        _dockBackend?.Dispose();
         _tray?.Dispose();
         _single?.Dispose();
         base.OnExit(e);

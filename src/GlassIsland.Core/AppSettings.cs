@@ -18,6 +18,10 @@ public sealed record AppSettings
     public UsagePeriod Period { get; set; } = UsagePeriod.Today;
     /// <summary>Sağ kenardaki token çubuğu kapanmadan açık kalsın.</summary>
     public bool SidebarPinned { get; set; }
+    /// <summary>Windows görev çubuğunun arka planını GlassIsland camıyla boya.</summary>
+    public bool TaskbarTint { get; set; }
+    /// <summary>Altta GlassIsland dock'u göster; Windows görev çubuğu otomatik gizlenir.</summary>
+    public bool Dock { get; set; }
 
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GlassIsland", "settings.json");
