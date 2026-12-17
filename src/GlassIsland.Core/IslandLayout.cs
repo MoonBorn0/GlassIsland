@@ -28,14 +28,8 @@ public static class IslandLayout
     {
         if (secondary == null) return 0;
         if (secondary.Ai != null || secondary.Media != null) return BubbleSize;
-        if (secondary.Limits is { Count: > 0 } limits)
-        {
-            int count = 0;
-            for (int i = 0; i < limits.Count && count < MaxLimitBubbleCount; i++)
-                if (limits[i].Primary != null) count++;
-            return LimitsBubbleWidth(count);
-        }
-        return 0;
+        int count = (secondary.Limits?.Count(l => l.Primary != null) ?? 0) + (secondary.Usage?.Count ?? 0);
+        return LimitsBubbleWidth(Math.Min(count, MaxLimitBubbleCount));
     }
 
     public static (double Width, double Height) SizeFor(IslandViewKind kind, bool hovered) => kind switch

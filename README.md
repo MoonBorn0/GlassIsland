@@ -45,10 +45,14 @@ Ayarlar `%APPDATA%\GlassIsland\settings.json` dosyasında tutulur.
 ## Limitler
 
 GlassIsland, Codex limitlerini oturum kayıtlarından otomatik olarak okur.
-GlassIsland, Claude limitlerini yalnızca terminaldeki `claude` oturumlarının durum satırından alır.
-Masaüstü uygulaması durum satırını çalıştırmaz.
-Durum satırını eklemek için bildirim alanından **Claude Code kancalarını kur** seçeneğini kullanın.
-Mevcut özel durum satırınız varsa GlassIsland onu değiştirmez.
+GlassIsland, Claude limitlerini 3 dakikada bir Claude Code'un `/usage` ekranının kullandığı
+`api.anthropic.com/api/oauth/usage` adresinden okur. Bunun için `.claude\.credentials.json` içindeki
+giriş anahtarını kullanır; anahtar yalnızca Anthropic'e gönderilir. Bu adres belgelenmemiştir ve ileride değişebilir.
+Anahtar yoksa ya da istek başarısız olursa terminaldeki `claude` oturumlarının durum satırı yedek olarak kullanılır
+(bildirim alanından **Claude Code kancalarını kur**; mevcut özel durum satırınız varsa GlassIsland onu değiştirmez).
+
+Müzik ya da video çalarken adanın yanındaki küçük baloncukta her kaynağın kalan limit yüzdesi görünür.
+Limit bilgisi olmayan kaynaklarda (örneğin Gemini) bugünkü token sayısı gösterilir.
 
 ## Claude Code nasıl algılanıyor?
 

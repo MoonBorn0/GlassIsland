@@ -185,6 +185,25 @@ public sealed class LimitRing : Grid
         _value.Visibility = Visibility.Visible;
     }
 
+    /// <summary>Limit bilgisi olmayan kaynak: yay yok, iz kaynak renginde soluk, ortada kısa token sayısı.</summary>
+    public void UpdateTokens(string source, string text, bool lightGlass)
+    {
+        string key = $"T|{source}|{text}|{(lightGlass ? 1 : 0)}|{_ringSize:0.##}|{_strokeThickness:0.##}";
+        if (key == _lastKey) return;
+        _lastKey = key;
+
+        var track = SourceIcons.BrushFor(source).Clone();
+        track.Opacity = 0.45;
+        track.Freeze();
+        _track.Stroke = track;
+        _arc.Data = null;
+        _icon.Visibility = Visibility.Collapsed;
+        _initial.Visibility = Visibility.Collapsed;
+        _value.Text = text;
+        _value.FontSize = text.Length >= 4 ? 7.5 : 8.5;
+        _value.Visibility = Visibility.Visible;
+    }
+
     public static Brush BrushFor(string source, double usedPercent) =>
         usedPercent >= 90.0 ? DangerBrush : SourceIcons.BrushFor(source);
 

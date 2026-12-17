@@ -22,7 +22,8 @@ public partial class App
         var server = new StatusServer(window, claude);
         var usage = new UsageService(window);
         var stats = new SystemStatsService(window);
-        _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, cli, server, usage, stats });
+        var claudeLimits = new ClaudeLimitsService(window);
+        _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, cli, server, usage, stats, claudeLimits });
         window.AiActivated += status =>
         {
             if (status.Source != "Claude") return;
@@ -46,6 +47,7 @@ public partial class App
         server.Start();
         usage.Start();
         stats.Start();
+        claudeLimits.Start();
     }
 
     partial void StopServices()

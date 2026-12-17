@@ -7,8 +7,10 @@ public enum LevelKind { Volume, Brightness }
 public enum IslandViewKind { Idle, Media, Ai, Battery, Level }
 
 /// <summary>Ana görünümün yanında küçük baloncukta gösterilen ikinci etkinlik (müzik ya da başka bir yapay zeka).</summary>
-/// <summary>Limits: müzik/video çalarken yanda gösterilen kalan limit halkaları.</summary>
-public record IslandSecondary(MediaInfo? Media = null, AiStatus? Ai = null, IReadOnlyList<SourceLimits>? Limits = null);
+/// <summary>Limits: müzik/video çalarken yanda gösterilen kalan limit halkaları.
+/// Usage: limit bilgisi olmayan kaynaklar (bugünkü token ile gösterilir).</summary>
+public record IslandSecondary(MediaInfo? Media = null, AiStatus? Ai = null, IReadOnlyList<SourceLimits>? Limits = null,
+                              IReadOnlyList<SourceUsage>? Usage = null);
 
 public record IslandView(
     IslandViewKind Kind,
@@ -64,8 +66,14 @@ public sealed class IslandStateMachine
         var usage = _usage.Values.OrderBy(u => u.Source, StringComparer.OrdinalIgnoreCase).ToList();
         var view = Pick(now) with { Limits = limits, Usage = usage, System = _system };
         // Müzik/video çalarken bile limitler yanda küçük bir baloncukta görünsün.
-        if (view.Kind == IslandViewKind.Media && limits.Count > 0)
-            view = view with { Secondary = new IslandSecondary(Limits: limits) };
+        if (view.Kind == IslandViewKind.Media)
+        {
+            var noLimit = usage.Where(u => u.Today.Tokens > 0 &&
+                                           !limits.Any(l => string.Equals(l.Source, u.Source, StringComparison.OrdinalIgnoreCase)))
+                               .ToList();
+            if (limits.Count > 0 || noLimit.Count > 0)
+                view = view with { Secondary = new IslandSecondary(Limits: limits, Usage: noLimit) };
+        }
         return view;
     }
 

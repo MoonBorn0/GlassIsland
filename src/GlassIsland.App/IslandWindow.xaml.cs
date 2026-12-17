@@ -781,14 +781,14 @@ public partial class IslandWindow : Window
             return false;
         }
 
-        if (secondary.Limits is { Count: > 0 } limits)
+        if (secondary.Limits is { Count: > 0 } || secondary.Usage is { Count: > 0 })
         {
-            var active = new List<SourceLimits>(IslandLayout.MaxLimitBubbleCount);
-            for (int i = 0; i < limits.Count && active.Count < IslandLayout.MaxLimitBubbleCount; i++)
-            {
-                if (limits[i].Primary != null)
-                    active.Add(limits[i]);
-            }
+            // Limiti olanlar yüzdeyle, limiti bilinmeyenler bugünkü tokenle; kaynak adına göre sıralı.
+            var active = new List<(string Source, SourceLimits? Limit, SourceUsage? Usage)>();
+            foreach (var l in secondary.Limits ?? []) if (l.Primary != null) active.Add((l.Source, l, null));
+            foreach (var u in secondary.Usage ?? []) active.Add((u.Source, null, u));
+            active.Sort((a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Source, b.Source));
+            if (active.Count > IslandLayout.MaxLimitBubbleCount) active.RemoveRange(IslandLayout.MaxLimitBubbleCount, active.Count - IslandLayout.MaxLimitBubbleCount);
 
             if (active.Count > 0)
             {
@@ -811,7 +811,7 @@ public partial class IslandWindow : Window
         return false;
     }
 
-    void ApplyBubbleLimits(List<SourceLimits> active, DateTime now)
+    void ApplyBubbleLimits(List<(string Source, SourceLimits? Limit, SourceUsage? Usage)> active, DateTime now)
     {
         bool match = _bubbleLimitRings.Count == active.Count;
         if (match)
@@ -844,11 +844,20 @@ public partial class IslandWindow : Window
 
         for (int i = 0; i < active.Count; i++)
         {
-            var limit = active[i];
-            double remaining = limit.Primary!.RemainingPercent;
             var ring = _bubbleLimitRings[i].Ring;
-            ring.UpdateRemaining(limit.Source, remaining, _settings.LightGlass);
-            string tip = $"{limit.Source}: kalan {LimitFormatter.Percent(remaining)} · {LimitFormatter.Summary(limit, now)}";
+            string tip;
+            if (active[i].Limit is { } limit)
+            {
+                double remaining = limit.Primary!.RemainingPercent;
+                ring.UpdateRemaining(limit.Source, remaining, _settings.LightGlass);
+                tip = $"{limit.Source}: kalan {LimitFormatter.Percent(remaining)} · {LimitFormatter.Summary(limit, now)}";
+            }
+            else
+            {
+                var usage = active[i].Usage!;
+                ring.UpdateTokens(usage.Source, TokenFormatter.Compact(usage.Today.Tokens), _settings.LightGlass);
+                tip = $"{usage.Source}: bugün {TokenFormatter.Format(usage.Today.Tokens)} token (limit bilgisi yok)";
+            }
             if (!string.Equals(ring.ToolTip as string, tip, StringComparison.Ordinal))
                 ring.ToolTip = tip;
         }
