@@ -1,22 +1,38 @@
 <Window x:Class="GlassIsland.App.IslandWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:GlassIsland.App"
         Title="GlassIsland" Width="380" Height="150"
         WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="False"
         Background="Transparent" Topmost="True" ShowInTaskbar="False" ShowActivated="False"
         Foreground="#F5F7FF" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
     <Canvas>
-        <Grid x:Name="Island" Canvas.Left="130" Canvas.Top="4"
-              Width="120" Height="32" MouseEnter="Island_MouseEnter" MouseLeave="Island_MouseLeave"
+        <!-- Tekleşik ada + baloncuk (metaball) cam katmanları: dolgu, üst parlama, kenar ışığı ve boş ince çizgi -->
+        <Path x:Name="ShapeFill" Fill="#D80E0F14" IsHitTestVisible="False"/>
+        <Path x:Name="ShapeSheen" Fill="{StaticResource GlassSheenBrush}" IsHitTestVisible="False"/>
+        <Path x:Name="ShapeRim" Stroke="{StaticResource GlassRimBrush}" StrokeThickness="2" IsHitTestVisible="False"/>
+        <Path x:Name="HairlineFill" Fill="{StaticResource HairlineDarkBrush}" IsHitTestVisible="False" Visibility="Collapsed"/>
+
+        <!-- Boşta ince çizginin üst kenardaki görünmez fare yakalama alanı -->
+        <Border x:Name="IdleHoverZone" Canvas.Left="130" Canvas.Top="0"
+                Width="120" Height="14" Background="#01000000" Visibility="Collapsed"
+                MouseEnter="IdleHoverZone_MouseEnter"/>
+
+        <Grid x:Name="Island" Canvas.Left="172" Canvas.Top="4"
+              Width="36" Height="6" Background="Transparent"
+              MouseEnter="Island_MouseEnter" MouseLeave="Island_MouseLeave"
               MouseLeftButtonUp="Island_MouseLeftButtonUp">
 
-            <!-- Cam katmanları: renk tonu, üst parlama, kenar ışığı -->
-            <Border x:Name="Fill" CornerRadius="16" Background="#A0101016"/>
-            <Border x:Name="Sheen" CornerRadius="16" Background="{StaticResource GlassSheenBrush}"/>
-            <Border x:Name="Rim" CornerRadius="16" BorderThickness="1" BorderBrush="{StaticResource GlassRimBrush}"/>
-
             <Grid x:Name="Body" Margin="8,0" ClipToBounds="True">
+
+                <!-- Boşta fare üstündeyken: kullanım limitleri özeti -->
+                <Grid x:Name="IdleLimitsPanel" Visibility="Collapsed">
+                    <StackPanel x:Name="IdleLimitsColumns" Orientation="Horizontal"
+                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="IdleEmptyText" Text="Etkinlik yok" Opacity="0.6"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                </Grid>
 
                 <!-- Müzik: küçük -->
                 <Grid x:Name="MediaCompact" Visibility="Collapsed" Height="40" VerticalAlignment="Top">
@@ -92,10 +108,18 @@
                         </Grid>
                         <TextBlock x:Name="AiText" Grid.Column="1" Margin="10,0" VerticalAlignment="Center"
                                    FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock x:Name="AiTokens" Grid.Column="2" Margin="0,0,6,0" VerticalAlignment="Center"
-                                   Foreground="#C9B5FF" FontWeight="SemiBold"/>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,6,0">
+                            <local:LimitRing x:Name="AiLimitRing" RingSize="16" StrokeThickness="2.2"
+                                             VerticalAlignment="Center" Visibility="Collapsed"/>
+                            <TextBlock x:Name="AiTokens" VerticalAlignment="Center"
+                                       Foreground="#C9B5FF" FontWeight="SemiBold"/>
+                        </StackPanel>
                     </Grid>
-                    <TextBlock x:Name="AiDetails" Grid.Row="1" Margin="36,0,6,6" Opacity="0.7" TextWrapping="Wrap"/>
+                    <StackPanel Grid.Row="1" Margin="36,0,6,6">
+                        <TextBlock x:Name="AiDetails" Opacity="0.7" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="AiLimitSummary" Opacity="0.6" FontSize="11.5" Margin="0,2,0,0"
+                                   TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
+                    </StackPanel>
                 </Grid>
 
                 <!-- Ses / parlaklık -->
@@ -135,14 +159,10 @@
             </Grid>
         </Grid>
 
-        <!-- İkinci etkinlik baloncuğu (müzik ya da diğer yapay zeka) -->
+        <!-- İkinci etkinlik baloncuğunun içeriği (arka planı yukarıdaki birleşik şekilden gelir) -->
         <Grid x:Name="Bubble" Canvas.Left="250" Canvas.Top="4"
-              Width="0" Height="0" Visibility="Collapsed" Cursor="Hand"
+              Width="0" Height="0" Background="Transparent" Visibility="Collapsed" Cursor="Hand"
               MouseLeftButtonUp="Bubble_MouseLeftButtonUp">
-            <Border x:Name="BubbleFill" CornerRadius="20" Background="#A0101016"/>
-            <Border x:Name="BubbleSheen" CornerRadius="20" Background="{StaticResource GlassSheenBrush}"/>
-            <Border x:Name="BubbleRim" CornerRadius="20" BorderThickness="1" BorderBrush="{StaticResource GlassRimBrush}"/>
-
             <Grid x:Name="BubbleBody" ClipToBounds="True">
                 <Border x:Name="BubbleMedia" Visibility="Collapsed" Width="28" Height="28" CornerRadius="14" Background="#30FFFFFF">
                     <Grid>

@@ -25,6 +25,8 @@
             <GradientStop Color="#88E09624" Offset="0.5"/>
             <GradientStop Color="#B8D98A1A" Offset="1"/>
         </LinearGradientBrush>
+        <SolidColorBrush x:Key="HairlineDarkBrush" Color="#E6FFFFFF"/>
+        <SolidColorBrush x:Key="HairlineLightBrush" Color="#E61C1E24"/>
         <Style x:Key="GlyphButton" TargetType="Button">
             <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}"/>
             <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>

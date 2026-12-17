@@ -7,6 +7,7 @@ public sealed class CodexTranscript : ITranscript
     public static readonly TimeSpan Timeout = TimeSpan.FromMinutes(2);
     public long Tokens { get; private set; }
     public AiState? State { get; private set; }
+    public SourceLimits? Limits { get; private set; }
     DateTime? _lastLine;
     DateTime? _completed;
     bool _newCompletion;
@@ -35,6 +36,8 @@ public sealed class CodexTranscript : ITranscript
                     _newCompletion = true;
                     break;
                 case "token_count":
+                    if (_lastLine is { } at && payload.Field("rate_limits") is { ValueKind: JsonValueKind.Object } rates)
+                        ReadLimits(rates, at);
                     var usage = payload.Field("info").Field("total_token_usage");
                     if (usage.ValueKind == JsonValueKind.Object)
                         Tokens = usage.Number("input_tokens") - usage.Number("cached_input_tokens") + usage.Number("output_tokens");
@@ -43,6 +46,22 @@ public sealed class CodexTranscript : ITranscript
         }
         catch (JsonException) { }
         catch (InvalidOperationException) { }
+    }
+
+    void ReadLimits(JsonElement rates, DateTime at)
+    {
+        if (Limits != null && at < Limits.UpdatedAt) return;
+        LimitWindow? five = null, week = null;
+        foreach (var item in new[] { rates.Field("primary"), rates.Field("secondary") })
+        {
+            if (item.Window("used_percent") is not { } window) continue;
+            switch (item.Number("window_minutes"))
+            {
+                case 300: five = window; break;
+                case 10080: week = window; break;
+            }
+        }
+        if (five != null || week != null) Limits = new("Codex", five, week, at);
     }
 
     public AiStatus? ReadStatus(DateTime lastWrite, DateTime now)
@@ -82,6 +101,16 @@ public sealed class GeminiTranscript : ITranscript
 
 static class TranscriptFields
 {
+    public static LimitWindow? Window(this JsonElement obj, string percentKey)
+    {
+        if (obj.Field(percentKey) is not { ValueKind: JsonValueKind.Number } p ||
+            !p.TryGetDouble(out var used) || !double.IsFinite(used) || used < 0 ||
+            obj.Field("resets_at") is not { ValueKind: JsonValueKind.Number } r ||
+            !r.TryGetInt64(out var seconds) || seconds < DateTimeOffset.MinValue.ToUnixTimeSeconds() ||
+            seconds > DateTimeOffset.MaxValue.ToUnixTimeSeconds()) return null;
+        return new(used, DateTimeOffset.FromUnixTimeSeconds(seconds).UtcDateTime);
+    }
+
     public static JsonElement Field(this JsonElement obj, string key) =>
         obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(key, out var value) ? value : default;
 

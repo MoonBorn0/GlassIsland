@@ -27,6 +27,30 @@ public record ClaudeHook(string SessionId, string Event, string? TranscriptPath 
     }
 }
 
+public static class ClaudeStatusLine
+{
+    public static string Parse(string json, DateTime now, out SourceLimits? limits)
+    {
+        limits = null;
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            var rates = root.Field("rate_limits");
+            var five = rates.Field("five_hour").Window("used_percentage");
+            var week = rates.Field("seven_day").Window("used_percentage");
+            if (five != null || week != null)
+            {
+                limits = new("Claude", five, week, now);
+                return "Claude " + LimitFormatter.Summary(limits, now);
+            }
+            var model = root.Field("model").Field("display_name");
+            return model.ValueKind == JsonValueKind.String ? model.GetString()!.ReplaceLineEndings(" ") : "";
+        }
+        catch (JsonException) { return ""; }
+    }
+}
+
 public sealed class ClaudeHookTracker
 {
     readonly Dictionary<string, (DateTime Since, string? Path)> _waiting = new();

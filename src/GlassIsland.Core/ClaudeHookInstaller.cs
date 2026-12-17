@@ -6,6 +6,7 @@ namespace GlassIsland.Core;
 public static class ClaudeHookInstaller
 {
     const string Url = "http://localhost:47821/claude-hook";
+    const string StatusUrl = "http://localhost:47821/claude-statusline";
     const string Command = "curl -s -m 2 -X POST -H \"Content-Type: application/json\" --data-binary @- " + Url + " || exit 0";
     static readonly string[] Events = ["Notification", "PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop", "SubagentStop", "SessionEnd"];
     // Kullanıcının dosyasındaki Türkçe karakterler ve && gibi işaretler \uXXXX olarak bozulmasın.
@@ -14,18 +15,33 @@ public static class ClaudeHookInstaller
     static JsonObject Parse(string? json) => string.IsNullOrWhiteSpace(json) ? new JsonObject()
         : JsonNode.Parse(json) as JsonObject ?? throw new JsonException("Claude ayarları bir JSON nesnesi olmalı.");
 
-    static bool Ours(JsonNode? node) => node is JsonObject obj && obj["command"] is JsonValue v
-        && v.TryGetValue<string>(out var command) && command.Contains(Url, StringComparison.Ordinal);
+    static bool UsesUrl(JsonNode? node, string url) => node is JsonObject obj && obj["command"] is JsonValue v
+        && v.TryGetValue<string>(out var command) && command.Contains(url, StringComparison.Ordinal);
+
+    static bool Ours(JsonNode? node) => UsesUrl(node, Url);
 
     static bool ContainsHook(JsonArray groups) =>
         groups.OfType<JsonObject>().Any(g => g["hooks"] is JsonArray commands && commands.Any(Ours));
 
-    public static bool IsInstalled(string? json) => Parse(json)["hooks"] is JsonObject hooks
-        && Events.All(name => hooks[name] is JsonArray groups && ContainsHook(groups));
-
-    public static string Install(string? json)
+    public static bool IsInstalled(string? json)
     {
         var root = Parse(json);
+        return root["statusLine"] != null && root["hooks"] is JsonObject hooks
+            && Events.All(name => hooks[name] is JsonArray groups && ContainsHook(groups));
+    }
+
+    public static string Install(string? json) => Install(json, out _);
+
+    public static string Install(string? json, out bool keptForeignStatusLine)
+    {
+        var root = Parse(json);
+        keptForeignStatusLine = root["statusLine"] != null && !UsesUrl(root["statusLine"], StatusUrl);
+        root["statusLine"] ??= new JsonObject
+        {
+            ["type"] = "command",
+            ["command"] = "curl -s -m 2 -X POST --data-binary @- " + StatusUrl + " || exit 0",
+            ["padding"] = 0
+        };
         if (!root.ContainsKey("hooks")) root.Add("hooks", new JsonObject());
         var hooks = root["hooks"] as JsonObject ?? throw new JsonException("hooks bir nesne olmalı.");
         foreach (var name in Events)
@@ -45,6 +61,7 @@ public static class ClaudeHookInstaller
     public static string Uninstall(string? json)
     {
         var root = Parse(json);
+        if (UsesUrl(root["statusLine"], StatusUrl)) root.Remove("statusLine");
         if (root["hooks"] is JsonObject hooks && hooks.Count > 0)
         {
             foreach (var name in Events)

@@ -81,7 +81,8 @@ internal sealed class TrayIcon : IDisposable
         {
             var path = ClaudeSettings;
             var original = ReadSettings(path);
-            var updated = remove ? ClaudeHookInstaller.Uninstall(original) : ClaudeHookInstaller.Install(original);
+            bool keptForeignStatusLine = false;
+            var updated = remove ? ClaudeHookInstaller.Uninstall(original) : ClaudeHookInstaller.Install(original, out keptForeignStatusLine);
             Directory.CreateDirectory(ClaudeWatcher.ConfigDir);
             var backup = path + ".glassisland.bak";
             if (original != null && !File.Exists(backup)) File.Copy(path, backup);
@@ -93,7 +94,10 @@ internal sealed class TrayIcon : IDisposable
                 File.Move(temp, path, overwrite: original != null);
             }
             finally { File.Delete(temp); }
-            MessageBox.Show(remove ? "Claude Code kancaları kaldırıldı." : "Claude Code kancaları kuruldu.", "GlassIsland");
+            var message = remove ? "Claude Code kancaları kaldırıldı." : "Claude Code kancaları kuruldu.";
+            if (keptForeignStatusLine)
+                message += "\nClaude limitlerini göstermek için GlassIsland durum satırı gerekir. Mevcut durum satırınız değiştirilmedi.";
+            MessageBox.Show(message, "GlassIsland");
         }
         catch (Exception e)
         {

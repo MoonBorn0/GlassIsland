@@ -54,7 +54,7 @@ internal sealed class StatusServer : IDisposable
         {
             var req = ctx.Request;
             string path = req.Url?.AbsolutePath.TrimEnd('/') ?? "";
-            if (req.HttpMethod == "POST" && path is "/status" or "/claude-hook")
+            if (req.HttpMethod == "POST" && path is "/status" or "/claude-hook" or "/claude-statusline")
             {
                 if (req.ContentLength64 > MaxBody) { Reply(ctx, 413, "Gövde çok büyük\n"); return; }
                 string body;
@@ -64,6 +64,14 @@ internal sealed class StatusServer : IDisposable
                     int n = reader.ReadBlock(buf, 0, buf.Length);
                     if (n > MaxBody) { Reply(ctx, 413, "Gövde çok büyük\n"); return; }
                     body = new string(buf, 0, n);
+                }
+                if (path == "/claude-statusline")
+                {
+                    var line = ClaudeStatusLine.Parse(body, DateTime.UtcNow, out var limits);
+                    if (limits != null)
+                        _window.Dispatcher.BeginInvoke(() => { _window.Machine.SetLimits(limits); _window.Refresh(); });
+                    Reply(ctx, 200, line);
+                    return;
                 }
                 if (path == "/claude-hook")
                 {

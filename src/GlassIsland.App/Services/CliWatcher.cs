@@ -12,6 +12,7 @@ internal sealed class CliWatcher(IslandWindow window) : IDisposable
 {
     readonly CliActivityTracker _codex = new("Codex"), _gemini = new("Gemini");
     readonly Dictionary<string, TranscriptFile<CodexTranscript>> _rollouts = new();
+    SourceLimits? _lastLimits;
     readonly Dictionary<string, TranscriptFile<GeminiTranscript>> _conversations = new();
     static readonly string Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
     Timer? _timer;
@@ -50,19 +51,30 @@ internal sealed class CliWatcher(IslandWindow window) : IDisposable
         if (string.IsNullOrWhiteSpace(home)) home = Path.Combine(Home, ".codex");
         var today = now.ToLocalTime().Date;
         var seen = new HashSet<string>();
-        foreach (var day in new[] { today, today.AddDays(-1) })
+        FileInfo? newest = null;
+        for (int i = 0; i < 7; i++)
         {
+            var day = today.AddDays(-i);
             var dir = new DirectoryInfo(Path.Combine(home, "sessions", day.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture)));
             if (!dir.Exists) continue;
             foreach (var file in dir.EnumerateFiles("rollout-*.jsonl"))
             {
-                if (now - file.LastWriteTimeUtc > CodexTranscript.Timeout) continue;
+                if (newest == null || file.LastWriteTimeUtc > newest.LastWriteTimeUtc) newest = file;
+                if (i > 1 || now - file.LastWriteTimeUtc > CodexTranscript.Timeout) continue;
                 seen.Add(file.FullName);
                 var data = Read(file, _rollouts);
                 if (data?.ReadStatus(file.LastWriteTimeUtc, now) is { } status) yield return status;
             }
         }
+        // Codex kapalıyken de yalnızca en son yazılan kaydı izlemeye devam et.
+        if (newest != null && seen.Add(newest.FullName)) Read(newest, _rollouts);
         foreach (var path in _rollouts.Keys.Where(p => !seen.Contains(p))) _rollouts.Remove(path);
+        var limits = _rollouts.Values.Select(r => r.Data.Limits).OfType<SourceLimits>().MaxBy(l => l.UpdatedAt);
+        if (limits != null && limits != _lastLimits && (_lastLimits == null || limits.UpdatedAt >= _lastLimits.UpdatedAt))
+        {
+            _lastLimits = limits;
+            window.Dispatcher.BeginInvoke(() => { window.Machine.SetLimits(limits); window.Refresh(); });
+        }
     }
 
     IEnumerable<AiStatus> GeminiFiles(DateTime now)

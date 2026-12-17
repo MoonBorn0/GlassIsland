@@ -34,6 +34,14 @@ Bildirim alanındaki (saatin yanındaki) simgeye sağ tıklayarak ayarları değ
 
 Ayarlar `%APPDATA%\GlassIsland\settings.json` dosyasında tutulur.
 
+## Limitler
+
+GlassIsland, Codex limitlerini oturum kayıtlarından otomatik olarak okur.
+GlassIsland, Claude limitlerini yalnızca terminaldeki `claude` oturumlarının durum satırından alır.
+Masaüstü uygulaması durum satırını çalıştırmaz.
+Durum satırını eklemek için bildirim alanından **Claude Code kancalarını kur** seçeneğini kullanın.
+Mevcut özel durum satırınız varsa GlassIsland onu değiştirmez.
+
 ## Claude Code nasıl algılanıyor?
 
 Claude Code, konuşma kayıtlarını `%USERPROFILE%\.claude\projects\` altına `.jsonl` dosyaları olarak yazar
