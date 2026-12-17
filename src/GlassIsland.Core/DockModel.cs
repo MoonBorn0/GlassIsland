@@ -39,10 +39,35 @@ public static class DockModel
             groups[i] = groups[i] with { Windows = candidates[0].Windows };
             running.Remove(candidates[0]);
         }
+        // Store sabiti (AUMID "Ad_yayıncı!Uygulama", exe'si yok) ↔ paket klasöründen çalışan pencere
+        // (...\WindowsApps\Ad_sürüm_mimari__yayıncı\...exe). Pencerenin kendi AppID'si farklı olabilir.
+        for (int i = 0; i < groups.Count; i++)
+        {
+            var pin = groups[i].App;
+            if (groups[i].Windows.Count > 0 || PackageFolder(pin.AppId) is not var (name, hash)) continue;
+            var candidates = running.Where(g => g.App.Exe is { } exe
+                && exe.Contains($"\\{name}_", StringComparison.OrdinalIgnoreCase)
+                && exe.Contains($"__{hash}\\", StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (candidates.Length == 0) continue;
+            groups[i] = groups[i] with { Windows = candidates.SelectMany(c => c.Windows).ToArray() };
+            foreach (var c in candidates) running.Remove(c);
+        }
         var order = new Dictionary<string, int>(Match);
         for (int i = 0; i < previous.Count; i++) order.TryAdd(previous[i], i);
         groups.AddRange(running.OrderBy(g => order.GetValueOrDefault(g.App.Id, int.MaxValue)));
         return groups.ToArray();
+    }
+
+    /// <summary>"Claude_pzs8sxrjxfjjc!Claude" → ("Claude", "pzs8sxrjxfjjc"); Store kimliği değilse null.</summary>
+    public static (string Name, string Hash)? PackageFolder(string? appId)
+    {
+        if (appId is null) return null;
+        int bang = appId.IndexOf('!');
+        if (bang <= 0) return null;
+        var family = appId[..bang];
+        int us = family.LastIndexOf('_');
+        if (us <= 0 || us == family.Length - 1) return null;
+        return (family[..us], family[(us + 1)..]);
     }
 
     public static (DockAction Action, int Index) Decide(bool running, bool active, int windowCount, int lastClickedIndex)

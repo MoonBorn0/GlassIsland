@@ -64,6 +64,7 @@ Ayarlar `%APPDATA%\GlassIsland\settings.json` dosyasında tutulur.
 
 ## Limitler
 
+GlassIsland, Antigravity (Gemini) kotasını 5 dakikada bir `agy usage --output-format json` ile okur (5 saatlik ve haftalık).
 GlassIsland, Codex limitlerini oturum kayıtlarından otomatik olarak okur.
 GlassIsland, Claude limitlerini 3 dakikada bir Claude Code'un `/usage` ekranının kullandığı
 `api.anthropic.com/api/oauth/usage` adresinden okur. Bunun için `.claude\.credentials.json` içindeki

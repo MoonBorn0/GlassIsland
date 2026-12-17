@@ -16,14 +16,56 @@ internal static class DockInventory
     internal static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar");
 
+    /// <summary>
+    /// Windows görev çubuğundaki sabitler, görev çubuğundaki sırayla: kısayol klasöründeki .lnk dosyaları ve
+    /// kısayolu olmayan Store sabitleri (Taskband\Favorites verisinde AppsFolder kimliğiyle geçenler).
+    /// Veri okunamazsa kısayollar alfabetik sıralanır.
+    /// </summary>
     internal static DockApp[] Pins()
+    {
+        string[] links;
+        try { links = Directory.GetFiles(Folder, "*.lnk"); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { links = []; }
+        Array.Sort(links, StringComparer.CurrentCultureIgnoreCase);
+
+        var blob = FavoritesBlob();
+        if (blob == null) return links.Select(ReadLink).ToArray();
+
+        // Store uygulamaları: AppsFolder kimliği "Paket_yayıncı!Uygulama" biçiminde.
+        var store = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            foreach (var app in AppCatalog.Scan())
+                if (app.Id.Contains('!')) store.TryAdd(app.Id, app.Name);
+        }
+        catch (Exception e) when (e is COMException or InvalidCastException or ArgumentException) { }
+
+        var byName = links.ToDictionary(p => Path.GetFileName(p)!, p => p, StringComparer.OrdinalIgnoreCase);
+        var ordered = PinOrder.Order(blob, byName.Keys.Concat(store.Keys));
+        var result = new List<DockApp>();
+        var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var key in ordered)
+        {
+            var app = byName.TryGetValue(key, out var path)
+                ? ReadLink(path)
+                : new DockApp(store[key], key, null, @"shell:AppsFolder\" + key);
+            if (app.AppId != null && !seenIds.Add(app.AppId)) continue;
+            result.Add(app);
+        }
+        // Veride bulunamayan kısayollar sona.
+        foreach (var path in links)
+            if (!ordered.Contains(Path.GetFileName(path), StringComparer.OrdinalIgnoreCase)) result.Add(ReadLink(path));
+        return result.ToArray();
+    }
+
+    static byte[]? FavoritesBlob()
     {
         try
         {
-            return Directory.GetFiles(Folder, "*.lnk").OrderBy(p => p, StringComparer.CurrentCultureIgnoreCase)
-                .Select(ReadLink).ToArray();
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Taskband");
+            return key?.GetValue("Favorites") as byte[];
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return null; }
     }
 
     static DockApp ReadLink(string path)

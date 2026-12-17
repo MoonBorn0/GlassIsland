@@ -24,8 +24,9 @@ public partial class App
         var usage = new UsageService(window);
         var stats = new SystemStatsService(window);
         var claudeLimits = new ClaudeLimitsService(window);
+        var agyLimits = new AgyLimitsService(window);
         var fullscreen = new FullscreenWatcher(sidebar);
-        _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, cli, server, usage, stats, claudeLimits, fullscreen });
+        _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, cli, server, usage, stats, claudeLimits, agyLimits, fullscreen });
         window.AiActivated += status =>
         {
             if (status.Source != "Claude") return;
@@ -46,6 +47,7 @@ public partial class App
         usage.Start();
         stats.Start();
         claudeLimits.Start();
+        agyLimits.Start();
         fullscreen.Start();
     }
 
