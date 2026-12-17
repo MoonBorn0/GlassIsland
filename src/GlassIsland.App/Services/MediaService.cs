@@ -1,0 +1,129 @@
+using System;
+using System.IO;
+using System.Threading.Tasks;
+using System.Windows.Media.Imaging;
+using GlassIsland.Core;
+using Windows.Media.Control;
+using Session = Windows.Media.Control.GlobalSystemMediaTransportControlsSession;
+using SessionManager = Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager;
+
+namespace GlassIsland.App.Services;
+
+/// <summary>Windows'un medya oturumunu (Spotify, tarayıcı, vb.) izler ve kontrol eder.</summary>
+internal sealed class MediaService : IDisposable
+{
+    readonly IslandWindow _window;
+    SessionManager? _manager;
+    Session? _session;
+    string? _lastArtKey;
+
+    public MediaService(IslandWindow window)
+    {
+        _window = window;
+        window.PlayPauseRequested += () => Run(s => s.TryTogglePlayPauseAsync().AsTask());
+        window.NextRequested += () => Run(s => s.TrySkipNextAsync().AsTask());
+        window.PreviousRequested += () => Run(s => s.TrySkipPreviousAsync().AsTask());
+    }
+
+    public async void Start()
+    {
+        try
+        {
+            _manager = await SessionManager.RequestAsync();
+            _manager.CurrentSessionChanged += (_, _) => _window.Dispatcher.BeginInvoke(Attach);
+            _window.Dispatcher.Invoke(Attach);
+        }
+        catch { /* Medya API'si yok: müzik özelliği kapalı */ }
+    }
+
+    void Attach()
+    {
+        if (_session != null)
+        {
+            _session.MediaPropertiesChanged -= OnChanged;
+            _session.PlaybackInfoChanged -= OnChanged;
+        }
+        _session = _manager?.GetCurrentSession();
+        if (_session == null)
+        {
+            _lastArtKey = null;
+            _window.Machine.SetMedia(null);
+            _window.SetArtwork(null);
+            _window.Refresh();
+            return;
+        }
+        _session.MediaPropertiesChanged += OnChanged;
+        _session.PlaybackInfoChanged += OnChanged;
+        _ = UpdateAsync();
+    }
+
+    void OnChanged(Session sender, object args) => _ = UpdateAsync();
+
+    async Task UpdateAsync()
+    {
+        var session = _session;
+        if (session == null) return;
+        try
+        {
+            var props = await session.TryGetMediaPropertiesAsync();
+            var playback = session.GetPlaybackInfo();
+            var status = playback?.PlaybackStatus;
+            bool closed = status is null or GlobalSystemMediaTransportControlsSessionPlaybackStatus.Closed;
+            bool playing = status == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+            MediaInfo? info = closed || props == null || string.IsNullOrWhiteSpace(props.Title)
+                ? null
+                : new MediaInfo(props.Title, props.Artist ?? "", playing);
+
+            BitmapImage? art = null;
+            string artKey = $"{props?.Title}|{props?.Artist}|{props?.AlbumTitle}";
+            bool artChanged = artKey != _lastArtKey;
+            if (artChanged && info != null && props?.Thumbnail != null)
+                art = await LoadThumbnailAsync(props.Thumbnail);
+
+            await _window.Dispatcher.InvokeAsync(() =>
+            {
+                if (session != _session) return;
+                _window.Machine.SetMedia(info);
+                if (info == null) { _window.SetArtwork(null); _lastArtKey = null; }
+                else if (artChanged) { _window.SetArtwork(art); _lastArtKey = artKey; }
+                _window.Refresh();
+            });
+        }
+        catch { /* oturum kapanmış olabilir */ }
+    }
+
+    static async Task<BitmapImage?> LoadThumbnailAsync(Windows.Storage.Streams.IRandomAccessStreamReference reference)
+    {
+        try
+        {
+            using var winStream = await reference.OpenReadAsync();
+            using var stream = winStream.AsStreamForRead();
+            var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+            buffer.Position = 0;
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.DecodePixelWidth = 128;
+            image.StreamSource = buffer;
+            image.EndInit();
+            image.Freeze();
+            return image;
+        }
+        catch { return null; }
+    }
+
+    async void Run(Func<Session, Task<bool>> command)
+    {
+        try { if (_session is { } s) await command(s); } catch { }
+    }
+
+    public void Dispose()
+    {
+        if (_session != null)
+        {
+            _session.MediaPropertiesChanged -= OnChanged;
+            _session.PlaybackInfoChanged -= OnChanged;
+        }
+    }
+}

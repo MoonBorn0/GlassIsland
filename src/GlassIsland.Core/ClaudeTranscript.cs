@@ -13,29 +13,39 @@ public static class ClaudeTranscript
 {
     public static TokenUsage SumUsage(IEnumerable<string> lines)
     {
-        long input = 0, output = 0, create = 0, read = 0;
-        var seen = new HashSet<string>();
-        foreach (var line in lines)
+        var acc = new TranscriptAccumulator();
+        foreach (var line in lines) acc.Add(line);
+        return acc.Usage;
+    }
+}
+
+/// <summary>Satırları parça parça ekleyerek toplam kullanımı tutar (büyük dosyaları baştan okumamak için).</summary>
+public sealed class TranscriptAccumulator
+{
+    long _input, _output, _create, _read;
+    readonly HashSet<string> _seen = new();
+
+    public TokenUsage Usage => new(_input, _output, _create, _read);
+
+    public void Add(string line)
+    {
+        if (string.IsNullOrWhiteSpace(line)) return;
+        try
         {
-            if (string.IsNullOrWhiteSpace(line)) continue;
-            try
-            {
-                using var doc = JsonDocument.Parse(line);
-                var root = doc.RootElement;
-                if (root.ValueKind != JsonValueKind.Object) continue;
-                if (!root.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String || type.GetString() != "assistant") continue;
-                if (!root.TryGetProperty("message", out var msg) || msg.ValueKind != JsonValueKind.Object) continue;
-                if (!msg.TryGetProperty("usage", out var usage) || usage.ValueKind != JsonValueKind.Object) continue;
-                // Claude Code aynı mesajı içerik parçası başına ayrı satıra yazar: kimliğe göre tekilleştir.
-                if (msg.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String && !seen.Add(id.GetString()!)) continue;
-                input += Read(usage, "input_tokens");
-                output += Read(usage, "output_tokens");
-                create += Read(usage, "cache_creation_input_tokens");
-                read += Read(usage, "cache_read_input_tokens");
-            }
-            catch (JsonException) { /* yarım yazılmış ya da bozuk satır */ }
+            using var doc = JsonDocument.Parse(line);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return;
+            if (!root.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String || type.GetString() != "assistant") return;
+            if (!root.TryGetProperty("message", out var msg) || msg.ValueKind != JsonValueKind.Object) return;
+            if (!msg.TryGetProperty("usage", out var usage) || usage.ValueKind != JsonValueKind.Object) return;
+            // Claude Code aynı mesajı içerik parçası başına ayrı satıra yazar: kimliğe göre tekilleştir.
+            if (msg.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String && !_seen.Add(id.GetString()!)) return;
+            _input += Read(usage, "input_tokens");
+            _output += Read(usage, "output_tokens");
+            _create += Read(usage, "cache_creation_input_tokens");
+            _read += Read(usage, "cache_read_input_tokens");
         }
-        return new TokenUsage(input, output, create, read);
+        catch (JsonException) { /* yarım yazılmış ya da bozuk satır */ }
     }
 
     static long Read(JsonElement usage, string name) =>
