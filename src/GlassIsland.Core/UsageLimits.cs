@@ -1,7 +1,11 @@
 namespace GlassIsland.Core;
 
 /// <summary>Bir kullanım limiti penceresi (ör. 5 saatlik ya da haftalık): yüzde kaçı kullanıldı, ne zaman sıfırlanır.</summary>
-public record LimitWindow(double UsedPercent, DateTime ResetsAtUtc);
+public record LimitWindow(double UsedPercent, DateTime ResetsAtUtc)
+{
+    /// <summary>Kalan yüzde (0-100).</summary>
+    public double RemainingPercent => Math.Clamp(100 - UsedPercent, 0, 100);
+}
 
 /// <summary>Bir aracın (Claude, Codex) abonelik limitleri. Bilinmeyen pencere null.</summary>
 public record SourceLimits(string Source, LimitWindow? FiveHour, LimitWindow? Week, DateTime UpdatedAt)
