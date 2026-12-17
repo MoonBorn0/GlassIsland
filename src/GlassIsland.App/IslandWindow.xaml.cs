@@ -471,8 +471,10 @@ public partial class IslandWindow : Window
 
     void ApplySize()
     {
+        // Küçülürken üst kenara yapışır: boşta, kenar çubuğunun kapalı sekmesi gibi ekrandan çıkan koyu cam bir sekme.
+        double top = TopMargin * Math.Clamp((_curH - 6.0) / 10.0, 0.0, 1.0);
         var layout = Metaball.ComputeLayout(
-            Width, TopMargin, _curW, _curH, MaxRadius,
+            Width, top, _curW, _curH, MaxRadius,
             _curB, IslandLayout.BubbleSize, IslandLayout.BubbleGap);
         var geo = Metaball.BuildGeometry(layout);
         _currentGeometry = geo;
@@ -484,9 +486,9 @@ public partial class IslandWindow : Window
         ShapeRim.Clip = geo;
         HairlineFill.Data = geo;
 
-        // İnce çizgi (6 px) ile cam hap (>= 16 px) arasında yumuşak geçiş.
-        double hairlineT = Math.Clamp((16.0 - _curH) / 10.0, 0.0, 1.0);
-        double glassT = 1.0 - hairlineT;
+        // Boşta da cam katmanları kullanılır (beyaz çizgi yerine koyu cam sekme).
+        double hairlineT = 0.0;
+        double glassT = 1.0;
         var glassVis = glassT > 0.001 ? Visibility.Visible : Visibility.Collapsed;
         ShapeFill.Opacity = glassT;
         ShapeSheen.Opacity = glassT;

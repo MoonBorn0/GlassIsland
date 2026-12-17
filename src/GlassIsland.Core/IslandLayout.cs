@@ -21,6 +21,6 @@ public static class IslandLayout
         IslandViewKind.Ai => hovered ? (340, 80) : (300, 40),
         IslandViewKind.Level => (300, 40),
         IslandViewKind.Battery => (220, 40),
-        _ => (36, 6),
+        _ => (56, 6),
     };
 }
