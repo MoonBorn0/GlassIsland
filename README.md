@@ -18,6 +18,14 @@ Windows 11 için ekranın üst ortasında duran, iPhone'daki **Dynamic Island** 
 Aynı anda birden fazla şey olursa sıra: ses/parlaklık → pil → yapay zeka → müzik.
 Tam ekran oyun, video ya da sunum açıkken ada kendini gizler.
 
+Adadaki **dişli simgesi** ayarlar panelini açar. Buradan halkaların altında yüzde, token veya tahmini maliyet
+gösterebilir, **bugün**, **son 7 gün** veya **son 30 gün** özetini seçebilirsiniz. Dönemler yerel saate göre
+bugünü içerir. Önbellekten okunan tokenlar sayılmaz.
+
+Claude için dolar tutarı, fiyatı bilinen modellerin resmî API liste fiyatlarıyla hesaplanan bir **tahmindir**.
+Abonelikte ödediğiniz tutarı göstermez. Codex ve Gemini için yalnızca token sayısı gösterilir.
+Ada ayrıca işlemci (CPU) ve bellek (RAM) kullanımını iki saniyede bir ölçer.
+
 ## Kurulum
 
 1. [Releases](../../releases) sayfasından ya da **Actions** sekmesindeki son derlemeden `GlassIsland.exe` dosyasını indirin.

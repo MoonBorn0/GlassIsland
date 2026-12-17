@@ -20,7 +20,9 @@ public partial class App
         var claude = new ClaudeWatcher(window);
         var cli = new CliWatcher(window);
         var server = new StatusServer(window, claude);
-        _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, cli, server });
+        var usage = new UsageService(window);
+        var stats = new SystemStatsService(window);
+        _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, cli, server, usage, stats });
         window.AiActivated += status =>
         {
             if (status.Source != "Claude") return;
@@ -42,6 +44,8 @@ public partial class App
         claude.Start();
         cli.Start();
         server.Start();
+        usage.Start();
+        stats.Start();
     }
 
     partial void StopServices()

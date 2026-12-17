@@ -9,15 +9,13 @@ namespace GlassIsland.App;
 /// <summary>Kullanım yüzdesini saat 12'den saat yönünde çizen yeniden kullanılabilir halka göstergesi.</summary>
 public sealed class LimitRing : Grid
 {
-    static readonly SolidColorBrush ClaudeBrush = Frozen(Color.FromRgb(0xE8, 0x82, 0x5A));
-    static readonly SolidColorBrush CodexBrush = Frozen(Color.FromRgb(0x8F, 0xB8, 0xFF));
-    static readonly SolidColorBrush OtherBrush = Frozen(Color.FromRgb(0xB4, 0x8C, 0xFF));
     static readonly SolidColorBrush DangerBrush = Frozen(Color.FromRgb(0xFF, 0x7A, 0x7A));
     static readonly SolidColorBrush TrackDarkBrush = Frozen(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
     static readonly SolidColorBrush TrackLightBrush = Frozen(Color.FromArgb(0x26, 0x14, 0x16, 0x1C));
 
     readonly Ellipse _track;
     readonly Path _arc;
+    readonly Path _icon;
     readonly TextBlock _initial;
 
     double _ringSize = 30;
@@ -63,6 +61,13 @@ public sealed class LimitRing : Grid
             VerticalAlignment = VerticalAlignment.Top,
             IsHitTestVisible = false,
         };
+        _icon = new Path
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            IsHitTestVisible = false,
+            Visibility = Visibility.Collapsed,
+        };
         _initial = new TextBlock
         {
             FontWeight = FontWeights.SemiBold,
@@ -73,6 +78,7 @@ public sealed class LimitRing : Grid
         };
         Children.Add(_track);
         Children.Add(_arc);
+        Children.Add(_icon);
         Children.Add(_initial);
         ApplyDimensions();
     }
@@ -94,51 +100,56 @@ public sealed class LimitRing : Grid
         _arc.Width = _ringSize;
         _arc.Height = _ringSize;
         _arc.StrokeThickness = _strokeThickness;
-        _initial.FontSize = Math.Max(9, Math.Round(_ringSize * 0.37));
         _lastKey = null;
     }
 
-    /// <summary>Halkayı kaynak rengi, yüzde yayı ve isteğe bağlı baş harfle günceller.</summary>
-    public void Update(string source, double usedPercent, bool lightGlass, bool showInitial)
+    /// <summary>Halkayı kaynak rengi, yüzde yayı (bilinmiyorsa boş iz) ve isteğe bağlı merkez simgesiyle günceller.</summary>
+    public void Update(string source, double? usedPercent, bool lightGlass, bool showIcon)
     {
-        double clamped = Math.Clamp(usedPercent, 0, 100);
-        int tenths = (int)Math.Round(clamped * 10);
-        bool danger = usedPercent >= 90.0;
-        string key = $"{source}|{tenths}|{(danger ? 1 : 0)}|{(lightGlass ? 1 : 0)}|{(showInitial ? 1 : 0)}|{_ringSize:0.##}|{_strokeThickness:0.##}";
+        int tenths;
+        bool danger;
+        double clamped = 0;
+        if (usedPercent is double pct)
+        {
+            clamped = Math.Clamp(pct, 0, 100);
+            tenths = (int)Math.Round(clamped * 10);
+            danger = pct >= 90.0;
+        }
+        else
+        {
+            tenths = -1;
+            danger = false;
+        }
+
+        string key = $"{source}|{tenths}|{(danger ? 1 : 0)}|{(lightGlass ? 1 : 0)}|{(showIcon ? 1 : 0)}|{_ringSize:0.##}|{_strokeThickness:0.##}";
         if (key == _lastKey) return;
         _lastKey = key;
 
         _track.Stroke = lightGlass ? TrackLightBrush : TrackDarkBrush;
-        _arc.Stroke = BrushFor(source, usedPercent);
-        _arc.Data = BuildArcGeometry(_ringSize, _strokeThickness, clamped / 100.0);
-
-        if (showInitial)
+        if (usedPercent is double p)
         {
-            _initial.Text = SourceInitial(source);
-            _initial.Visibility = Visibility.Visible;
+            _arc.Stroke = BrushFor(source, p);
+            _arc.Data = BuildArcGeometry(_ringSize, _strokeThickness, clamped / 100.0);
         }
         else
         {
+            _arc.Data = null;
+        }
+
+        if (showIcon)
+        {
+            double iconSize = Math.Max(9, Math.Round(_ringSize * 0.43));
+            SourceIcons.ApplyTo(source, _icon, _initial, SourceIcons.BrushFor(source), iconSize);
+        }
+        else
+        {
+            _icon.Visibility = Visibility.Collapsed;
             _initial.Visibility = Visibility.Collapsed;
         }
     }
 
-    public static Brush BrushFor(string source, double usedPercent)
-    {
-        if (usedPercent >= 90.0) return DangerBrush;
-        if (string.Equals(source, "Claude", StringComparison.OrdinalIgnoreCase)) return ClaudeBrush;
-        if (string.Equals(source, "Codex", StringComparison.OrdinalIgnoreCase)) return CodexBrush;
-        return OtherBrush;
-    }
-
-    /// <summary>Halka ortasındaki tek harf: Claude = C, Codex = X, diğerleri ilk harf.</summary>
-    public static string SourceInitial(string source)
-    {
-        if (string.Equals(source, "Codex", StringComparison.OrdinalIgnoreCase)) return "X";
-        if (string.Equals(source, "Claude", StringComparison.OrdinalIgnoreCase)) return "C";
-        var trimmed = source.Trim();
-        return trimmed.Length > 0 ? char.ToUpperInvariant(trimmed[0]).ToString() : "?";
-    }
+    public static Brush BrushFor(string source, double usedPercent) =>
+        usedPercent >= 90.0 ? DangerBrush : SourceIcons.BrushFor(source);
 
     /// <summary>Saat 12'den başlayıp saat yönünde verilen oran kadar ilerleyen yay geometrisi üretir.</summary>
     public static Geometry? BuildArcGeometry(double size, double strokeThickness, double fraction)

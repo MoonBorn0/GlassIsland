@@ -15,6 +15,15 @@ internal sealed class CliWatcher(IslandWindow window) : IDisposable
     SourceLimits? _lastLimits;
     readonly Dictionary<string, TranscriptFile<GeminiTranscript>> _conversations = new();
     static readonly string Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    internal static string Brain => Path.Combine(Home, ".gemini", "antigravity-cli", "brain");
+    internal static string Sessions
+    {
+        get
+        {
+            var home = Environment.GetEnvironmentVariable("CODEX_HOME");
+            return Path.Combine(string.IsNullOrWhiteSpace(home) ? Path.Combine(Home, ".codex") : home, "sessions");
+        }
+    }
     Timer? _timer;
     int _busy;
 
@@ -47,15 +56,14 @@ internal sealed class CliWatcher(IslandWindow window) : IDisposable
 
     IEnumerable<AiStatus> CodexFiles(DateTime now)
     {
-        var home = Environment.GetEnvironmentVariable("CODEX_HOME");
-        if (string.IsNullOrWhiteSpace(home)) home = Path.Combine(Home, ".codex");
+        var sessions = Sessions;
         var today = now.ToLocalTime().Date;
         var seen = new HashSet<string>();
         FileInfo? newest = null;
         for (int i = 0; i < 7; i++)
         {
             var day = today.AddDays(-i);
-            var dir = new DirectoryInfo(Path.Combine(home, "sessions", day.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture)));
+            var dir = new DirectoryInfo(Path.Combine(sessions, day.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture)));
             if (!dir.Exists) continue;
             foreach (var file in dir.EnumerateFiles("rollout-*.jsonl"))
             {
@@ -79,7 +87,7 @@ internal sealed class CliWatcher(IslandWindow window) : IDisposable
 
     IEnumerable<AiStatus> GeminiFiles(DateTime now)
     {
-        var brain = new DirectoryInfo(Path.Combine(Home, ".gemini", "antigravity-cli", "brain"));
+        var brain = new DirectoryInfo(Brain);
         var seen = new HashSet<string>();
         if (brain.Exists)
         {

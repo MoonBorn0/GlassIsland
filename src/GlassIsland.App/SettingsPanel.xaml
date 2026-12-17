@@ -1,0 +1,74 @@
+<UserControl x:Class="GlassIsland.App.SettingsPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             UseLayoutRounding="True">
+    <Grid Margin="10,10,10,12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Başlık ve kapatma düğmesi -->
+        <Grid Grid.Row="0" Height="24">
+            <TextBlock Text="Ayarlar" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <Button x:Name="CloseButton" Style="{StaticResource SmallIconButton}"
+                    Content="&#x2715;" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center"
+                    ToolTip="Kapat" Click="CloseButton_Click"/>
+        </Grid>
+
+        <!-- Halkada gösterim seçimi -->
+        <Grid Grid.Row="1" Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="66"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Halkada" FontSize="12" Opacity="0.78" VerticalAlignment="Center"/>
+            <Border x:Name="RingDisplayTrack" Grid.Column="1" CornerRadius="12" Padding="2" Background="#18FFFFFF">
+                <UniformGrid Columns="3">
+                    <Button x:Name="DisplayPercentBtn" Style="{StaticResource GlassSegmentButton}" Content="Yüzde" Click="DisplayPercent_Click"/>
+                    <Button x:Name="DisplayTokensBtn" Style="{StaticResource GlassSegmentButton}" Content="Token" Click="DisplayTokens_Click"/>
+                    <Button x:Name="DisplayCostBtn" Style="{StaticResource GlassSegmentButton}" Content="Maliyet" Click="DisplayCost_Click"/>
+                </UniformGrid>
+            </Border>
+        </Grid>
+
+        <!-- Dönem seçimi -->
+        <Grid Grid.Row="2" Margin="0,8,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="66"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Dönem" FontSize="12" Opacity="0.78" VerticalAlignment="Center"/>
+            <Border x:Name="PeriodTrack" Grid.Column="1" CornerRadius="12" Padding="2" Background="#18FFFFFF">
+                <UniformGrid Columns="3">
+                    <Button x:Name="PeriodTodayBtn" Style="{StaticResource GlassSegmentButton}" Content="Bugün" Click="PeriodToday_Click"/>
+                    <Button x:Name="PeriodWeekBtn" Style="{StaticResource GlassSegmentButton}" Content="7 gün" Click="PeriodWeek_Click"/>
+                    <Button x:Name="PeriodMonthBtn" Style="{StaticResource GlassSegmentButton}" Content="30 gün" Click="PeriodMonth_Click"/>
+                </UniformGrid>
+            </Border>
+        </Grid>
+
+        <!-- Ayırıcı -->
+        <Border x:Name="Divider" Grid.Row="3" Height="1" Margin="0,10,0,8" Background="#1FFFFFFF"/>
+
+        <!-- Cam efekti anahtarı -->
+        <Grid Grid.Row="4" Height="26">
+            <TextBlock Text="Cam efekti" FontSize="12" VerticalAlignment="Center"/>
+            <ToggleButton x:Name="AcrylicToggle" Style="{StaticResource GlassToggleSwitch}"
+                          HorizontalAlignment="Right" VerticalAlignment="Center"
+                          Click="AcrylicToggle_Click"/>
+        </Grid>
+
+        <!-- Açık renk cam anahtarı -->
+        <Grid Grid.Row="5" Height="26" Margin="0,4,0,0">
+            <TextBlock Text="Açık renk cam" FontSize="12" VerticalAlignment="Center"/>
+            <ToggleButton x:Name="LightGlassToggle" Style="{StaticResource GlassToggleSwitch}"
+                          HorizontalAlignment="Right" VerticalAlignment="Center"
+                          Click="LightGlassToggle_Click"/>
+        </Grid>
+    </Grid>
+</UserControl>

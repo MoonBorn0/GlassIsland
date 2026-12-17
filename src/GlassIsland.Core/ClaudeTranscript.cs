@@ -93,35 +93,45 @@ public sealed class TranscriptFile : TranscriptFile<TranscriptAccumulator>
 public interface ITranscript
 {
     void Add(string line);
+    void AddUtf8(ReadOnlyMemory<byte> line) => Add(Encoding.UTF8.GetString(line.Span).TrimEnd('\r'));
 }
 
 public class TranscriptFile<T> where T : ITranscript, new()
 {
     public T Data { get; private set; } = new();
     long _offset;
+    public long Length { get; private set; }
 
-    public void Poll(Stream stream)
+    public void Poll(Stream stream, byte[]? readBuffer = null)
     {
-        if (stream.Length < _offset) { Data = new T(); _offset = 0; }
-        if (stream.Length == _offset) return;
+        var length = stream.Length;
+        if (length < Length || length < _offset) { Data = new T(); _offset = 0; }
+        if (length == _offset) { Length = length; return; }
         stream.Position = _offset;
-        var buffer = new byte[1 << 20];
-        var pending = new MemoryStream();
+        var buffer = readBuffer ?? new byte[1 << 20];
+        using var pending = new MemoryStream();
         int n;
         while ((n = stream.Read(buffer, 0, buffer.Length)) > 0)
         {
             int start = 0;
-            for (int i = 0; i < n; i++)
+            while (start < n)
             {
-                if (buffer[i] != (byte)'\n') continue;
-                pending.Write(buffer, start, i - start);
-                Data.Add(Encoding.UTF8.GetString(pending.GetBuffer(), 0, (int)pending.Length).TrimEnd('\r'));
-                _offset += pending.Length + 1;
+                int i = Array.IndexOf(buffer, (byte)'\n', start, n - start);
+                if (i < 0) break;
+                long size = pending.Length + i - start;
+                if (pending.Length == 0) Data.AddUtf8(buffer.AsMemory(start, i - start));
+                else
+                {
+                    pending.Write(buffer, start, i - start);
+                    Data.AddUtf8(pending.GetBuffer().AsMemory(0, (int)pending.Length));
+                }
+                _offset += size + 1;
                 pending.SetLength(0);
                 start = i + 1;
             }
             pending.Write(buffer, start, n - start); // yarım satır: bir sonraki okumada tamamlanır
         }
+        Length = length;
     }
 }
 

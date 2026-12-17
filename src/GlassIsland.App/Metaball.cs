@@ -4,7 +4,7 @@ using System.Windows.Media;
 
 namespace GlassIsland.App;
 
-/// <summary>Ana hap, baloncuk ve metaball köprüsünün tek karelik yerleşim hesabı.</summary>
+/// <summary>Ana hap, sağ baloncuk, alt detay kartı ve metaball köprülerinin tek karelik yerleşim hesabı.</summary>
 internal readonly record struct IslandGeometryLayout(
     double PillX,
     double PillY,
@@ -17,12 +17,22 @@ internal readonly record struct IslandGeometryLayout(
     Point BubbleCenter,
     double BubbleRadius,
     double CenterDistance,
-    bool HasBridge);
+    bool HasBridge,
+    bool HasCard,
+    double CardX,
+    double CardY,
+    double CardWidth,
+    double CardHeight,
+    double CardRadius,
+    double CardGap,
+    double NeckX,
+    bool HasCardNeck);
 
 /// <summary>
-/// Ana hap ile sağdaki baloncuğu tek bir akışkan (metaball) şekil olarak çizer.
-/// Köprü Hiroyuki Sato'nun iki çemberli metaball yöntemiyle kurulur; aralık son 8 px'e
-/// ulaşmadan incelip kopar ve iki ayrı şekle döner.
+/// Ana hap ile sağdaki baloncuğu ya da alttaki detay kartını tek bir akışkan (metaball) şekil olarak çizer.
+/// - Sağ baloncuk: Hiroyuki Sato'nun iki çemberli metaball yöntemi; aralık 8 px'e ulaşmadan incelip kopar.
+/// - Alt detay kartı: ada alt kenarı ile kart üst kenarı arasında içbükey kübik Bézier'lerle sürekli ince bir
+///   akışkan boyun kurulur; böylece fare kart geçişinde pencere bölgesinden çıkmaz ve tek kesintisiz kenar ışığı oluşur.
 /// </summary>
 internal static class Metaball
 {
@@ -30,6 +40,9 @@ internal static class Metaball
     const double HandleSize = 2.4;
     /// <summary>İki çember yüzeyi arasındaki boşluk bu değere gelmeden köprü incelip kopar (&lt; 8 px).</summary>
     const double SnapGap = 6.8;
+    const double CardEdgeMargin = 10.0;
+    const double CardNeckAttachHalf = 26.0;
+    const double CardNeckWaistHalf = 11.0;
 
     public static IslandGeometryLayout ComputeLayout(
         double canvasWidth,
@@ -39,7 +52,13 @@ internal static class Metaball
         double maxRadius,
         double bubbleDiameter,
         double bubbleTargetSize,
-        double bubbleGap)
+        double bubbleGap,
+        double cardHeight = 0,
+        double cardTargetHeight = 0,
+        double cardTargetWidth = 0,
+        double cardRadius = 16,
+        double cardGap = 8,
+        double cardCenterX = 0)
     {
         double r = Math.Min(Math.Min(pillH / 2.0, maxRadius), pillW / 2.0);
         double r1 = r;
@@ -61,27 +80,86 @@ internal static class Metaball
         double surfaceGap = d - (r1 + r2);
         bool hasBridge = hasBubble && d > Math.Abs(r1 - r2) + 0.05 && surfaceGap < SnapGap;
 
+        bool hasCard = cardHeight >= 1.0 && cardTargetHeight > 0 && cardTargetWidth > 0;
+        double cX = 0, cY = 0, cW = 0, cH = 0, cR = 0, neckX = 0;
+        bool hasCardNeck = false;
+
+        if (hasCard)
+        {
+            double ct = Math.Clamp(cardHeight / cardTargetHeight, 0.0, 1.0);
+            cW = cardTargetWidth * (0.68 + 0.32 * ct);
+            cH = cardHeight;
+            cR = Math.Clamp(cardRadius, 0, Math.Min(cW, cH) / 2.0);
+
+            double minX = CardEdgeMargin;
+            double maxX = Math.Max(minX, canvasWidth - CardEdgeMargin - cW);
+            double anchorX = cardCenterX > 0 ? cardCenterX : canvasWidth / 2.0;
+            cX = Math.Clamp(anchorX - cW / 2.0, minX, maxX);
+            cY = top + pillH + cardGap * ct;
+
+            double overlapL = Math.Max(pillX + r, cX + cR);
+            double overlapR = Math.Min(pillX + pillW - r, cX + cW - cR);
+            hasCardNeck = !hasBubble && pillH >= 20.0 && (overlapR - overlapL) >= 16.0;
+            if (hasCardNeck)
+            {
+                double maxAttach = Math.Max(4.0, (overlapR - overlapL) / 2.0 - 1.0);
+                double attachHalf = Math.Min(CardNeckAttachHalf, maxAttach);
+                neckX = Math.Clamp(anchorX, overlapL + attachHalf, overlapR - attachHalf);
+            }
+            else
+            {
+                neckX = cX + cW / 2.0;
+            }
+        }
+
         return new IslandGeometryLayout(
             pillX, top, pillW, pillH, r,
-            hasBubble, c1, r1, c2, r2, d, hasBridge);
+            hasBubble, c1, r1, c2, r2, d, hasBridge,
+            hasCard, cX, cY, cW, cH, cR, cardGap, neckX, hasCardNeck);
     }
 
     public static PathGeometry BuildGeometry(in IslandGeometryLayout layout)
     {
         if (!layout.HasBubble)
         {
-            var onlyPill = new PathGeometry(new[] { BuildPillFigure(layout.PillX, layout.PillY, layout.PillWidth, layout.PillHeight, layout.CornerRadius) });
-            onlyPill.Freeze();
-            return onlyPill;
+            if (!layout.HasCard)
+            {
+                var onlyPill = new PathGeometry(new[] { BuildPillFigure(layout.PillX, layout.PillY, layout.PillWidth, layout.PillHeight, layout.CornerRadius) });
+                onlyPill.Freeze();
+                return onlyPill;
+            }
+
+            if (layout.HasCardNeck)
+            {
+                var mergedCard = new PathGeometry(new[] { BuildPillWithCardFigure(layout) });
+                mergedCard.Freeze();
+                return mergedCard;
+            }
+
+            var separateCard = new PathGeometry(new[]
+            {
+                BuildPillFigure(layout.PillX, layout.PillY, layout.PillWidth, layout.PillHeight, layout.CornerRadius),
+                BuildPillFigure(layout.CardX, layout.CardY, layout.CardWidth, layout.CardHeight, layout.CardRadius),
+            });
+            separateCard.Freeze();
+            return separateCard;
         }
 
         if (!layout.HasBridge || !TryComputeBridge(layout.CapCenter, layout.CapRadius, layout.BubbleCenter, layout.BubbleRadius, layout.CenterDistance, out var bridge))
         {
-            var separate = new PathGeometry(new[]
-            {
-                BuildPillFigure(layout.PillX, layout.PillY, layout.PillWidth, layout.PillHeight, layout.CornerRadius),
-                BuildCircleFigure(layout.BubbleCenter, layout.BubbleRadius),
-            });
+            var figs = layout.HasCard
+                ? new[]
+                {
+                    BuildPillFigure(layout.PillX, layout.PillY, layout.PillWidth, layout.PillHeight, layout.CornerRadius),
+                    BuildCircleFigure(layout.BubbleCenter, layout.BubbleRadius),
+                    BuildPillFigure(layout.CardX, layout.CardY, layout.CardWidth, layout.CardHeight, layout.CardRadius),
+                }
+                : new[]
+                {
+                    BuildPillFigure(layout.PillX, layout.PillY, layout.PillWidth, layout.PillHeight, layout.CornerRadius),
+                    BuildCircleFigure(layout.BubbleCenter, layout.BubbleRadius),
+                };
+            var separate = new PathGeometry(figs);
             separate.Freeze();
             return separate;
         }
@@ -92,13 +170,139 @@ internal static class Metaball
 
         if (canUseUnifiedOutline)
         {
-            var merged = new PathGeometry(new[] { BuildMergedFigure(layout, bridge) });
+            var figs = layout.HasCard
+                ? new[] { BuildMergedFigure(layout, bridge), BuildPillFigure(layout.CardX, layout.CardY, layout.CardWidth, layout.CardHeight, layout.CardRadius) }
+                : new[] { BuildMergedFigure(layout, bridge) };
+            var merged = new PathGeometry(figs);
             merged.Freeze();
             return merged;
         }
 
         // Nadir geçiş (ör. baloncuk kapanırken hap 44 px'ten büyürse): genel birleşimle güvenli yol.
         return BuildCombinedFallback(layout, bridge);
+    }
+
+    /// <summary>
+    /// Üstteki ada hapı, ortadaki içbükey dikey metaball boynu ve alttaki yuvarlak kartı tek saat yönlü
+    /// dış kontur olarak çizer (iç dikiş yok, kenar ışığı ve pencere bölgesi tek parça olur).
+    /// </summary>
+    static PathFigure BuildPillWithCardFigure(in IslandGeometryLayout l)
+    {
+        double pL = l.PillX;
+        double pT = l.PillY;
+        double pR = l.PillX + l.PillWidth;
+        double pB = l.PillY + l.PillHeight;
+        double rP = l.CornerRadius;
+
+        double cL = l.CardX;
+        double cT = l.CardY;
+        double cR = l.CardX + l.CardWidth;
+        double cB = l.CardY + l.CardHeight;
+        double rC = l.CardRadius;
+
+        double overlapL = Math.Max(pL + rP, cL + rC);
+        double overlapR = Math.Min(pR - rP, cR - rC);
+        double maxAttach = Math.Max(4.0, (overlapR - overlapL) / 2.0 - 1.0);
+        double attachHalf = Math.Min(CardNeckAttachHalf, maxAttach);
+        double neckX = Math.Clamp(l.NeckX, overlapL + attachHalf, overlapR - attachHalf);
+
+        double gap = Math.Max(0.0, cT - pB);
+        double pinch = l.CardGap > 0.01 ? Math.Clamp(gap / l.CardGap, 0.0, 1.0) : 0.0;
+        double targetWaist = Math.Min(attachHalf, CardNeckWaistHalf);
+        double waistHalf = attachHalf - (attachHalf - targetWaist) * Math.Pow(pinch, 0.75);
+
+        double neckLeft = neckX - attachHalf;
+        double neckRight = neckX + attachHalf;
+        double yMid = (pB + cT) / 2.0;
+
+        var pSz = new Size(rP, rP);
+        var cSz = new Size(rC, rC);
+        var segs = new PathSegmentCollection(22);
+
+        // 1. Ada üst kenar -> sağ üst köşe -> sağ kenar -> sağ alt köşe
+        segs.Add(new LineSegment(new Point(pR - rP, pT), isStroked: true));
+        segs.Add(new ArcSegment(new Point(pR, pT + rP), pSz, 0, isLargeArc: false, SweepDirection.Clockwise, isStroked: true));
+        if (l.PillHeight > 2 * rP + 0.01)
+            segs.Add(new LineSegment(new Point(pR, pB - rP), isStroked: true));
+        segs.Add(new ArcSegment(new Point(pR - rP, pB), pSz, 0, isLargeArc: false, SweepDirection.Clockwise, isStroked: true));
+
+        // 2. Ada alt kenarı -> sağ boyun başlangıcı
+        if (pR - rP > neckRight + 0.01)
+            segs.Add(new LineSegment(new Point(neckRight, pB), isStroked: true));
+
+        // 3. Sağ dikey metaball boynu (ada alt kenarı -> sağ bel -> kart üst kenarı)
+        if (gap >= 0.25)
+        {
+            double dx = attachHalf - waistHalf;
+            double halfGap = gap / 2.0;
+            const double kx = 0.65;
+            const double ky = 0.35;
+
+            segs.Add(new BezierSegment(
+                new Point(neckRight - kx * dx, pB),
+                new Point(neckX + waistHalf, pB + ky * halfGap),
+                new Point(neckX + waistHalf, yMid),
+                isStroked: true));
+            segs.Add(new BezierSegment(
+                new Point(neckX + waistHalf, cT - ky * halfGap),
+                new Point(neckRight - kx * dx, cT),
+                new Point(neckRight, cT),
+                isStroked: true));
+        }
+        else
+        {
+            segs.Add(new LineSegment(new Point(neckRight, cT), isStroked: true));
+        }
+
+        // 4. Kart çevresi (saat yönünde)
+        if (cR - rC > neckRight + 0.01)
+            segs.Add(new LineSegment(new Point(cR - rC, cT), isStroked: true));
+        segs.Add(new ArcSegment(new Point(cR, cT + rC), cSz, 0, isLargeArc: false, SweepDirection.Clockwise, isStroked: true));
+        if (l.CardHeight > 2 * rC + 0.01)
+            segs.Add(new LineSegment(new Point(cR, cB - rC), isStroked: true));
+        segs.Add(new ArcSegment(new Point(cR - rC, cB), cSz, 0, isLargeArc: false, SweepDirection.Clockwise, isStroked: true));
+        if (cR - rC > cL + rC + 0.01)
+            segs.Add(new LineSegment(new Point(cL + rC, cB), isStroked: true));
+        segs.Add(new ArcSegment(new Point(cL, cB - rC), cSz, 0, isLargeArc: false, SweepDirection.Clockwise, isStroked: true));
+        if (l.CardHeight > 2 * rC + 0.01)
+            segs.Add(new LineSegment(new Point(cL, cT + rC), isStroked: true));
+        segs.Add(new ArcSegment(new Point(cL + rC, cT), cSz, 0, isLargeArc: false, SweepDirection.Clockwise, isStroked: true));
+        if (neckLeft > cL + rC + 0.01)
+            segs.Add(new LineSegment(new Point(neckLeft, cT), isStroked: true));
+
+        // 5. Sol dikey metaball boynu (kart üst kenarı -> sol bel -> ada alt kenarı)
+        if (gap >= 0.25)
+        {
+            double dx = attachHalf - waistHalf;
+            double halfGap = gap / 2.0;
+            const double kx = 0.65;
+            const double ky = 0.35;
+
+            segs.Add(new BezierSegment(
+                new Point(neckLeft + kx * dx, cT),
+                new Point(neckX - waistHalf, cT - ky * halfGap),
+                new Point(neckX - waistHalf, yMid),
+                isStroked: true));
+            segs.Add(new BezierSegment(
+                new Point(neckX - waistHalf, pB + ky * halfGap),
+                new Point(neckLeft + kx * dx, pB),
+                new Point(neckLeft, pB),
+                isStroked: true));
+        }
+        else
+        {
+            segs.Add(new LineSegment(new Point(neckLeft, pB), isStroked: true));
+        }
+
+        // 6. Ada alt kenarı -> sol alt köşe -> sol kenar -> sol üst köşe
+        if (neckLeft > pL + rP + 0.01)
+            segs.Add(new LineSegment(new Point(pL + rP, pB), isStroked: true));
+        segs.Add(new ArcSegment(new Point(pL, pB - rP), pSz, 0, isLargeArc: false, SweepDirection.Clockwise, isStroked: true));
+        if (l.PillHeight > 2 * rP + 0.01)
+            segs.Add(new LineSegment(new Point(pL, pT + rP), isStroked: true));
+        segs.Add(new ArcSegment(new Point(pL + rP, pT), pSz, 0, isLargeArc: false, SweepDirection.Clockwise, isStroked: true));
+
+        return new PathFigure(new Point(pL + rP, pT), segs, closed: true);
     }
 
     static PathFigure BuildMergedFigure(in IslandGeometryLayout l, in BridgePoints b)
@@ -161,6 +365,8 @@ internal static class Metaball
         combined = Geometry.Combine(combined, bridgeGeo, GeometryCombineMode.Union, null);
 
         var result = Geometry.Combine(combined, bubble, GeometryCombineMode.Union, null);
+        if (l.HasCard)
+            result.Figures.Add(BuildPillFigure(l.CardX, l.CardY, l.CardWidth, l.CardHeight, l.CardRadius));
         result.Freeze();
         return result;
     }

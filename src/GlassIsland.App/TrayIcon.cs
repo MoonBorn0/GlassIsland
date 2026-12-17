@@ -29,7 +29,7 @@ internal sealed class TrayIcon : IDisposable
         menu.Items.Add(Toggle("Cam efekti (yarı saydam)", () => _settings.Acrylic, v => _settings.Acrylic = v));
         menu.Items.Add(Toggle("Açık renk cam", () => _settings.LightGlass, v => _settings.LightGlass = v));
         menu.Items.Add(Toggle("Windows ses kutusunu gizle", () => _settings.HideNativeOsd, v => _settings.HideNativeOsd = v));
-        menu.Items.Add(Toggle("Windows ile başlat", () => _settings.StartWithWindows, v => { _settings.StartWithWindows = v; SetStartup(v); }));
+        menu.Items.Add(Toggle("Windows ile başlat", () => _settings.StartWithWindows, v => _settings.StartWithWindows = v));
         menu.Items.Add(new ToolStripSeparator());
         var hooks = new ToolStripMenuItem();
         bool installed = false;
@@ -51,19 +51,18 @@ internal sealed class TrayIcon : IDisposable
             Visible = true,
         };
         if (_settings.StartWithWindows) SetStartup(true); // exe taşındıysa yolu güncelle
-    }
 
-    ToolStripMenuItem Toggle(string text, Func<bool> get, Action<bool> set)
-    {
-        var item = new ToolStripMenuItem(text) { Checked = get(), CheckOnClick = true };
-        item.CheckedChanged += (_, _) =>
+        ToolStripMenuItem Toggle(string text, Func<bool> get, Action<bool> set)
         {
-            set(item.Checked);
-            try { _settings.Save(AppSettings.DefaultPath); }
-            catch { /* ayar dosyası yazılamadı: ayar bu oturumda yine de geçerli */ }
-            _onChanged(_settings);
-        };
-        return item;
+            var item = new ToolStripMenuItem(text) { CheckOnClick = true };
+            menu.Opening += (_, _) => item.Checked = get();
+            item.Click += (_, _) =>
+            {
+                set(item.Checked);
+                _onChanged(_settings);
+            };
+            return item;
+        }
     }
 
     static string ClaudeSettings => Path.Combine(ClaudeWatcher.ConfigDir, "settings.json");
@@ -115,7 +114,7 @@ internal sealed class TrayIcon : IDisposable
         return SystemIcons.Application;
     }
 
-    static void SetStartup(bool enabled)
+    internal static void SetStartup(bool enabled)
     {
         try
         {

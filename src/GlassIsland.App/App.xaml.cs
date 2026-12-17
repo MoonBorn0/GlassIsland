@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Threading;
 using System.Windows;
 using GlassIsland.Core;
@@ -21,8 +22,24 @@ public partial class App : System.Windows.Application
 
         var settings = AppSettings.Load(AppSettings.DefaultPath);
         _window = new IslandWindow(settings);
+        bool startup = settings.StartWithWindows;
+        void Apply(AppSettings s)
+        {
+            if (startup != s.StartWithWindows)
+            {
+                startup = s.StartWithWindows;
+                TrayIcon.SetStartup(startup);
+            }
+            try { s.Save(AppSettings.DefaultPath); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Dosya yazılamasa da ayarlar bu oturumda geçerli.
+            }
+            _window.ApplySettings(s);
+        }
+        _window.SettingsChanged += Apply;
         _window.Show();
-        _tray = new TrayIcon(settings, s => _window.ApplySettings(s), () => Shutdown());
+        _tray = new TrayIcon(settings, Apply, () => Shutdown());
         StartServices(settings);
     }
 
