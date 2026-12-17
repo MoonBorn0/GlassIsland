@@ -13,6 +13,22 @@ public sealed class ClaudeActivityTracker
 
     public bool IsRunning { get; private set; }
 
+    public AiStatus? Update(IReadOnlyDictionary<string, ClaudeSession> sessions, ClaudeHookTracker hooks,
+        DateTime now, bool stopped = false)
+    {
+        var waiting = hooks.Waiting.ToArray();
+        if (waiting.Length > 0)
+        {
+            IsRunning = true;
+            var suffix = waiting.Length > 1 ? $" ({waiting.Length} oturum)" : "";
+            var tokens = waiting.Sum(id => sessions.GetValueOrDefault(id)?.Tokens ?? 0);
+            return new AiStatus("Claude", AiState.Waiting, "Claude onay bekliyor" + suffix, tokens > 0 ? tokens : null, now);
+        }
+        // Çok kısa işler iki tarama arasında başlayıp bitebilir.
+        if (stopped) IsRunning = true;
+        return Update(sessions.Where(s => !hooks.IsStopped(s.Key)).Select(s => s.Value), now);
+    }
+
     public static bool IsActive(ClaudeSession s, DateTime now) =>
         now - s.LastWriteUtc < ActiveWindow || (s.Pending && now - s.LastWriteUtc < PendingWindow);
 

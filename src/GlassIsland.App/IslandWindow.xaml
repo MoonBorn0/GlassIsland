@@ -6,31 +6,15 @@
         Background="Transparent" Topmost="True" ShowInTaskbar="False" ShowActivated="False"
         Foreground="#F5F7FF" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
-    <Grid>
-        <Grid x:Name="Island" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,4,0,0"
-              Width="120" Height="32" MouseEnter="Island_MouseEnter" MouseLeave="Island_MouseLeave">
+    <Canvas>
+        <Grid x:Name="Island" Canvas.Left="130" Canvas.Top="4"
+              Width="120" Height="32" MouseEnter="Island_MouseEnter" MouseLeave="Island_MouseLeave"
+              MouseLeftButtonUp="Island_MouseLeftButtonUp">
 
             <!-- Cam katmanları: renk tonu, üst parlama, kenar ışığı -->
             <Border x:Name="Fill" CornerRadius="16" Background="#A0101016"/>
-            <Border x:Name="Sheen" CornerRadius="16">
-                <Border.Background>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                        <GradientStop Color="#2EFFFFFF" Offset="0"/>
-                        <GradientStop Color="#0AFFFFFF" Offset="0.45"/>
-                        <GradientStop Color="#00FFFFFF" Offset="0.55"/>
-                        <GradientStop Color="#0DFFFFFF" Offset="1"/>
-                    </LinearGradientBrush>
-                </Border.Background>
-            </Border>
-            <Border x:Name="Rim" CornerRadius="16" BorderThickness="1">
-                <Border.BorderBrush>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                        <GradientStop Color="#70FFFFFF" Offset="0"/>
-                        <GradientStop Color="#18FFFFFF" Offset="0.5"/>
-                        <GradientStop Color="#30FFFFFF" Offset="1"/>
-                    </LinearGradientBrush>
-                </Border.BorderBrush>
-            </Border>
+            <Border x:Name="Sheen" CornerRadius="16" Background="{StaticResource GlassSheenBrush}"/>
+            <Border x:Name="Rim" CornerRadius="16" BorderThickness="1" BorderBrush="{StaticResource GlassRimBrush}"/>
 
             <Grid x:Name="Body" Margin="8,0" ClipToBounds="True">
 
@@ -111,7 +95,7 @@
                         <TextBlock x:Name="AiTokens" Grid.Column="2" Margin="0,0,6,0" VerticalAlignment="Center"
                                    Foreground="#C9B5FF" FontWeight="SemiBold"/>
                     </Grid>
-                    <TextBlock x:Name="AiDetails" Grid.Row="1" Margin="36,0,6,10" Opacity="0.7" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="AiDetails" Grid.Row="1" Margin="36,0,6,6" Opacity="0.7" TextWrapping="Wrap"/>
                 </Grid>
 
                 <!-- Ses / parlaklık -->
@@ -150,5 +134,32 @@
                 </Grid>
             </Grid>
         </Grid>
-    </Grid>
+
+        <!-- İkinci etkinlik baloncuğu (müzik ya da diğer yapay zeka) -->
+        <Grid x:Name="Bubble" Canvas.Left="250" Canvas.Top="4"
+              Width="0" Height="0" Visibility="Collapsed" Cursor="Hand"
+              MouseLeftButtonUp="Bubble_MouseLeftButtonUp">
+            <Border x:Name="BubbleFill" CornerRadius="20" Background="#A0101016"/>
+            <Border x:Name="BubbleSheen" CornerRadius="20" Background="{StaticResource GlassSheenBrush}"/>
+            <Border x:Name="BubbleRim" CornerRadius="20" BorderThickness="1" BorderBrush="{StaticResource GlassRimBrush}"/>
+
+            <Grid x:Name="BubbleBody" ClipToBounds="True">
+                <Border x:Name="BubbleMedia" Visibility="Collapsed" Width="28" Height="28" CornerRadius="14" Background="#30FFFFFF">
+                    <Grid>
+                        <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE8D6;" FontSize="13"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.8"/>
+                        <Border x:Name="ArtBubble" CornerRadius="14"/>
+                    </Grid>
+                </Border>
+                <Grid x:Name="BubbleAi" Visibility="Collapsed" Width="26" Height="26">
+                    <Ellipse x:Name="BubbleAiSpinner" Width="16" Height="16" Stroke="#B48CFF" StrokeThickness="2.2"
+                             StrokeDashArray="5 3" StrokeDashCap="Round" RenderTransformOrigin="0.5,0.5">
+                        <Ellipse.RenderTransform><RotateTransform x:Name="BubbleSpinnerRotate"/></Ellipse.RenderTransform>
+                    </Ellipse>
+                    <TextBlock x:Name="BubbleAiIcon" FontFamily="{StaticResource IconFont}" Text="&#xE7BA;" FontSize="15"
+                               Foreground="#FFB547" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Canvas>
 </Window>

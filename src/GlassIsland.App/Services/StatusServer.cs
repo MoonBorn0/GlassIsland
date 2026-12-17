@@ -20,7 +20,9 @@ internal sealed class StatusServer : IDisposable
     readonly IslandWindow _window;
     HttpListener? _listener;
 
-    public StatusServer(IslandWindow window) => _window = window;
+    readonly ClaudeWatcher _claude;
+
+    public StatusServer(IslandWindow window, ClaudeWatcher claude) => (_window, _claude) = (window, claude);
 
     public void Start()
     {
@@ -52,7 +54,7 @@ internal sealed class StatusServer : IDisposable
         {
             var req = ctx.Request;
             string path = req.Url?.AbsolutePath.TrimEnd('/') ?? "";
-            if (req.HttpMethod == "POST" && path == "/status")
+            if (req.HttpMethod == "POST" && path is "/status" or "/claude-hook")
             {
                 if (req.ContentLength64 > MaxBody) { Reply(ctx, 413, "Gövde çok büyük\n"); return; }
                 string body;
@@ -62,6 +64,12 @@ internal sealed class StatusServer : IDisposable
                     int n = reader.ReadBlock(buf, 0, buf.Length);
                     if (n > MaxBody) { Reply(ctx, 413, "Gövde çok büyük\n"); return; }
                     body = new string(buf, 0, n);
+                }
+                if (path == "/claude-hook")
+                {
+                    if (_claude.HandleHook(body)) Reply(ctx, 200, "");
+                    else Reply(ctx, 400, "Geçersiz kanca.\n");
+                    return;
                 }
                 if (!AiStatus.TryParse(body, DateTime.UtcNow, out var status))
                 {

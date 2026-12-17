@@ -8,6 +8,17 @@ internal static class Glass
 {
     const int ACCENT_DISABLED = 0;
     const int ACCENT_ENABLE_ACRYLICBLURBEHIND = 4;
+    const int RGN_OR = 2;
+
+    [DllImport("gdi32.dll")]
+    static extern IntPtr CreateEllipticRgn(int x1, int y1, int x2, int y2);
+
+    [DllImport("gdi32.dll")]
+    static extern int CombineRgn(IntPtr hrgnDest, IntPtr hrgnSrc1, IntPtr hrgnSrc2, int fnCombineMode);
+
+    [DllImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    static extern bool DeleteObject(IntPtr hObject);
 
     /// <summary>Pencerenin arkasındaki görüntüyü bulanıklaştırır. Renk ARGB (0xAARRGGBB).</summary>
     public static void SetAcrylic(IntPtr hwnd, bool enabled, uint argb)
@@ -36,7 +47,24 @@ internal static class Glass
     {
         // CreateRoundRectRgn sağ/alt kenarı dahil etmez: +1.
         IntPtr rgn = Win32.CreateRoundRectRgn(x, y, x + width + 1, y + height + 1, radius * 2, radius * 2);
-        Win32.SetWindowRgn(hwnd, rgn, true); // Sistem bölgenin sahibi olur; silmiyoruz.
+        if (rgn == IntPtr.Zero) return;
+        if (Win32.SetWindowRgn(hwnd, rgn, true) == 0) // Sistem bölgenin sahibi olur; başarısızsa sileriz.
+            DeleteObject(rgn);
+    }
+
+    /// <summary>Pencereyi ana hap ile sağdaki yuvarlak baloncuğun birleşimine kırpar.</summary>
+    public static void SetPillWithBubbleRegion(IntPtr hwnd, int x, int y, int width, int height, int radius, int bx, int by, int bSize)
+    {
+        IntPtr pill = Win32.CreateRoundRectRgn(x, y, x + width + 1, y + height + 1, radius * 2, radius * 2);
+        if (pill == IntPtr.Zero) return;
+        IntPtr bubble = CreateEllipticRgn(bx, by, bx + bSize + 1, by + bSize + 1);
+        if (bubble != IntPtr.Zero)
+        {
+            CombineRgn(pill, pill, bubble, RGN_OR);
+            DeleteObject(bubble);
+        }
+        if (Win32.SetWindowRgn(hwnd, pill, true) == 0)
+            DeleteObject(pill);
     }
 
     public static void PrepareWindow(IntPtr hwnd)

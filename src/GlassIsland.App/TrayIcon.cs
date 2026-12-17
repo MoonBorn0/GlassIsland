@@ -1,6 +1,8 @@
 using System;
 using System.Drawing;
+using System.IO;
 using System.Windows.Forms;
+using GlassIsland.App.Services;
 using GlassIsland.Core;
 using Microsoft.Win32;
 
@@ -29,6 +31,16 @@ internal sealed class TrayIcon : IDisposable
         menu.Items.Add(Toggle("Windows ses kutusunu gizle", () => _settings.HideNativeOsd, v => _settings.HideNativeOsd = v));
         menu.Items.Add(Toggle("Windows ile başlat", () => _settings.StartWithWindows, v => { _settings.StartWithWindows = v; SetStartup(v); }));
         menu.Items.Add(new ToolStripSeparator());
+        var hooks = new ToolStripMenuItem();
+        bool installed = false;
+        menu.Opening += (_, _) =>
+        {
+            try { installed = ClaudeHookInstaller.IsInstalled(ReadSettings(ClaudeSettings)); }
+            catch { installed = false; } // Tıklanınca okuma hatasını göster.
+            hooks.Text = installed ? "Claude Code kancalarını kaldır" : "Claude Code kancalarını kur";
+        };
+        hooks.Click += (_, _) => ChangeHooks(installed);
+        menu.Items.Add(hooks);
         menu.Items.Add("Çıkış", null, (_, _) => onExit());
 
         _icon = new NotifyIcon
@@ -52,6 +64,41 @@ internal sealed class TrayIcon : IDisposable
             _onChanged(_settings);
         };
         return item;
+    }
+
+    static string ClaudeSettings => Path.Combine(ClaudeWatcher.ConfigDir, "settings.json");
+
+    static string? ReadSettings(string path)
+    {
+        try { return File.ReadAllText(path); }
+        catch (FileNotFoundException) { return null; }
+        catch (DirectoryNotFoundException) { return null; }
+    }
+
+    static void ChangeHooks(bool remove)
+    {
+        try
+        {
+            var path = ClaudeSettings;
+            var original = ReadSettings(path);
+            var updated = remove ? ClaudeHookInstaller.Uninstall(original) : ClaudeHookInstaller.Install(original);
+            Directory.CreateDirectory(ClaudeWatcher.ConfigDir);
+            var backup = path + ".glassisland.bak";
+            if (original != null && !File.Exists(backup)) File.Copy(path, backup);
+            var temp = path + "." + Guid.NewGuid() + ".tmp";
+            try
+            {
+                File.WriteAllText(temp, updated);
+                if (ReadSettings(path) != original) throw new IOException("Ayarlar değişti. Tekrar deneyin.");
+                File.Move(temp, path, overwrite: original != null);
+            }
+            finally { File.Delete(temp); }
+            MessageBox.Show(remove ? "Claude Code kancaları kaldırıldı." : "Claude Code kancaları kuruldu.", "GlassIsland");
+        }
+        catch (Exception e)
+        {
+            MessageBox.Show("Claude ayarları güncellenemedi.\n" + e.Message, "GlassIsland", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 
     static Icon LoadIcon()

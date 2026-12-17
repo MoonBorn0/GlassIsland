@@ -8,7 +8,9 @@ Windows 11 için ekranın üst ortasında duran, iPhone'daki **Dynamic Island** 
 | Durum | Adada görünen |
 |---|---|
 | Müzik çalıyor | Albüm kapağı, şarkı adı, hareketli ses çubukları. Fareyle üstüne gelince sanatçı ve ◀◀ ▶ ▶▶ tuşları. Spotify, YouTube, tarayıcı… Windows'un medya kontrolüne düşen her şey. |
-| Claude Code çalışıyor | "Claude çalışıyor" + harcanan token sayısı. İş bitince kısa süre "Claude bitti". |
+| Claude Code | "Claude çalışıyor" ve token sayısı. Kancalar kuruluysa "Claude onay bekliyor". İş bitince "Claude bitti". |
+| Codex CLI | "Codex çalışıyor" ve token sayısı. İş bitince "Codex bitti" veya "Codex: hata". `CODEX_HOME` desteklenir. |
+| Antigravity CLI (`agy`) | "Gemini çalışıyor" ve token sayısı. 20 saniye yeni kayıt gelmeyince "Gemini bitti". |
 | Başka bir yapay zeka aracı / script | Yerel durum adresine gönderdiği metin, durum ve token sayısı (aşağıya bakın). |
 | Ses / parlaklık değişti | 2 saniyelik cam çubuk ve yüzde. |
 | Şarj takıldı / çıkarıldı | 3 saniye pil yüzdesi. |
@@ -36,7 +38,7 @@ Ayarlar `%APPDATA%\GlassIsland\settings.json` dosyasında tutulur.
 
 Claude Code, konuşma kayıtlarını `%USERPROFILE%\.claude\projects\` altına `.jsonl` dosyaları olarak yazar
 (`CLAUDE_CONFIG_DIR` ayarlıysa oradaki `projects` klasörü kullanılır). GlassIsland 2 saniyede bir en son
-değişen kaydı okur:
+değişen kayıtları okur:
 
 - Son 15 saniyede yazıldıysa → **çalışıyor**. Claude bir araç çalıştırıyorsa (uzun derleme, test) 5 dakikaya kadar
   sessiz kalsa da çalışıyor sayılır; böylece arada yanlışlıkla "bitti" görünmez.
@@ -44,6 +46,11 @@ değişen kaydı okur:
   tokenlar sayılmaz (yoksa uzun oturumlarda milyonlar görünürdü). Alt ajanlar ana oturuma eklenir; aynı anda
   birden fazla oturum çalışıyorsa tokenlar toplanır ve "(2 oturum)" yazar.
 - Hiçbir şey internete gönderilmez; sadece kendi bilgisayarınızdaki dosyalar okunur.
+
+**İsteğe bağlı kancalar** için bildirim alanındaki simgeye sağ tıklayıp **Claude Code kancalarını kur** seçeneğini kullanın.
+İzin istekleri ve işin bitişi hemen görünür. Adaya tıklayınca bekleyen oturumun penceresi öne gelir.
+Mevcut `settings.json` ilk değişiklikten önce `settings.json.glassisland.bak` olarak yedeklenir.
+Aynı menüden **Claude Code kancalarını kaldır** seçeneğiyle GlassIsland kancalarını silebilirsiniz.
 
 ## Kendi aracınızdan durum göndermek
 

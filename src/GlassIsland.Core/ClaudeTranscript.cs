@@ -23,7 +23,7 @@ public static class ClaudeTranscript
 }
 
 /// <summary>Satırları parça parça ekleyerek toplam kullanımı tutar (büyük dosyaları baştan okumamak için).</summary>
-public sealed class TranscriptAccumulator
+public sealed class TranscriptAccumulator : ITranscript
 {
     long _input, _output, _create, _read;
     readonly HashSet<string> _seen = new();
@@ -84,17 +84,25 @@ public sealed class TranscriptAccumulator
 }
 
 /// <summary>Bir kayıt dosyasını parça parça okur: yalnızca tamamlanmış satırları işler, kısalırsa baştan başlar.</summary>
-public sealed class TranscriptFile
+public sealed class TranscriptFile : TranscriptFile<TranscriptAccumulator>
 {
-    TranscriptAccumulator _acc = new();
-    long _offset;
+    public TokenUsage Usage => Data.Usage;
+    public bool Pending => Data.Pending;
+}
 
-    public TokenUsage Usage => _acc.Usage;
-    public bool Pending => _acc.Pending;
+public interface ITranscript
+{
+    void Add(string line);
+}
+
+public class TranscriptFile<T> where T : ITranscript, new()
+{
+    public T Data { get; private set; } = new();
+    long _offset;
 
     public void Poll(Stream stream)
     {
-        if (stream.Length < _offset) { _acc = new TranscriptAccumulator(); _offset = 0; }
+        if (stream.Length < _offset) { Data = new T(); _offset = 0; }
         if (stream.Length == _offset) return;
         stream.Position = _offset;
         var buffer = new byte[1 << 20];
@@ -107,7 +115,7 @@ public sealed class TranscriptFile
             {
                 if (buffer[i] != (byte)'\n') continue;
                 pending.Write(buffer, start, i - start);
-                _acc.Add(Encoding.UTF8.GetString(pending.GetBuffer(), 0, (int)pending.Length).TrimEnd('\r'));
+                Data.Add(Encoding.UTF8.GetString(pending.GetBuffer(), 0, (int)pending.Length).TrimEnd('\r'));
                 _offset += pending.Length + 1;
                 pending.SetLength(0);
                 start = i + 1;

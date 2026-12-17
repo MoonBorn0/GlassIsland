@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using GlassIsland.App.Native;
 using GlassIsland.App.Services;
 using GlassIsland.Core;
 
@@ -17,14 +18,29 @@ public partial class App
         var brightness = new BrightnessService(window);
         var battery = new BatteryService(window);
         var claude = new ClaudeWatcher(window);
-        var server = new StatusServer(window);
-        _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, server });
+        var cli = new CliWatcher(window);
+        var server = new StatusServer(window, claude);
+        _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, cli, server });
+        window.AiActivated += status =>
+        {
+            if (status.Source != "Claude") return;
+            var target = claude.FocusWindow;
+            if (!Win32.IsWindow(target)) return;
+            if (Win32.IsIconic(target)) Win32.ShowWindow(target, Win32.SW_RESTORE);
+            // Ada odak almadığından ön plandaki pencerenin giriş kuyruğuna geçici olarak bağlan.
+            var current = Win32.GetCurrentThreadId();
+            var foreground = Win32.GetWindowThreadProcessId(Win32.GetForegroundWindow(), 0);
+            bool attached = foreground != 0 && current != foreground && Win32.AttachThreadInput(current, foreground, true);
+            try { Win32.SetForegroundWindow(target); }
+            finally { if (attached) Win32.AttachThreadInput(current, foreground, false); }
+        };
 
         media.Start();
         volume.Start();
         brightness.Start();
         battery.Start();
         claude.Start();
+        cli.Start();
         server.Start();
     }
 

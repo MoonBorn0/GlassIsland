@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using GlassIsland.App.Native;
 using GlassIsland.Core;
 
 namespace GlassIsland.App.Services;
@@ -15,19 +16,44 @@ internal sealed class ClaudeWatcher : IDisposable
 {
     readonly IslandWindow _window;
     readonly ClaudeActivityTracker _tracker = new();
+    readonly ClaudeHookTracker _hooks = new();
+    readonly object _gate = new();
+    Dictionary<string, ClaudeSession> _sessions = new();
     readonly Dictionary<string, (TranscriptFile File, DateTime LastSeen)> _files = new(StringComparer.OrdinalIgnoreCase);
     Timer? _timer;
     int _busy;
 
     public ClaudeWatcher(IslandWindow window) => _window = window;
 
-    static string Root()
+    public static string ConfigDir
     {
-        var custom = Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR");
-        var baseDir = !string.IsNullOrWhiteSpace(custom)
-            ? custom
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
-        return Path.Combine(baseDir, "projects");
+        get
+        {
+            var custom = Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR");
+            return !string.IsNullOrWhiteSpace(custom) ? custom
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
+        }
+    }
+
+    public nint FocusWindow { get { lock (_gate) return (nint)_hooks.FocusWindow; } }
+
+    public bool HandleHook(string body)
+    {
+        if (!ClaudeHook.TryParse(body, out var hook)) return false;
+        var handle = hook.Event == "UserPromptSubmit" ? Win32.GetForegroundWindow() : 0;
+        lock (_gate)
+        {
+            var now = DateTime.UtcNow;
+            _hooks.Apply(hook, now, handle);
+            Publish(now, hook.Event == "Stop");
+        }
+        return true;
+    }
+
+    void Publish(DateTime now, bool stopped = false)
+    {
+        if (_tracker.Update(_sessions, _hooks, now, stopped) is { } status)
+            _window.Dispatcher.BeginInvoke(() => { _window.Machine.SetAi(status); _window.Refresh(); });
     }
 
     public void Start() => _timer = new Timer(_ => Poll(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2));
@@ -38,33 +64,46 @@ internal sealed class ClaudeWatcher : IDisposable
         try
         {
             var now = DateTime.UtcNow;
-            var root = new DirectoryInfo(Root());
+            var root = new DirectoryInfo(Path.Combine(ConfigDir, "projects"));
             var all = root.Exists
                 ? root.EnumerateFiles("*.jsonl", SearchOption.AllDirectories).ToList()
                 : new List<FileInfo>();
 
-            // Son 5 dakikada yazılmış bir dosyası olan oturumlar ilgimizi çeker; onların tüm dosyalarını oku.
+            // Onay uzun sürse de oturumun token sayısını koru.
+            HashSet<string> waiting;
+            lock (_gate) waiting = _hooks.Waiting.ToHashSet(StringComparer.OrdinalIgnoreCase);
             var cutoff = now - ClaudeActivityTracker.PendingWindow;
-            var sessions = new List<ClaudeSession>();
+            var sessions = new Dictionary<string, ClaudeSession>(StringComparer.OrdinalIgnoreCase);
+            var writes = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+            var mainWrites = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
             foreach (var group in all.GroupBy(f => ClaudeSessionKey.For(f.FullName), StringComparer.OrdinalIgnoreCase))
             {
-                if (group.Max(f => f.LastWriteTimeUtc) < cutoff) continue;
+                var id = Path.GetFileName(group.Key);
+                var newest = group.MaxBy(f => f.LastWriteTimeUtc)!;
+                if (newest.LastWriteTimeUtc < cutoff && !waiting.Contains(id)) continue;
                 long tokens = 0;
-                FileInfo newest = group.OrderByDescending(f => f.LastWriteTimeUtc).First();
                 bool pending = false;
                 foreach (var f in group)
                 {
+                    writes[f.FullName] = f.LastWriteTimeUtc;
+                    if (f.Name.Equals(id + ".jsonl", StringComparison.OrdinalIgnoreCase))
+                        mainWrites[id] = f.LastWriteTimeUtc;
                     var tf = Read(f.FullName, now);
-                    if (tf == null) continue;
                     tokens += tf.Usage.Fresh;
                     if (f == newest) pending = tf.Pending;
                 }
-                sessions.Add(new ClaudeSession(newest.LastWriteTimeUtc, pending, tokens));
+                sessions[id] = new ClaudeSession(newest.LastWriteTimeUtc, pending, tokens);
             }
 
-            var status = _tracker.Update(sessions, now);
-            if (status != null)
-                _window.Dispatcher.BeginInvoke(() => { _window.Machine.SetAi(status); _window.Refresh(); });
+            // Disk okurken kancaları bekletme. Yalnızca taramada gördüğümüz yolları kullan.
+            lock (_gate)
+            {
+                _sessions = sessions;
+                now = DateTime.UtcNow;
+                _hooks.Refresh(now, (id, path) => path != null && writes.TryGetValue(path.Replace('/', '\\'), out var time)
+                    ? time : mainWrites.GetValueOrDefault(id));
+                Publish(now);
+            }
 
             foreach (var old in _files.Where(f => now - f.Value.LastSeen > TimeSpan.FromHours(1)).Select(f => f.Key).ToList())
                 _files.Remove(old);
@@ -73,7 +112,7 @@ internal sealed class ClaudeWatcher : IDisposable
         finally { Interlocked.Exchange(ref _busy, 0); }
     }
 
-    TranscriptFile? Read(string path, DateTime now)
+    TranscriptFile Read(string path, DateTime now)
     {
         if (!_files.TryGetValue(path, out var entry)) entry = (new TranscriptFile(), now);
         try
