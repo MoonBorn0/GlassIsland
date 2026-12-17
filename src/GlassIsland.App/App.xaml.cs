@@ -49,6 +49,7 @@ public partial class App : System.Windows.Application
             _sidebar.ApplySettings(s);
             _launcher.ApplySettings(s);
             _dock.ApplySettings(s);
+            _dockBackend.ApplySettings(s);
             _taskbarTint.ApplySettings(s);
         }
         _sidebar.SettingsChanged += Apply;

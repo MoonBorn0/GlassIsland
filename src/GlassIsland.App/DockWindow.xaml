@@ -6,5 +6,362 @@
         Background="Transparent" Topmost="True" ShowInTaskbar="False" ShowActivated="False"
         Foreground="#F5F7FF" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
-    <Canvas x:Name="RootCanvas"/>
+    <Window.Resources>
+        <SolidColorBrush x:Key="DockHoverBrush" Color="#1EFFFFFF"/>
+        <SolidColorBrush x:Key="DockPressedBrush" Color="#32FFFFFF"/>
+        <SolidColorBrush x:Key="DockTooltipBg" Color="#F00E0F14"/>
+        <SolidColorBrush x:Key="DockTooltipBorder" Color="#38FFFFFF"/>
+        <SolidColorBrush x:Key="DockTooltipFg" Color="#F5F7FF"/>
+
+        <Style TargetType="ToolTip">
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="HasDropShadow" Value="False"/>
+            <Setter Property="Placement" Value="Top"/>
+            <Setter Property="VerticalOffset" Value="-6"/>
+            <Setter Property="Foreground" Value="{DynamicResource DockTooltipFg}"/>
+            <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToolTip">
+                        <Border CornerRadius="8"
+                                Padding="9,4"
+                                Background="{DynamicResource DockTooltipBg}"
+                                BorderBrush="{DynamicResource DockTooltipBorder}"
+                                BorderThickness="1">
+                            <ContentPresenter/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DockPillButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg"
+                                CornerRadius="11"
+                                Background="{TemplateBinding Background}"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource DockHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource DockPressedBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DockAppTileButton" TargetType="Button">
+            <Setter Property="Width" Value="44"/>
+            <Setter Property="Height" Value="50"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid Background="Transparent">
+                            <Border x:Name="ActiveBg"
+                                    Width="44"
+                                    Height="44"
+                                    Margin="0,1,0,0"
+                                    VerticalAlignment="Top"
+                                    CornerRadius="12"
+                                    Background="{TemplateBinding Background}"/>
+                            <Border x:Name="HoverOverlay"
+                                    Width="44"
+                                    Height="44"
+                                    Margin="0,1,0,0"
+                                    VerticalAlignment="Top"
+                                    CornerRadius="12"
+                                    Background="{DynamicResource DockHoverBrush}"
+                                    Opacity="0"/>
+                            <ContentPresenter/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="HoverOverlay" Property="Opacity" Value="1"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="HoverOverlay" Property="Background" Value="{DynamicResource DockPressedBrush}"/>
+                                <Setter TargetName="HoverOverlay" Property="Opacity" Value="1"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Canvas x:Name="RootCanvas">
+        <!-- Yüzen cam dock katmanları (r=18, 1 px iç kenar ışığı) -->
+        <Path x:Name="ShapeFill" Fill="#D80E0F14" IsHitTestVisible="False"/>
+        <Path x:Name="ShapeSheen" Fill="{StaticResource GlassSheenBrush}" IsHitTestVisible="False"/>
+        <Path x:Name="ShapeRim" Stroke="{StaticResource GlassRimBrush}" StrokeThickness="2" IsHitTestVisible="False"/>
+
+        <!-- Dock içerik kabı (animasyonlu genişlik, 56 DIP yükseklik) -->
+        <Grid x:Name="DockContainer"
+              Canvas.Left="0"
+              Canvas.Top="76"
+              Width="360"
+              Height="56"
+              ClipToBounds="True">
+            <Grid Margin="10,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Sol grup: Başlat (2x2 mor kareler), Ara, ayırıcı -->
+                <StackPanel x:Name="LeftGroupPanel"
+                            Grid.Column="0"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center">
+                    <Button x:Name="StartButton"
+                            Style="{StaticResource DockPillButton}"
+                            Width="40"
+                            Height="40"
+                            ToolTip="Başlat"
+                            Click="StartButton_Click">
+                        <Path x:Name="StartIconPath"
+                              Width="16"
+                              Height="16"
+                              Stretch="Uniform"
+                              SnapsToDevicePixels="False"/>
+                    </Button>
+
+                    <Button x:Name="SearchButton"
+                            Style="{StaticResource DockPillButton}"
+                            Width="40"
+                            Height="40"
+                            Margin="4,0,0,0"
+                            ToolTip="Ara"
+                            Click="SearchButton_Click">
+                        <TextBlock FontFamily="{StaticResource IconFont}"
+                                   Text="&#xE721;"
+                                   FontSize="15.5"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"/>
+                    </Button>
+
+                    <Border x:Name="LeftDivider"
+                            Width="1"
+                            Height="26"
+                            CornerRadius="0.5"
+                            Margin="8,0,8,0"
+                            Background="#22FFFFFF"
+                            VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <!-- Orta grup: Uygulama simgeleri (36 px simge, 44 px karo) -->
+                <ScrollViewer x:Name="AppsScrollViewer"
+                              Grid.Column="1"
+                              HorizontalScrollBarVisibility="Hidden"
+                              VerticalScrollBarVisibility="Disabled"
+                              VerticalAlignment="Center"
+                              HorizontalAlignment="Stretch"
+                              Focusable="False"
+                              PreviewMouseWheel="AppsScrollViewer_PreviewMouseWheel">
+                    <StackPanel x:Name="AppsPanel"
+                                Orientation="Horizontal"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"/>
+                </ScrollViewer>
+
+                <!-- Sağ grup: ayırıcı, tepsi oku, ağ/ses/pil kümesi, saat ve tarih -->
+                <StackPanel x:Name="RightGroupPanel"
+                            Grid.Column="2"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center">
+                    <Border x:Name="RightDivider"
+                            Width="1"
+                            Height="26"
+                            CornerRadius="0.5"
+                            Margin="8,0,6,0"
+                            Background="#22FFFFFF"
+                            VerticalAlignment="Center"/>
+
+                    <Button x:Name="TrayButton"
+                            Style="{StaticResource DockPillButton}"
+                            Width="28"
+                            Height="38"
+                            ToolTip="Gizli simgeler"
+                            Click="TrayButton_Click">
+                        <TextBlock FontFamily="{StaticResource IconFont}"
+                                   Text="&#xE70E;"
+                                   FontSize="11.5"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"/>
+                    </Button>
+
+                    <Button x:Name="StatusButton"
+                            Style="{StaticResource DockPillButton}"
+                            Height="38"
+                            Margin="2,0,0,0"
+                            Padding="9,0"
+                            ToolTip="Hızlı ayarlar"
+                            Click="StatusButton_Click">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock x:Name="NetworkGlyph"
+                                       FontFamily="{StaticResource IconFont}"
+                                       Text="&#xE839;"
+                                       FontSize="14"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock x:Name="VolumeGlyph"
+                                       FontFamily="{StaticResource IconFont}"
+                                       Text="&#xE767;"
+                                       FontSize="14"
+                                       Margin="8,0,0,0"
+                                       VerticalAlignment="Center"/>
+                            <StackPanel x:Name="BatteryPanel"
+                                        Orientation="Horizontal"
+                                        Margin="8,0,0,0"
+                                        VerticalAlignment="Center"
+                                        Visibility="Collapsed">
+                                <TextBlock x:Name="BatteryGlyph"
+                                           FontFamily="{StaticResource IconFont}"
+                                           Text="&#xE83F;"
+                                           FontSize="14"
+                                           VerticalAlignment="Center"/>
+                                <TextBlock x:Name="BatteryPercentText"
+                                           Text="%100"
+                                           FontSize="11.5"
+                                           FontWeight="Medium"
+                                           Typography.NumeralAlignment="Tabular"
+                                           Margin="4,0,0,0"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Button>
+
+                    <Button x:Name="ClockButton"
+                            Style="{StaticResource DockPillButton}"
+                            Height="38"
+                            Margin="2,0,0,0"
+                            Padding="9,0"
+                            ToolTip="Bildirimler ve takvim"
+                            Click="ClockButton_Click">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock x:Name="ClockText"
+                                       Text="00:00"
+                                       FontSize="12.5"
+                                       FontWeight="SemiBold"
+                                       Typography.NumeralAlignment="Tabular"
+                                       LineHeight="14"
+                                       LineStackingStrategy="BlockLineHeight"
+                                       HorizontalAlignment="Center"/>
+                            <TextBlock x:Name="DateText"
+                                       Text="18 Ara"
+                                       FontSize="10.5"
+                                       LineHeight="13"
+                                       LineStackingStrategy="BlockLineHeight"
+                                       Margin="0,2,0,0"
+                                       HorizontalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Grid>
+
+        <!-- Sağ tık cam bağlam menüsü (kenar çubuğu ayar paneliyle aynı cam dili) -->
+        <Popup x:Name="ItemContextPopup"
+               AllowsTransparency="True"
+               StaysOpen="False"
+               Placement="Custom"
+               PopupAnimation="Fade"
+               Closed="ItemContextPopup_Closed">
+            <Grid Margin="10">
+                <Border x:Name="ContextMenuBorder"
+                        MinWidth="168"
+                        CornerRadius="14"
+                        Background="#EC0E0F14"
+                        BorderBrush="{StaticResource GlassRimBrush}"
+                        BorderThickness="1">
+                    <Border.Effect>
+                        <DropShadowEffect Color="#000000" BlurRadius="14" ShadowDepth="4" Opacity="0.34"/>
+                    </Border.Effect>
+                    <Grid>
+                        <Border x:Name="ContextMenuSheen"
+                                CornerRadius="13"
+                                Background="{StaticResource GlassSheenBrush}"
+                                IsHitTestVisible="False"/>
+                        <StackPanel Margin="6">
+                            <TextBlock x:Name="ContextMenuTitle"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       MaxWidth="180"
+                                       TextTrimming="CharacterEllipsis"
+                                       Margin="9,3,9,5"/>
+                            <Border x:Name="ContextMenuTitleDivider"
+                                    Height="1"
+                                    Margin="4,0,4,4"
+                                    Background="#22FFFFFF"/>
+
+                            <Button x:Name="ContextOpenButton"
+                                    Style="{StaticResource GlassMenuButton}"
+                                    Click="ContextOpen_Click">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock FontFamily="{StaticResource IconFont}"
+                                               Text="&#xE8A7;"
+                                               FontSize="12.5"
+                                               Width="22"
+                                               VerticalAlignment="Center"/>
+                                    <TextBlock Text="Aç" FontSize="12.5" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Button x:Name="ContextNewWindowButton"
+                                    Style="{StaticResource GlassMenuButton}"
+                                    Click="ContextNewWindow_Click">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock FontFamily="{StaticResource IconFont}"
+                                               Text="&#xE710;"
+                                               FontSize="12"
+                                               Width="22"
+                                               VerticalAlignment="Center"/>
+                                    <TextBlock Text="Yeni pencere" FontSize="12.5" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Border x:Name="ContextMenuCloseDivider"
+                                    Height="1"
+                                    Margin="4,4,4,4"
+                                    Background="#22FFFFFF"
+                                    Visibility="Collapsed"/>
+
+                            <Button x:Name="ContextCloseButton"
+                                    Style="{StaticResource GlassMenuDangerButton}"
+                                    Visibility="Collapsed"
+                                    Click="ContextClose_Click">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock FontFamily="{StaticResource IconFont}"
+                                               Text="&#xE711;"
+                                               FontSize="11.5"
+                                               Width="22"
+                                               VerticalAlignment="Center"/>
+                                    <TextBlock Text="Kapat" FontSize="12.5" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Popup>
+    </Canvas>
 </Window>

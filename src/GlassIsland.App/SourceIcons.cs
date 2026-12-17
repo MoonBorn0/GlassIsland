@@ -14,6 +14,7 @@ internal static class SourceIcons
     public static readonly SolidColorBrush ClaudeBrush = Frozen(Color.FromRgb(0xE8, 0x82, 0x5A));
     public static readonly SolidColorBrush CodexBrush = Frozen(Color.FromRgb(0x8F, 0xB8, 0xFF));
     public static readonly SolidColorBrush OtherBrush = Frozen(Color.FromRgb(0xB4, 0x8C, 0xFF));
+    public static readonly SolidColorBrush DockStartLightBrush = Frozen(Color.FromRgb(0x82, 0x52, 0xEE));
 
     /// <summary>Claude: hafif içbükey kenarlı dört köşeli parıltı yıldızı (dolu).</summary>
     public static Geometry ClaudeGeometry { get; } = BuildClaudeGeometry();
@@ -23,6 +24,9 @@ internal static class SourceIcons
 
     /// <summary>Gemini: çerçeveli eşkenar dörtgen (çizgi).</summary>
     public static Geometry GeminiGeometry { get; } = BuildGeminiGeometry();
+
+    /// <summary>Dock başlat düğmesi: 2x2 yuvarlatılmış kare ızgarası (dolu).</summary>
+    public static Geometry DockStartGeometry { get; } = BuildDockStartGeometry();
 
     public static SolidColorBrush BrushFor(string source)
     {
@@ -146,6 +150,19 @@ internal static class SourceIcons
         var geo = new PathGeometry(new[] { diamond });
         geo.Freeze();
         return geo;
+    }
+
+    static Geometry BuildDockStartGeometry()
+    {
+        const double size = 5.8;
+        const double radius = 1.9;
+        var group = new GeometryGroup();
+        group.Children.Add(new RectangleGeometry(new Rect(1.2, 1.2, size, size), radius, radius));
+        group.Children.Add(new RectangleGeometry(new Rect(9.0, 1.2, size, size), radius, radius));
+        group.Children.Add(new RectangleGeometry(new Rect(1.2, 9.0, size, size), radius, radius));
+        group.Children.Add(new RectangleGeometry(new Rect(9.0, 9.0, size, size), radius, radius));
+        group.Freeze();
+        return group;
     }
 
     static SolidColorBrush Frozen(Color c)

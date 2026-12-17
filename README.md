@@ -39,6 +39,12 @@ Kısayol başka bir programdaysa tepsi menüsünden **Başlatıcıyı aç** seç
 Sık kullanılanları sıralamak için uygulama kimliği, açılma sayısı ve son açılış zamanı
 yerel olarak `%APPDATA%\GlassIsland\launch-history.json` dosyasında tutulur.
 
+## Dock ve görev çubuğu
+
+Görev çubuğunu renklendirme seçeneği (`TaskbarTint`) Windows çubuğuna GlassIsland’ın cam rengini uygular. Dock seçeneği (`Dock`) bundan bağımsızdır. Dock açıldığında ana ekranın altındaki 64 DIP alan ayrılır ve Windows görev çubuğu otomatik gizlenir. Dock kapatıldığında veya GlassIsland’dan çıkıldığında önceki otomatik gizleme ayarı geri yüklenir. Beklenmedik bir kapanıştan sonra geri yükleme bilgisi `%APPDATA%\GlassIsland\dock-taskbar.json` dosyasında tutulur ve Dock kapalıysa sonraki başlangıçta uygulanır.
+
+Dock önce görev çubuğuna sabitlenmiş `.lnk` kısayollarını dosya adına göre, ardından çalışan diğer uygulamaları ilk görüldükleri sırayla gösterir. Kısayol dosyası olmayan bazı Store uygulamaları yalnızca çalışırken görünür. **Win+B** Windows bildirim alanına odaklanır. Tepsi simgelerine buradan ulaşabilirsiniz.
+
 ## Kurulum
 
 1. [Releases](../../releases) sayfasından ya da **Actions** sekmesindeki son derlemeden `GlassIsland.exe` dosyasını indirin.

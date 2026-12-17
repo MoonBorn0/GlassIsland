@@ -1,27 +1,1057 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
 using GlassIsland.App.Dock;
+using GlassIsland.App.Native;
 using GlassIsland.Core;
 
 namespace GlassIsland.App;
 
 /// <summary>
-/// Altta ortada yüzen dock. İSKELET: arayüz agy tarafından doldurulacak.
-/// Görünürlük settings.Dock'a bağlı; ekran alanı ayırma (AppBar) ve Windows çubuğunu gizleme backend tarafında (codex).
+/// Ekranın altında ortada yüzen koyu/açık cam dock penceresi.
+/// Görünürlük settings.Dock ve tam ekran bastırmasına bağlıdır; dış alan tıklamayı geçirir.
 /// </summary>
 public partial class DockWindow : Window
 {
+    const double DockHorizontalPadding = 10.0;
+    const double TileWidth = 44.0;
+    const double TileHeight = 50.0;
+    const double TileGap = 4.0;
+    const double IconSize = 36.0;
+
+    static readonly CultureInfo TrCulture = CultureInfo.GetCultureInfo("tr-TR");
+    static readonly Duration HoverAnimDuration = new(TimeSpan.FromMilliseconds(110));
+    static readonly Duration PressAnimDuration = new(TimeSpan.FromMilliseconds(70));
+    static readonly CubicEase EaseOut = FrozenEase();
+
+    // Kenar çubuğu ve başlatıcı ile aynı koyu / açık cam paleti
+    static readonly SolidColorBrush DarkAcrylicFill = Frozen(Color.FromArgb(0xD8, 0x0E, 0x0F, 0x14));
+    static readonly SolidColorBrush DarkOpaqueFill = Frozen(Color.FromArgb(0xFF, 0x0E, 0x0F, 0x14));
+    static readonly SolidColorBrush LightAcrylicFill = Frozen(Color.FromArgb(0xD0, 0xF4, 0xF6, 0xFA));
+    static readonly SolidColorBrush LightOpaqueFill = Frozen(Color.FromArgb(0xF2, 0xF4, 0xF6, 0xFA));
+
+    static readonly SolidColorBrush DarkContextAcrylicFill = Frozen(Color.FromArgb(0xEC, 0x0E, 0x0F, 0x14));
+    static readonly SolidColorBrush DarkContextOpaqueFill = Frozen(Color.FromArgb(0xFA, 0x0E, 0x0F, 0x14));
+    static readonly SolidColorBrush LightContextAcrylicFill = Frozen(Color.FromArgb(0xEC, 0xF4, 0xF6, 0xFA));
+    static readonly SolidColorBrush LightContextOpaqueFill = Frozen(Color.FromArgb(0xFA, 0xF4, 0xF6, 0xFA));
+
+    static readonly SolidColorBrush DarkForeground = Frozen(Color.FromRgb(0xF5, 0xF7, 0xFF));
+    static readonly SolidColorBrush LightForeground = Frozen(Color.FromRgb(0x14, 0x16, 0x1C));
+    static readonly SolidColorBrush DarkMutedForeground = Frozen(Color.FromArgb(0x9E, 0xF5, 0xF7, 0xFF));
+    static readonly SolidColorBrush LightMutedForeground = Frozen(Color.FromArgb(0x8C, 0x14, 0x16, 0x1C));
+
+    static readonly SolidColorBrush DarkHoverBrush = Frozen(Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF));
+    static readonly SolidColorBrush LightHoverBrush = Frozen(Color.FromArgb(0x18, 0x14, 0x16, 0x1C));
+    static readonly SolidColorBrush DarkPressedBrush = Frozen(Color.FromArgb(0x32, 0xFF, 0xFF, 0xFF));
+    static readonly SolidColorBrush LightPressedBrush = Frozen(Color.FromArgb(0x2A, 0x14, 0x16, 0x1C));
+
+    static readonly SolidColorBrush DarkActiveTileBg = Frozen(Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF));
+    static readonly SolidColorBrush LightActiveTileBg = Frozen(Color.FromArgb(0x0E, 0x14, 0x16, 0x1C));
+
+    static readonly SolidColorBrush DividerDarkBrush = Frozen(Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF));
+    static readonly SolidColorBrush DividerLightBrush = Frozen(Color.FromArgb(0x22, 0x14, 0x16, 0x1C));
+
+    static readonly SolidColorBrush ActivePillDarkBrush = Frozen(Color.FromRgb(0x8F, 0xB8, 0xFF));
+    static readonly SolidColorBrush ActivePillLightBrush = Frozen(Color.FromRgb(0x2B, 0x64, 0xC8));
+    static readonly SolidColorBrush RunningDotDarkBrush = Frozen(Color.FromArgb(0xB8, 0xF5, 0xF7, 0xFF));
+    static readonly SolidColorBrush RunningDotLightBrush = Frozen(Color.FromArgb(0x99, 0x14, 0x16, 0x1C));
+
+    static readonly SolidColorBrush DarkFallbackWellBg = Frozen(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
+    static readonly SolidColorBrush LightFallbackWellBg = Frozen(Color.FromArgb(0x14, 0x14, 0x16, 0x1C));
+    static readonly SolidColorBrush DarkFallbackWellBorder = Frozen(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF));
+    static readonly SolidColorBrush LightFallbackWellBorder = Frozen(Color.FromArgb(0x20, 0x14, 0x16, 0x1C));
+
+    static readonly SolidColorBrush DarkTooltipBg = Frozen(Color.FromArgb(0xF0, 0x0E, 0x0F, 0x14));
+    static readonly SolidColorBrush LightTooltipBg = Frozen(Color.FromArgb(0xF5, 0xF4, 0xF6, 0xFA));
+    static readonly SolidColorBrush DarkTooltipBorder = Frozen(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF));
+    static readonly SolidColorBrush LightTooltipBorder = Frozen(Color.FromArgb(0x24, 0x14, 0x16, 0x1C));
+
+    static readonly SolidColorBrush ChargingDarkBrush = Frozen(Color.FromRgb(0x6E, 0xE7, 0x9C));
+    static readonly SolidColorBrush ChargingLightBrush = Frozen(Color.FromRgb(0x1A, 0x8C, 0x49));
+    static readonly SolidColorBrush DangerDarkBrush = Frozen(Color.FromRgb(0xFF, 0x7A, 0x7A));
+    static readonly SolidColorBrush DangerLightBrush = Frozen(Color.FromRgb(0xD1, 0x34, 0x38));
+
+    static readonly PathGeometry EmptyGeometry = FrozenEmptyGeometry();
+
+    sealed class DockTileVisual
+    {
+        public string Id { get; }
+        public DockItem Item { get; set; }
+        public Button TileButton { get; }
+        public Image IconImage { get; }
+        public Border FallbackBadge { get; }
+        public TextBlock FallbackText { get; }
+        public ScaleTransform IconScale { get; }
+        public TranslateTransform IconLift { get; }
+        public StackPanel IndicatorPanel { get; }
+        public Border IndicatorPrimary { get; }
+        public Border IndicatorSecondary { get; }
+        public ImageSource? LastIcon { get; set; }
+        public bool MiddlePressed { get; set; }
+
+        public DockTileVisual(
+            DockItem item,
+            Button tileButton,
+            Image iconImage,
+            Border fallbackBadge,
+            TextBlock fallbackText,
+            ScaleTransform iconScale,
+            TranslateTransform iconLift,
+            StackPanel indicatorPanel,
+            Border indicatorPrimary,
+            Border indicatorSecondary)
+        {
+            Id = item.Id;
+            Item = item;
+            TileButton = tileButton;
+            IconImage = iconImage;
+            FallbackBadge = fallbackBadge;
+            FallbackText = fallbackText;
+            IconScale = iconScale;
+            IconLift = iconLift;
+            IndicatorPanel = indicatorPanel;
+            IndicatorPrimary = indicatorPrimary;
+            IndicatorSecondary = indicatorSecondary;
+        }
+    }
+
     readonly IDockBackend _backend;
     AppSettings _settings;
+    IntPtr _hwnd;
+
+    readonly Brush? _darkRimBrush;
+    readonly Brush? _lightRimBrush;
+    readonly Style? _appTileStyle;
+    readonly FontFamily? _iconFont;
+
+    readonly Dictionary<string, DockTileVisual> _tilesById = new(StringComparer.OrdinalIgnoreCase);
+    readonly List<DockTileVisual> _orderedTiles = new();
+    readonly DispatcherTimer _tickTimer;
+
+    bool _initialPlaced;
+    bool _suppressed;
+    bool _effectivelyVisible;
+    bool _animating;
+    double _curWidth = DockGeometry.MinDockWidth;
+    double _targetWidth = DockGeometry.MinDockWidth;
+    TimeSpan _lastFrame;
+
+    DockItem? _contextMenuItem;
+    string? _lastMinuteKey;
+    string? _lastStatusSignature;
+
+    PathGeometry? _currentGeometry;
+    (bool Visible, double CanvasW, double CanvasH, double DockW, double ScaleX, double ScaleY)? _lastRegionKey;
+
+    bool IsEffectivelyVisible => _settings.Dock && !_suppressed;
 
     public DockWindow(AppSettings settings, IDockBackend backend)
     {
         _settings = settings;
         _backend = backend;
         InitializeComponent();
+
+        _darkRimBrush = ShapeRim.Stroke;
+        _lightRimBrush = TryFindResource("GlassRimBrushLight") as Brush ?? _darkRimBrush;
+        _appTileStyle = TryFindResource("DockAppTileButton") as Style;
+        _iconFont = TryFindResource("IconFont") as FontFamily;
+
+        StartIconPath.Data = SourceIcons.DockStartGeometry;
+        ItemContextPopup.CustomPopupPlacementCallback = PlaceContextMenuPopup;
+
+        RootCanvas.Visibility = settings.Dock ? Visibility.Visible : Visibility.Collapsed;
+
+        SourceInitialized += OnSourceInitialized;
+        SizeChanged += OnWindowSizeChanged;
+        _backend.Changed += OnBackendChanged;
+
+        _tickTimer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => OnTick(), Dispatcher);
+
+        ApplyTheme();
     }
 
-    public void ApplySettings(AppSettings settings) => _settings = settings;
+    protected override void OnClosed(EventArgs e)
+    {
+        _backend.Changed -= OnBackendChanged;
+        SizeChanged -= OnWindowSizeChanged;
+        _tickTimer.Stop();
+        StopAnimation();
+        CloseContextMenu();
+        base.OnClosed(e);
+    }
+
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        // Pencere konumunu AppBar (backend) yönetir; yalnızca geometri/bölgeyi yeni DPI ölçeğiyle yenile.
+        if (_hwnd != IntPtr.Zero)
+            ApplyLayout(forceRegion: true);
+    }
+
+    void OnSourceInitialized(object? sender, EventArgs e)
+    {
+        _hwnd = new WindowInteropHelper(this).Handle;
+        if (HwndSource.FromHwnd(_hwnd) is { } src)
+            src.CompositionTarget.BackgroundColor = Colors.Transparent;
+        Glass.PrepareWindow(_hwnd);
+
+        // Yalnızca ilk yerleşim: bir kez gösterildikten sonra pencere konumu backend'in ABM_SETPOS'una bırakılır.
+        if (!_initialPlaced)
+        {
+            _initialPlaced = true;
+            Left = 0;
+            Width = SystemParameters.PrimaryScreenWidth;
+            Height = DockGeometry.WindowHeight;
+            Top = SystemParameters.PrimaryScreenHeight - Height;
+        }
+
+        ApplyTheme();
+        SyncVisibility(forceRegion: true);
+    }
+
+    void OnWindowSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (_hwnd == IntPtr.Zero) return;
+        if (!IsEffectivelyVisible)
+        {
+            UpdateRegion(force: true);
+            return;
+        }
+
+        double maxW = DockGeometry.MaxDockWidthFor(GetCanvasWidth());
+        _targetWidth = Math.Clamp(ComputeTargetWidth(), Math.Min(DockGeometry.MinDockWidth, maxW), maxW);
+        if (!_animating) _curWidth = _targetWidth;
+        ApplyLayout(forceRegion: true);
+    }
+
+    // ---------- Dış API (sabit imzalar) ----------
+
+    public void ApplySettings(AppSettings settings)
+    {
+        _settings = settings;
+        _lastStatusSignature = null;
+        ApplyTheme();
+        SyncVisibility(forceRegion: true);
+    }
 
     /// <summary>Tam ekran uygulama ön plandayken true: dock tamamen gizlenir.</summary>
-    public void SetSuppressed(bool suppressed) { }
+    public void SetSuppressed(bool suppressed)
+    {
+        if (suppressed == _suppressed) return;
+        _suppressed = suppressed;
+        SyncVisibility(forceRegion: true);
+    }
+
+    // ---------- Görünürlük ve tema ----------
+
+    void SyncVisibility(bool forceRegion)
+    {
+        bool shouldShow = IsEffectivelyVisible;
+        if (_hwnd == IntPtr.Zero)
+        {
+            if (!shouldShow)
+            {
+                CloseContextMenu();
+                _tickTimer.Stop();
+                StopAnimation();
+            }
+            RootCanvas.Visibility = shouldShow ? Visibility.Visible : Visibility.Collapsed;
+            return;
+        }
+
+        bool visibilityChanged = shouldShow != _effectivelyVisible;
+        _effectivelyVisible = shouldShow;
+
+        if (!shouldShow)
+        {
+            CloseContextMenu();
+            _tickTimer.Stop();
+            StopAnimation();
+            RootCanvas.Visibility = Visibility.Collapsed;
+            UpdateRegion(force: true);
+            return;
+        }
+
+        RootCanvas.Visibility = Visibility.Visible;
+        RefreshClock(force: visibilityChanged);
+        RefreshStatus(force: true, animateWidthOnChange: false);
+        RefreshItems(animateWidth: !visibilityChanged);
+
+        if (!visibilityChanged && forceRegion)
+            ApplyLayout(forceRegion: true);
+
+        if (!_tickTimer.IsEnabled)
+            _tickTimer.Start();
+    }
+
+    void ApplyTheme()
+    {
+        bool light = _settings.LightGlass;
+        var primaryFg = light ? LightForeground : DarkForeground;
+        var mutedFg = light ? LightMutedForeground : DarkMutedForeground;
+        var dividerBrush = light ? DividerLightBrush : DividerDarkBrush;
+        var rimBrush = light ? _lightRimBrush : _darkRimBrush;
+
+        Foreground = primaryFg;
+        ShapeFill.Fill = _settings.Acrylic
+            ? (light ? LightAcrylicFill : DarkAcrylicFill)
+            : (light ? LightOpaqueFill : DarkOpaqueFill);
+        ShapeSheen.Opacity = light ? 0.45 : 1.0;
+        ShapeRim.Stroke = rimBrush;
+
+        Resources["DockHoverBrush"] = light ? LightHoverBrush : DarkHoverBrush;
+        Resources["DockPressedBrush"] = light ? LightPressedBrush : DarkPressedBrush;
+        Resources["DockTooltipBg"] = light ? LightTooltipBg : DarkTooltipBg;
+        Resources["DockTooltipBorder"] = light ? LightTooltipBorder : DarkTooltipBorder;
+        Resources["DockTooltipFg"] = primaryFg;
+
+        StartIconPath.Fill = light ? SourceIcons.DockStartLightBrush : SourceIcons.OtherBrush;
+        LeftDivider.Background = dividerBrush;
+        RightDivider.Background = dividerBrush;
+        DateText.Foreground = mutedFg;
+
+        // Sağ tık cam menüsü teması
+        ContextMenuBorder.Background = _settings.Acrylic
+            ? (light ? LightContextAcrylicFill : DarkContextAcrylicFill)
+            : (light ? LightContextOpaqueFill : DarkContextOpaqueFill);
+        ContextMenuBorder.BorderBrush = rimBrush;
+        ContextMenuSheen.Opacity = light ? 0.45 : 1.0;
+        TextElement.SetForeground(ContextMenuBorder, primaryFg);
+        ContextMenuTitle.Foreground = mutedFg;
+        ContextMenuTitleDivider.Background = dividerBrush;
+        ContextMenuCloseDivider.Background = dividerBrush;
+        ContextOpenButton.Foreground = primaryFg;
+        ContextNewWindowButton.Foreground = primaryFg;
+        ContextCloseButton.Foreground = light ? DangerLightBrush : DangerDarkBrush;
+
+        // Mevcut uygulama karolarının tema fırçalarını güncelle
+        for (int i = 0; i < _orderedTiles.Count; i++)
+            ApplyTileVisualState(_orderedTiles[i]);
+    }
+
+    // ---------- Veri yenileme (backend.Changed + 1 sn saat/durum zamanlayıcısı) ----------
+
+    void OnBackendChanged()
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(OnBackendChanged);
+            return;
+        }
+        if (!IsEffectivelyVisible) return;
+        RefreshItems(animateWidth: true);
+    }
+
+    void OnTick()
+    {
+        if (!IsEffectivelyVisible)
+        {
+            _tickTimer.Stop();
+            return;
+        }
+
+        RefreshClock(force: false);
+        RefreshStatus(force: false, animateWidthOnChange: true);
+    }
+
+    void RefreshClock(bool force)
+    {
+        var localNow = DateTime.Now;
+        string minuteKey = $"{localNow.Year}-{localNow.DayOfYear}-{localNow.Hour}:{localNow.Minute}";
+        if (!force && minuteKey == _lastMinuteKey) return;
+        _lastMinuteKey = minuteKey;
+
+        ClockText.Text = localNow.ToString("HH:mm", TrCulture);
+        DateText.Text = FormatShortDate(localNow);
+    }
+
+    static string FormatShortDate(DateTime localNow)
+    {
+        string month = localNow.ToString("MMM", TrCulture).TrimEnd('.');
+        if (month.Length > 0)
+            month = char.ToUpper(month[0], TrCulture) + month.Substring(1);
+        return $"{localNow.Day} {month}";
+    }
+
+    void RefreshStatus(bool force, bool animateWidthOnChange)
+    {
+        var status = SafeGetStatus();
+        bool light = _settings.LightGlass;
+        int vol = Math.Clamp(status.VolumePercent, 0, 100);
+        int? bat = status.BatteryPercent is int b ? Math.Clamp(b, 0, 100) : null;
+
+        string sig = $"{(light ? 'L' : 'D')}|{vol}|{(status.Muted ? 1 : 0)}|{(status.NetworkUp ? 1 : 0)}|{(status.Wifi ? 1 : 0)}|{bat?.ToString(CultureInfo.InvariantCulture) ?? "-"}|{(status.Charging ? 1 : 0)}";
+        if (!force && sig == _lastStatusSignature) return;
+        _lastStatusSignature = sig;
+
+        var primaryFg = light ? LightForeground : DarkForeground;
+        var mutedFg = light ? LightMutedForeground : DarkMutedForeground;
+        var chargingFg = light ? ChargingLightBrush : ChargingDarkBrush;
+        var dangerFg = light ? DangerLightBrush : DangerDarkBrush;
+
+        if (!status.NetworkUp)
+        {
+            NetworkGlyph.Text = "\uF384";
+            NetworkGlyph.Foreground = mutedFg;
+        }
+        else if (status.Wifi)
+        {
+            NetworkGlyph.Text = "\uE701";
+            NetworkGlyph.Foreground = primaryFg;
+        }
+        else
+        {
+            NetworkGlyph.Text = "\uE839";
+            NetworkGlyph.Foreground = primaryFg;
+        }
+
+        VolumeGlyph.Text = status.Muted ? "\uE74F" : "\uE767";
+        VolumeGlyph.Foreground = status.Muted ? mutedFg : primaryFg;
+
+        bool hadBattery = BatteryPanel.Visibility == Visibility.Visible;
+        if (bat is int pct)
+        {
+            BatteryPanel.Visibility = Visibility.Visible;
+            BatteryGlyph.Text = status.Charging ? "\uEA93" : BatteryLevelGlyph(pct);
+            BatteryGlyph.Foreground = status.Charging ? chargingFg : pct <= 20 ? dangerFg : primaryFg;
+            BatteryPercentText.Text = $"%{pct}";
+            BatteryPercentText.Foreground = !status.Charging && pct <= 20 ? dangerFg : primaryFg;
+        }
+        else
+        {
+            BatteryPanel.Visibility = Visibility.Collapsed;
+        }
+
+        string netLabel = !status.NetworkUp ? "Ağ yok" : status.Wifi ? "Wi-Fi" : "Ethernet";
+        string volLabel = status.Muted ? "Ses kapalı" : $"Ses %{vol}";
+        string tip = bat is int bp
+            ? $"{netLabel} · {volLabel} · Pil %{bp}{(status.Charging ? " (şarj)" : "")}"
+            : $"{netLabel} · {volLabel}";
+        StatusButton.ToolTip = tip;
+
+        bool hasBattery = BatteryPanel.Visibility == Visibility.Visible;
+        if (animateWidthOnChange && (hadBattery != hasBattery))
+            SetTargetWidth(ComputeTargetWidth());
+    }
+
+    static string BatteryLevelGlyph(int percent)
+    {
+        int step = Math.Clamp((percent + 5) / 10, 0, 10);
+        return ((char)(0xE850 + step)).ToString();
+    }
+
+    void RefreshItems(bool animateWidth)
+    {
+        var items = SafeGetItems();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var nextOrder = new List<DockTileVisual>(items.Count);
+
+        for (int i = 0; i < items.Count; i++)
+        {
+            var item = items[i];
+            if (string.IsNullOrEmpty(item.Id) || !seen.Add(item.Id)) continue;
+
+            if (_tilesById.TryGetValue(item.Id, out var existing))
+            {
+                existing.Item = item;
+                UpdateTileIcon(existing);
+                ApplyTileVisualState(existing);
+                nextOrder.Add(existing);
+            }
+            else
+            {
+                var created = CreateTileVisual(item);
+                _tilesById[item.Id] = created;
+                nextOrder.Add(created);
+            }
+        }
+
+        if (_tilesById.Count != seen.Count)
+        {
+            var stale = new List<string>();
+            foreach (var key in _tilesById.Keys)
+                if (!seen.Contains(key)) stale.Add(key);
+            for (int i = 0; i < stale.Count; i++)
+                _tilesById.Remove(stale[i]);
+        }
+
+        bool orderChanged = nextOrder.Count != _orderedTiles.Count;
+        if (!orderChanged)
+        {
+            for (int i = 0; i < nextOrder.Count; i++)
+            {
+                if (!ReferenceEquals(nextOrder[i], _orderedTiles[i]))
+                {
+                    orderChanged = true;
+                    break;
+                }
+            }
+        }
+
+        for (int i = 0; i < nextOrder.Count; i++)
+            nextOrder[i].TileButton.Margin = new Thickness(0, 0, i == nextOrder.Count - 1 ? 0 : TileGap, 0);
+
+        if (orderChanged)
+        {
+            _orderedTiles.Clear();
+            _orderedTiles.AddRange(nextOrder);
+            AppsPanel.Children.Clear();
+            for (int i = 0; i < _orderedTiles.Count; i++)
+                AppsPanel.Children.Add(_orderedTiles[i].TileButton);
+        }
+
+        // Açık bağlam menüsü varsa hedef öğe hâlâ listede mi kontrol et
+        if (_contextMenuItem != null && ItemContextPopup.IsOpen)
+        {
+            if (_tilesById.TryGetValue(_contextMenuItem.Id, out var activeVis))
+            {
+                _contextMenuItem = activeVis.Item;
+                var closeVis = _contextMenuItem.Running ? Visibility.Visible : Visibility.Collapsed;
+                ContextMenuCloseDivider.Visibility = closeVis;
+                ContextCloseButton.Visibility = closeVis;
+            }
+            else
+            {
+                CloseContextMenu();
+            }
+        }
+
+        double targetW = ComputeTargetWidth();
+        if (animateWidth) SetTargetWidth(targetW);
+        else SnapWidth(targetW);
+    }
+
+    DockTileVisual CreateTileVisual(DockItem item)
+    {
+        var scale = new ScaleTransform(1.0, 1.0);
+        var lift = new TranslateTransform(0.0, 0.0);
+        var transformGroup = new TransformGroup();
+        transformGroup.Children.Add(scale);
+        transformGroup.Children.Add(lift);
+
+        var iconImage = new Image
+        {
+            Width = IconSize,
+            Height = IconSize,
+            Stretch = Stretch.Uniform,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Visibility = Visibility.Collapsed,
+        };
+        RenderOptions.SetBitmapScalingMode(iconImage, BitmapScalingMode.HighQuality);
+
+        var fallbackText = new TextBlock
+        {
+            FontSize = 14,
+            FontWeight = FontWeights.SemiBold,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var fallbackBadge = new Border
+        {
+            Width = 32,
+            Height = 32,
+            CornerRadius = new CornerRadius(9),
+            BorderThickness = new Thickness(1),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = fallbackText,
+            Visibility = Visibility.Collapsed,
+        };
+
+        var iconHost = new Grid
+        {
+            Width = IconSize,
+            Height = IconSize,
+            VerticalAlignment = VerticalAlignment.Top,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 5, 0, 0),
+            RenderTransformOrigin = new Point(0.5, 0.5),
+            RenderTransform = transformGroup,
+        };
+        iconHost.Children.Add(iconImage);
+        iconHost.Children.Add(fallbackBadge);
+
+        var indicatorPrimary = new Border
+        {
+            Width = 4,
+            Height = 4,
+            CornerRadius = new CornerRadius(2),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var indicatorSecondary = new Border
+        {
+            Width = 4,
+            Height = 4,
+            CornerRadius = new CornerRadius(2),
+            Margin = new Thickness(3, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Visibility = Visibility.Collapsed,
+        };
+        var indicatorPanel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Height = 4,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Visibility = Visibility.Collapsed,
+            IsHitTestVisible = false,
+        };
+        indicatorPanel.Children.Add(indicatorPrimary);
+        indicatorPanel.Children.Add(indicatorSecondary);
+
+        var contentGrid = new Grid
+        {
+            Width = TileWidth,
+            Height = TileHeight,
+        };
+        contentGrid.Children.Add(iconHost);
+        contentGrid.Children.Add(indicatorPanel);
+
+        var button = new Button
+        {
+            Style = _appTileStyle,
+            Content = contentGrid,
+            ToolTip = item.Name,
+        };
+
+        var visual = new DockTileVisual(
+            item,
+            button,
+            iconImage,
+            fallbackBadge,
+            fallbackText,
+            scale,
+            lift,
+            indicatorPanel,
+            indicatorPrimary,
+            indicatorSecondary);
+
+        button.MouseEnter += (_, _) => AnimateTileIcon(visual, 1.08, -1.5, HoverAnimDuration);
+        button.MouseLeave += (_, _) =>
+        {
+            visual.MiddlePressed = false;
+            AnimateTileIcon(visual, 1.0, 0.0, HoverAnimDuration);
+        };
+        button.PreviewMouseLeftButtonDown += (_, _) => AnimateTileIcon(visual, 0.95, 0.5, PressAnimDuration);
+        button.PreviewMouseLeftButtonUp += (_, _) =>
+        {
+            if (button.IsMouseOver) AnimateTileIcon(visual, 1.08, -1.5, HoverAnimDuration);
+            else AnimateTileIcon(visual, 1.0, 0.0, HoverAnimDuration);
+        };
+
+        button.Click += (_, _) =>
+        {
+            CloseContextMenu();
+            InvokeSafe(() => _backend.Click(visual.Item));
+        };
+        button.PreviewMouseDown += (_, e) =>
+        {
+            if (e.ChangedButton == MouseButton.Middle)
+            {
+                visual.MiddlePressed = true;
+                e.Handled = true;
+            }
+        };
+        button.PreviewMouseUp += (_, e) =>
+        {
+            if (e.ChangedButton == MouseButton.Middle)
+            {
+                bool shouldLaunch = visual.MiddlePressed && button.IsMouseOver;
+                visual.MiddlePressed = false;
+                if (shouldLaunch)
+                {
+                    CloseContextMenu();
+                    InvokeSafe(() => _backend.Launch(visual.Item));
+                }
+                e.Handled = true;
+            }
+            else if (e.ChangedButton == MouseButton.Right)
+            {
+                OpenContextMenu(visual);
+                e.Handled = true;
+            }
+        };
+
+        UpdateTileIcon(visual);
+        ApplyTileVisualState(visual);
+        return visual;
+    }
+
+    void UpdateTileIcon(DockTileVisual visual)
+    {
+        var icon = SafeGetIcon(visual.Item);
+        if (icon != null)
+        {
+            if (!ReferenceEquals(icon, visual.LastIcon))
+            {
+                visual.LastIcon = icon;
+                visual.IconImage.Source = icon;
+            }
+            visual.IconImage.Visibility = Visibility.Visible;
+            visual.FallbackBadge.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            visual.LastIcon = null;
+            visual.IconImage.Source = null;
+            visual.IconImage.Visibility = Visibility.Collapsed;
+
+            string trimmed = visual.Item.Name?.Trim() ?? "";
+            if (trimmed.Length > 0)
+            {
+                visual.FallbackText.FontFamily = FontFamily;
+                visual.FallbackText.FontSize = 14;
+                visual.FallbackText.Text = char.ToUpper(trimmed[0], TrCulture).ToString();
+            }
+            else
+            {
+                visual.FallbackText.FontFamily = _iconFont ?? FontFamily;
+                visual.FallbackText.FontSize = 15;
+                visual.FallbackText.Text = "\uE71D";
+            }
+            visual.FallbackBadge.Visibility = Visibility.Visible;
+        }
+    }
+
+    void ApplyTileVisualState(DockTileVisual visual)
+    {
+        bool light = _settings.LightGlass;
+        var item = visual.Item;
+
+        visual.TileButton.ToolTip = item.Name;
+        visual.TileButton.Background = item.Active
+            ? (light ? LightActiveTileBg : DarkActiveTileBg)
+            : Brushes.Transparent;
+
+        visual.FallbackBadge.Background = light ? LightFallbackWellBg : DarkFallbackWellBg;
+        visual.FallbackBadge.BorderBrush = light ? LightFallbackWellBorder : DarkFallbackWellBorder;
+        visual.FallbackText.Foreground = light ? LightForeground : DarkForeground;
+
+        if (!item.Running)
+        {
+            visual.IndicatorPanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        visual.IndicatorPanel.Visibility = Visibility.Visible;
+        if (item.Active)
+        {
+            visual.IndicatorPrimary.Width = 14;
+            visual.IndicatorPrimary.Background = light ? ActivePillLightBrush : ActivePillDarkBrush;
+            visual.IndicatorSecondary.Visibility = Visibility.Collapsed;
+        }
+        else if (item.WindowCount > 1)
+        {
+            var dotBrush = light ? RunningDotLightBrush : RunningDotDarkBrush;
+            visual.IndicatorPrimary.Width = 4;
+            visual.IndicatorPrimary.Background = dotBrush;
+            visual.IndicatorSecondary.Background = dotBrush;
+            visual.IndicatorSecondary.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            visual.IndicatorPrimary.Width = 4;
+            visual.IndicatorPrimary.Background = light ? RunningDotLightBrush : RunningDotDarkBrush;
+            visual.IndicatorSecondary.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    static void AnimateTileIcon(DockTileVisual visual, double targetScale, double targetLiftY, Duration duration)
+    {
+        var scaleAnim = new DoubleAnimation(targetScale, duration) { EasingFunction = EaseOut };
+        var liftAnim = new DoubleAnimation(targetLiftY, duration) { EasingFunction = EaseOut };
+        visual.IconScale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleAnim);
+        visual.IconScale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleAnim);
+        visual.IconLift.BeginAnimation(TranslateTransform.YProperty, liftAnim);
+    }
+
+    // ---------- Sağ tık cam bağlam menüsü ----------
+
+    void OpenContextMenu(DockTileVisual visual)
+    {
+        if (!IsEffectivelyVisible) return;
+        if (ItemContextPopup.IsOpen)
+            ItemContextPopup.IsOpen = false;
+
+        _contextMenuItem = visual.Item;
+        ContextMenuTitle.Text = string.IsNullOrWhiteSpace(visual.Item.Name) ? "Uygulama" : visual.Item.Name;
+
+        var closeVis = visual.Item.Running ? Visibility.Visible : Visibility.Collapsed;
+        ContextMenuCloseDivider.Visibility = closeVis;
+        ContextCloseButton.Visibility = closeVis;
+
+        ItemContextPopup.PlacementTarget = visual.TileButton;
+        ItemContextPopup.IsOpen = true;
+    }
+
+    void CloseContextMenu()
+    {
+        if (ItemContextPopup.IsOpen)
+            ItemContextPopup.IsOpen = false;
+        _contextMenuItem = null;
+    }
+
+    CustomPopupPlacement[] PlaceContextMenuPopup(Size popupSize, Size targetSize, Point offset)
+    {
+        double x = Math.Round((targetSize.Width - popupSize.Width) / 2.0);
+        double y = Math.Round(-popupSize.Height + 1.0);
+        return new[]
+        {
+            new CustomPopupPlacement(new Point(x, y), PopupPrimaryAxis.Horizontal),
+        };
+    }
+
+    void ItemContextPopup_Closed(object? sender, EventArgs e) => _contextMenuItem = null;
+
+    void ContextOpen_Click(object sender, RoutedEventArgs e)
+    {
+        var item = _contextMenuItem;
+        CloseContextMenu();
+        if (item != null) InvokeSafe(() => _backend.Click(item));
+    }
+
+    void ContextNewWindow_Click(object sender, RoutedEventArgs e)
+    {
+        var item = _contextMenuItem;
+        CloseContextMenu();
+        if (item != null) InvokeSafe(() => _backend.Launch(item));
+    }
+
+    void ContextClose_Click(object sender, RoutedEventArgs e)
+    {
+        var item = _contextMenuItem;
+        CloseContextMenu();
+        if (item != null) InvokeSafe(() => _backend.Close(item));
+    }
+
+    // ---------- Sol ve sağ grup düğmeleri ----------
+
+    void StartButton_Click(object sender, RoutedEventArgs e)
+    {
+        CloseContextMenu();
+        InvokeSafe(_backend.OpenStart);
+    }
+
+    void SearchButton_Click(object sender, RoutedEventArgs e)
+    {
+        CloseContextMenu();
+        InvokeSafe(_backend.OpenSearch);
+    }
+
+    void TrayButton_Click(object sender, RoutedEventArgs e)
+    {
+        CloseContextMenu();
+        InvokeSafe(_backend.OpenTray);
+    }
+
+    void StatusButton_Click(object sender, RoutedEventArgs e)
+    {
+        CloseContextMenu();
+        InvokeSafe(_backend.OpenQuickSettings);
+    }
+
+    void ClockButton_Click(object sender, RoutedEventArgs e)
+    {
+        CloseContextMenu();
+        InvokeSafe(_backend.OpenNotifications);
+    }
+
+    void AppsScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (AppsScrollViewer.ScrollableWidth <= 0) return;
+        AppsScrollViewer.ScrollToHorizontalOffset(AppsScrollViewer.HorizontalOffset - e.Delta * 0.6);
+        e.Handled = true;
+    }
+
+    // ---------- Genişlik yay animasyonu, geometri ve pencere bölgesi ----------
+
+    double GetCanvasWidth() => ActualWidth > 1.0 ? ActualWidth : Width;
+    double GetCanvasHeight() => ActualHeight > 1.0 ? ActualHeight : Height;
+
+    double ComputeTargetWidth()
+    {
+        var measureSize = new Size(double.PositiveInfinity, DockGeometry.DockHeight);
+        LeftGroupPanel.Measure(measureSize);
+        RightGroupPanel.Measure(measureSize);
+
+        double leftW = Math.Ceiling(LeftGroupPanel.DesiredSize.Width);
+        double rightW = Math.Ceiling(RightGroupPanel.DesiredSize.Width);
+        double appsW = _orderedTiles.Count == 0
+            ? 0.0
+            : _orderedTiles.Count * TileWidth + (_orderedTiles.Count - 1) * TileGap;
+
+        double desired = DockHorizontalPadding * 2.0 + leftW + appsW + rightW;
+        double maxW = DockGeometry.MaxDockWidthFor(GetCanvasWidth());
+        double minW = Math.Min(DockGeometry.MinDockWidth, maxW);
+        return Math.Clamp(desired, minW, maxW);
+    }
+
+    void SnapWidth(double width)
+    {
+        StopAnimation();
+        _curWidth = _targetWidth = width;
+        ApplyLayout(forceRegion: true);
+    }
+
+    void SetTargetWidth(double targetW)
+    {
+        _targetWidth = targetW;
+        if (Math.Abs(_targetWidth - _curWidth) < 0.35)
+        {
+            _curWidth = _targetWidth;
+            StopAnimation();
+            ApplyLayout(forceRegion: false);
+            return;
+        }
+
+        if (!_animating)
+        {
+            _animating = true;
+            _lastFrame = TimeSpan.Zero;
+            CompositionTarget.Rendering += OnRendering;
+        }
+    }
+
+    void StopAnimation()
+    {
+        if (!_animating) return;
+        CompositionTarget.Rendering -= OnRendering;
+        _animating = false;
+    }
+
+    void OnRendering(object? sender, EventArgs e)
+    {
+        if (!IsEffectivelyVisible)
+        {
+            StopAnimation();
+            return;
+        }
+
+        var now = ((RenderingEventArgs)e).RenderingTime;
+        double dt = _lastFrame == TimeSpan.Zero ? 1.0 / 60 : Math.Clamp((now - _lastFrame).TotalSeconds, 0, 0.1);
+        if (now == _lastFrame) return;
+        _lastFrame = now;
+
+        // Kenar çubuğu ve ada ile aynı kare hızından bağımsız kritik sönümlü yay yumuşatması.
+        double k = 1 - Math.Pow(1 - 0.22, dt * 60);
+        _curWidth += (_targetWidth - _curWidth) * k;
+
+        bool done = Math.Abs(_targetWidth - _curWidth) < 0.35;
+        if (done) _curWidth = _targetWidth;
+
+        ApplyLayout(forceRegion: false);
+        if (done) StopAnimation();
+    }
+
+    void ApplyLayout(bool forceRegion)
+    {
+        if (!IsEffectivelyVisible)
+        {
+            UpdateRegion(force: true);
+            return;
+        }
+
+        double canvasW = GetCanvasWidth();
+        double canvasH = GetCanvasHeight();
+        var layout = DockGeometry.ComputeLayout(canvasW, canvasH, _curWidth);
+        var geo = DockGeometry.BuildGeometry(layout);
+        _currentGeometry = geo;
+
+        ShapeFill.Data = geo;
+        ShapeSheen.Data = geo;
+        ShapeRim.Data = geo;
+        // 2 px çizgiyi şekle kırpmak tam 1 px iç kenar ışığı verir (pencere bölgesi tarafından kesilmez).
+        ShapeRim.Clip = geo;
+
+        Canvas.SetLeft(DockContainer, layout.DockX);
+        Canvas.SetTop(DockContainer, layout.DockY);
+        DockContainer.Width = layout.DockWidth;
+        DockContainer.Height = layout.DockHeight;
+
+        UpdateRegion(force: forceRegion);
+    }
+
+    void UpdateRegion(bool force = false)
+    {
+        if (_hwnd == IntPtr.Zero) return;
+
+        var target = PresentationSource.FromVisual(this)?.CompositionTarget;
+        double scaleX = target?.TransformToDevice.M11 ?? 1.0;
+        double scaleY = target?.TransformToDevice.M22 ?? 1.0;
+
+        bool visible = IsEffectivelyVisible;
+        double canvasW = Math.Round(GetCanvasWidth(), 1);
+        double canvasH = Math.Round(GetCanvasHeight(), 1);
+        double dockW = visible ? Math.Round(_curWidth, 1) : 0.0;
+
+        var key = (visible, canvasW, canvasH, dockW, scaleX, scaleY);
+        if (!force && _lastRegionKey == key) return;
+        _lastRegionKey = key;
+
+        if (!visible)
+        {
+            Glass.SetGeometryRegion(_hwnd, EmptyGeometry, scaleX, scaleY, new Rect(0, 0, 0, 0));
+            return;
+        }
+
+        if (_currentGeometry == null) return;
+        Glass.SetGeometryRegion(_hwnd, _currentGeometry, scaleX, scaleY);
+    }
+
+    // ---------- Güvenli arka uç yardımcıları ----------
+
+    IReadOnlyList<DockItem> SafeGetItems()
+    {
+        try { return _backend.Items() ?? Array.Empty<DockItem>(); }
+        catch { return Array.Empty<DockItem>(); }
+    }
+
+    ImageSource? SafeGetIcon(DockItem item)
+    {
+        try { return _backend.Icon(item); }
+        catch { return null; }
+    }
+
+    DockStatus SafeGetStatus()
+    {
+        try { return _backend.Status(); }
+        catch { return new DockStatus(0, false, false, false, null, false); }
+    }
+
+    static void InvokeSafe(Action action)
+    {
+        try { action(); }
+        catch { /* Arka uç hatası arayüzü durdurmasın. */ }
+    }
+
+    static SolidColorBrush Frozen(Color c)
+    {
+        var b = new SolidColorBrush(c);
+        b.Freeze();
+        return b;
+    }
+
+    static PathGeometry FrozenEmptyGeometry()
+    {
+        var g = new PathGeometry();
+        g.Freeze();
+        return g;
+    }
+
+    static CubicEase FrozenEase()
+    {
+        var e = new CubicEase { EasingMode = EasingMode.EaseOut };
+        e.Freeze();
+        return e;
+    }
 }

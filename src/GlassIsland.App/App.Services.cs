@@ -12,6 +12,7 @@ public partial class App
 
     partial void StartServicesCore(AppSettings settings, IslandWindow window, SidebarWindow sidebar, LauncherWindow launcher, DockWindow dock)
     {
+        _dockBackend!.Start(dock, settings);
         var hider = new NativeOsdHider(window.Dispatcher);
         var media = new MediaService(window);
         var volume = new VolumeService(window, () => { if (settings.HideNativeOsd) hider.HideSoon(); });
