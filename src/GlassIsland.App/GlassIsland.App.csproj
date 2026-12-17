@@ -15,6 +15,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Version>0.1.0</Version>
     <Product>GlassIsland</Product>
+    <!-- WFAC010 WinForms uygulamaları içindir; bu bir WPF uygulaması ve DPI ayarı manifestte olmalı. -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
