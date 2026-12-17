@@ -2,7 +2,8 @@ using System.Text.Json;
 
 namespace GlassIsland.Core;
 
-public enum AiState { Running, Done, Error }
+/// <summary>Waiting: araç kullanıcıdan onay/girdi bekliyor (ör. Claude izin istiyor).</summary>
+public enum AiState { Running, Done, Error, Waiting }
 
 public record AiStatus(string Source, AiState State, string Text, long? Tokens, DateTime UpdatedAt)
 {
@@ -23,6 +24,7 @@ public record AiStatus(string Source, AiState State, string Text, long? Tokens, 
                 case "running": state = AiState.Running; break;
                 case "done": state = AiState.Done; break;
                 case "error": state = AiState.Error; break;
+                case "waiting": state = AiState.Waiting; break;
                 default: return false;
             }
             var source = Str(root, "source");

@@ -6,13 +6,17 @@ public enum LevelKind { Volume, Brightness }
 
 public enum IslandViewKind { Idle, Media, Ai, Battery, Level }
 
+/// <summary>Ana görünümün yanında küçük baloncukta gösterilen ikinci etkinlik (müzik ya da başka bir yapay zeka).</summary>
+public record IslandSecondary(MediaInfo? Media = null, AiStatus? Ai = null);
+
 public record IslandView(
     IslandViewKind Kind,
     MediaInfo? Media = null,
     AiStatus? Ai = null,
     LevelKind Level = default,
     double Value = 0,
-    bool Charging = false);
+    bool Charging = false,
+    IslandSecondary? Secondary = null);
 
 /// <summary>Adada o an neyin görüneceğine karar verir. Öncelik: Level > Battery > Ai > Media > Idle.</summary>
 public sealed class IslandStateMachine
@@ -44,20 +48,31 @@ public sealed class IslandStateMachine
             return new IslandView(IslandViewKind.Level, Level: l.Kind, Value: l.Value);
         if (_battery is { } b && now < b.Until)
             return new IslandView(IslandViewKind.Battery, Value: b.Percent, Charging: b.Charging);
-        if (PickAi(now) is { } ai)
-            return new IslandView(IslandViewKind.Ai, Ai: ai);
+        var ais = ActiveAi(now);
+        if (ais.Count > 0)
+            return new IslandView(IslandViewKind.Ai, Ai: ais[0], Secondary: PickSecondary(ais));
         if (_media is { } m)
             return new IslandView(IslandViewKind.Media, Media: m);
         return new IslandView(IslandViewKind.Idle);
     }
 
-    AiStatus? PickAi(DateTime now)
+    /// <summary>Gösterilebilecek yapay zeka durumları, öncelik sırasıyla:
+    /// onay bekleyen > çalışan > son 5 sn içinde biten/hata veren; her grupta en yeni önce.</summary>
+    List<AiStatus> ActiveAi(DateTime now)
     {
-        // Önce en son güncellenen "çalışıyor", yoksa son 5 sn içinde biten/hata veren.
-        var running = _ai.Values.Where(a => a.State == AiState.Running && now < a.UpdatedAt + AiRunningTimeout)
-                                .OrderByDescending(a => a.UpdatedAt).FirstOrDefault();
-        if (running != null) return running;
-        return _ai.Values.Where(a => a.State != AiState.Running && now < a.UpdatedAt + AiFinishedDuration)
-                         .OrderByDescending(a => a.UpdatedAt).FirstOrDefault();
+        bool Live(AiStatus a) => a.State is AiState.Running or AiState.Waiting
+            ? now < a.UpdatedAt + AiRunningTimeout
+            : now < a.UpdatedAt + AiFinishedDuration;
+        static int Rank(AiState s) => s switch { AiState.Waiting => 0, AiState.Running => 1, _ => 2 };
+        return _ai.Values.Where(Live).OrderBy(a => Rank(a.State)).ThenByDescending(a => a.UpdatedAt).ToList();
+    }
+
+    /// <summary>Baloncuk: başka bir kaynak hâlâ çalışıyor/bekliyorsa o; yoksa çalan müzik.</summary>
+    IslandSecondary? PickSecondary(List<AiStatus> ais)
+    {
+        var other = ais.Skip(1).FirstOrDefault(a => a.State is AiState.Running or AiState.Waiting);
+        if (other != null) return new IslandSecondary(Ai: other);
+        if (_media is { IsPlaying: true } m) return new IslandSecondary(Media: m);
+        return null;
     }
 }
