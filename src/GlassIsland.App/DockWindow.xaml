@@ -119,8 +119,7 @@
               Canvas.Left="0"
               Canvas.Top="76"
               Width="360"
-              Height="56"
-              ClipToBounds="True">
+              Height="56">
             <Grid Margin="10,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -176,10 +175,14 @@
                               VerticalScrollBarVisibility="Disabled"
                               VerticalAlignment="Center"
                               HorizontalAlignment="Stretch"
+                              Margin="0,-26,0,0"
                               Focusable="False"
                               PreviewMouseWheel="AppsScrollViewer_PreviewMouseWheel">
+                    <!-- Kaydırma kutusu içeriği kendi sınırında kırpar: kutu 26 DIP yukarı uzatıldı (üst kenar boşluğu
+                         -26 + iç boşluk 26 ortalamayı korur), büyüyen simge dock'un üstüne taşabilsin. -->
                     <StackPanel x:Name="AppsPanel"
                                 Orientation="Horizontal"
+                                Margin="0,26,0,0"
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center"/>
                 </ScrollViewer>
@@ -234,31 +237,38 @@
                                         Margin="10,0,0,0"
                                         VerticalAlignment="Center"
                                         Visibility="Collapsed">
-                                <!-- Kendi çizdiğimiz pil: kalın çerçeve + doluluk çubuğu + uç. -->
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Border x:Name="BatteryBody"
-                                            Width="26" Height="13"
-                                            CornerRadius="3.5"
-                                            BorderThickness="1.6"
-                                            Padding="1.6">
-                                        <Grid>
+                                <!-- Telefon tarzı pil: yarı saydam ince kasa, parlak doluluk, uç; fişteyken yeşil + şimşek. -->
+                                <Grid VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border x:Name="BatteryBody"
+                                                Width="27" Height="13.5"
+                                                CornerRadius="4"
+                                                BorderThickness="1.2"
+                                                Padding="1.8">
                                             <Border x:Name="BatteryFill"
                                                     HorizontalAlignment="Left"
-                                                    CornerRadius="1.6"/>
-                                            <TextBlock x:Name="BatteryGlyph"
-                                                       FontFamily="{StaticResource IconFont}"
-                                                       Text="&#xE945;"
-                                                       FontSize="9"
-                                                       HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center"/>
-                                        </Grid>
-                                    </Border>
-                                    <Border x:Name="BatteryNub"
-                                            Width="2" Height="5"
-                                            CornerRadius="0,1.2,1.2,0"
-                                            Margin="1,0,0,0"
-                                            VerticalAlignment="Center"/>
-                                </StackPanel>
+                                                    CornerRadius="2"/>
+                                        </Border>
+                                        <Border x:Name="BatteryNub"
+                                                Width="2" Height="4.5"
+                                                CornerRadius="0,1.5,1.5,0"
+                                                Margin="1,0,0,0"
+                                                VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <!-- Şimşek: kasanın ortasında, koyu kontürle hem dolulukta hem boşlukta seçilir. -->
+                                    <Path x:Name="BatteryBolt"
+                                          Data="M 5.6,0 L 0,7.2 L 3.6,7.2 L 2.6,12 L 8.4,4.6 L 4.8,4.6 Z"
+                                          Width="7" Height="10.5"
+                                          Stretch="Fill"
+                                          Fill="White"
+                                          Stroke="#E6101216"
+                                          StrokeThickness="1.1"
+                                          StrokeLineJoin="Round"
+                                          Margin="0,0,3,0"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"
+                                          Visibility="Collapsed"/>
+                                </Grid>
                                 <TextBlock x:Name="BatteryPercentText"
                                            Text="%100"
                                            FontSize="13"

@@ -31,7 +31,11 @@ public partial class DockWindow : Window
     static readonly CultureInfo TrCulture = CultureInfo.GetCultureInfo("tr-TR");
     static readonly Duration HoverAnimDuration = new(TimeSpan.FromMilliseconds(140));
     // Üstüne gelinen simge büyüyüp yukarı kalkar; dock şeridinin (56 px) içinde kalacak kadar.
-    const double HoverScale = 1.22, HoverLift = -5.0;
+    const double HoverScale = 1.4, HoverLift = -12.0;
+    // Büyüyen simgenin dock'un üstüne taşabileceği boşluk (DIP).
+    const double HoverOverflow = 26.0;
+    Rect? _hoverBand;
+    DispatcherTimer? _hoverBandOff;
     static readonly Duration PressAnimDuration = new(TimeSpan.FromMilliseconds(70));
     static readonly CubicEase EaseOut = FrozenEase();
 
@@ -423,16 +427,18 @@ public partial class DockWindow : Window
         if (bat is int pct)
         {
             BatteryPanel.Visibility = Visibility.Visible;
-            var levelFg = status.Charging ? chargingFg : pct <= 20 ? dangerFg : primaryFg;
-            BatteryBody.BorderBrush = primaryFg;
-            BatteryNub.Background = primaryFg;
-            BatteryFill.Background = levelFg;
-            BatteryFill.Width = (26 - 2 * 1.6 - 2 * 1.6) * Math.Max(pct, 8) / 100.0;
-            // Şarjda: dolu çubuğun üstünde şimşek (zemin rengiyle oyulmuş görünür).
-            BatteryGlyph.Visibility = status.Charging ? Visibility.Visible : Visibility.Collapsed;
-            BatteryGlyph.Foreground = light ? Brushes.White : Brushes.Black;
+            var level = status.Charging ? Color.FromRgb(0x34, 0xC7, 0x59)
+                : pct <= 20 ? Color.FromRgb(0xFF, 0x45, 0x3A)
+                : light ? Color.FromRgb(0x1C, 0x1C, 0x1E) : Color.FromRgb(0xF2, 0xF2, 0xF4);
+            var shell = light ? Color.FromArgb(0x73, 0x1C, 0x1C, 0x1E) : Color.FromArgb(0x80, 0xF2, 0xF2, 0xF4);
+            BatteryBody.BorderBrush = new SolidColorBrush(shell);
+            BatteryBody.Background = new SolidColorBrush(Color.FromArgb(0x1A, shell.R, shell.G, shell.B));
+            BatteryNub.Background = new SolidColorBrush(shell);
+            BatteryFill.Background = new LinearGradientBrush(Lighten(level, 0.22), level, 90);
+            BatteryFill.Width = (27 - 2 * 1.2 - 2 * 1.8) * Math.Max(pct, 6) / 100.0;
+            BatteryBolt.Visibility = status.Charging ? Visibility.Visible : Visibility.Collapsed;
             BatteryPercentText.Text = $"%{pct}";
-            BatteryPercentText.Foreground = !status.Charging && pct <= 20 ? dangerFg : primaryFg;
+            BatteryPercentText.Foreground = status.Charging ? chargingFg : pct <= 20 ? dangerFg : primaryFg;
         }
         else
         {
@@ -442,7 +448,7 @@ public partial class DockWindow : Window
         string netLabel = !status.NetworkUp ? "Ağ yok" : status.Wifi ? "Wi-Fi" : "Ethernet";
         string volLabel = status.Muted ? "Ses kapalı" : $"Ses %{vol}";
         string tip = bat is int bp
-            ? $"{netLabel} · {volLabel} · Pil %{bp}{(status.Charging ? " (şarj)" : "")}"
+            ? $"{netLabel} · {volLabel} · Pil %{bp}{(status.Charging ? " (fişte)" : "")}"
             : $"{netLabel} · {volLabel}";
         StatusButton.ToolTip = tip;
 
@@ -450,6 +456,9 @@ public partial class DockWindow : Window
         if (animateWidthOnChange && (hadBattery != hasBattery))
             SetTargetWidth(ComputeTargetWidth());
     }
+
+    static Color Lighten(Color c, double t) => Color.FromRgb(
+        (byte)(c.R + (255 - c.R) * t), (byte)(c.G + (255 - c.G) * t), (byte)(c.B + (255 - c.B) * t));
 
     void RefreshItems(bool animateWidth)
     {
@@ -641,11 +650,13 @@ public partial class DockWindow : Window
         button.MouseEnter += (_, _) =>
         {
             Panel.SetZIndex(button, 1); // büyüyen simge komşularının üstünde çizilsin
+            ShowHoverBand(button);
             AnimateTileIcon(visual, HoverScale, HoverLift, HoverAnimDuration);
         };
         button.MouseLeave += (_, _) =>
         {
             Panel.SetZIndex(button, 0);
+            HideHoverBandSoon();
             visual.MiddlePressed = false;
             AnimateTileIcon(visual, 1.0, 0.0, HoverAnimDuration);
         };
@@ -984,8 +995,36 @@ public partial class DockWindow : Window
         Canvas.SetTop(DockContainer, layout.DockY);
         DockContainer.Width = layout.DockWidth;
         DockContainer.Height = layout.DockHeight;
+        // Yanlardan kırp (genişlik animasyonu), üstten büyüyen simge taşabilsin.
+        DockContainer.Clip = new RectangleGeometry(new Rect(0, -HoverOverflow, layout.DockWidth, layout.DockHeight + HoverOverflow));
 
         UpdateRegion(force: forceRegion);
+    }
+
+    /// <summary>Pencere bölgesini üstüne gelinen simgenin üstüne doğru genişletir ki büyüyen simge dock'tan taşabilsin.</summary>
+    void ShowHoverBand(FrameworkElement tile)
+    {
+        _hoverBandOff?.Stop();
+        try
+        {
+            var b = tile.TransformToAncestor(RootCanvas).TransformBounds(new Rect(tile.RenderSize));
+            _hoverBand = new Rect(b.X - 10, b.Y - HoverOverflow, b.Width + 20, b.Height + HoverOverflow);
+        }
+        catch (InvalidOperationException) { _hoverBand = null; }
+        UpdateRegion(force: true);
+    }
+
+    // Küçülme animasyonu bitene kadar taşma alanı açık kalsın.
+    void HideHoverBandSoon()
+    {
+        _hoverBandOff ??= new DispatcherTimer(TimeSpan.FromMilliseconds(220), DispatcherPriority.Normal, (_, _) =>
+        {
+            _hoverBandOff!.Stop();
+            _hoverBand = null;
+            UpdateRegion(force: true);
+        }, Dispatcher);
+        _hoverBandOff.Stop();
+        _hoverBandOff.Start();
     }
 
     void UpdateRegion(bool force = false)
@@ -1012,7 +1051,7 @@ public partial class DockWindow : Window
         }
 
         if (_currentGeometry == null) return;
-        Glass.SetGeometryRegion(_hwnd, _currentGeometry, scaleX, scaleY);
+        Glass.SetGeometryRegion(_hwnd, _currentGeometry, scaleX, scaleY, _hoverBand);
     }
 
     // ---------- Güvenli arka uç yardımcıları ----------

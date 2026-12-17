@@ -259,7 +259,8 @@ public sealed class DockBackend : IDockBackend, IDisposable
         int? battery = state == BatteryChargeStatus.Unknown || state.HasFlag(BatteryChargeStatus.NoSystemBattery)
             || level is < 0 or > 1 ? null : (int)Math.Round(level * 100);
         _statusTime = Environment.TickCount64;
-        return _status = new(volume, muted, up, wifi, battery, battery != null && state.HasFlag(BatteryChargeStatus.Charging));
+        return _status = new(volume, muted, up, wifi, battery, // Fişteyken dolu pil "şarj oluyor" bayrağı vermez; fişte olmayı da şarj sayıyoruz.
+            battery != null && (state.HasFlag(BatteryChargeStatus.Charging) || power.PowerLineStatus == PowerLineStatus.Online));
     }
 
     void StopWatching()
