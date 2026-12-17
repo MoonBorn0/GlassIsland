@@ -1,0 +1,10 @@
+<Window x:Class="GlassIsland.App.SidebarWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="GlassIsland Sidebar" Width="320" Height="420"
+        WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="False"
+        Background="Transparent" Topmost="True" ShowInTaskbar="False" ShowActivated="False"
+        Foreground="#F5F7FF" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+    <Canvas x:Name="RootCanvas"/>
+</Window>

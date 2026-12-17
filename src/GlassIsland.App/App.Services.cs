@@ -10,7 +10,7 @@ public partial class App
 {
     readonly List<IDisposable> _services = new();
 
-    partial void StartServicesCore(AppSettings settings, IslandWindow window)
+    partial void StartServicesCore(AppSettings settings, IslandWindow window, SidebarWindow sidebar)
     {
         var hider = new NativeOsdHider(window.Dispatcher);
         var media = new MediaService(window);

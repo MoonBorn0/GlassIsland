@@ -11,6 +11,7 @@ public partial class App : System.Windows.Application
     Mutex? _single;
     TrayIcon? _tray;
     IslandWindow? _window;
+    SidebarWindow? _sidebar;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -22,6 +23,7 @@ public partial class App : System.Windows.Application
 
         var settings = AppSettings.Load(AppSettings.DefaultPath);
         _window = new IslandWindow(settings);
+        _sidebar = new SidebarWindow(_window.Machine, settings);
         bool startup = settings.StartWithWindows;
         void Apply(AppSettings s)
         {
@@ -36,15 +38,18 @@ public partial class App : System.Windows.Application
                 // Dosya yazılamasa da ayarlar bu oturumda geçerli.
             }
             _window.ApplySettings(s);
+            _sidebar.ApplySettings(s);
         }
         _window.SettingsChanged += Apply;
+        _sidebar.SettingsChanged += Apply;
         _window.Show();
+        _sidebar.Show();
         _tray = new TrayIcon(settings, Apply, () => Shutdown());
         StartServices(settings);
     }
 
-    partial void StartServicesCore(AppSettings settings, IslandWindow window);
-    void StartServices(AppSettings settings) => StartServicesCore(settings, _window!);
+    partial void StartServicesCore(AppSettings settings, IslandWindow window, SidebarWindow sidebar);
+    void StartServices(AppSettings settings) => StartServicesCore(settings, _window!, _sidebar!);
     partial void StopServices();
 
     protected override void OnExit(ExitEventArgs e)

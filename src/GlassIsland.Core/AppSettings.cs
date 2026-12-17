@@ -16,6 +16,8 @@ public sealed record AppSettings
     public bool StartWithWindows { get; set; }
     public RingDisplay RingDisplay { get; set; } = RingDisplay.Percent;
     public UsagePeriod Period { get; set; } = UsagePeriod.Today;
+    /// <summary>Sağ kenardaki token çubuğu kapanmadan açık kalsın.</summary>
+    public bool SidebarPinned { get; set; }
 
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GlassIsland", "settings.json");
