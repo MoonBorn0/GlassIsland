@@ -86,4 +86,30 @@ public class IslandStateMachineTests
     [InlineData(IslandViewKind.Battery, false, 220, 40)]
     public void Layout_SizeTable(IslandViewKind kind, bool hovered, double w, double h) =>
         Assert.Equal((w, h), IslandLayout.SizeFor(kind, hovered));
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 40)]
+    [InlineData(2, 72)]
+    [InlineData(3, 102)]
+    [InlineData(4, 102)]
+    public void Layout_LimitsBubbleWidth(int count, double expectedWidth) =>
+        Assert.Equal(expectedWidth, IslandLayout.LimitsBubbleWidth(count));
+
+    [Fact]
+    public void Layout_BubbleWidthFor_MatchesSecondaryKind()
+    {
+        var win = new LimitWindow(20, T0.AddHours(2));
+        var l1 = new SourceLimits("Claude", win, null, T0);
+        var l2 = new SourceLimits("Codex", win, null, T0);
+        var l3 = new SourceLimits("Gemini", win, null, T0);
+
+        Assert.Equal(0, IslandLayout.BubbleWidthFor(null));
+        Assert.Equal(40, IslandLayout.BubbleWidthFor(new IslandSecondary(Media: new MediaInfo("a", "b", true))));
+        Assert.Equal(40, IslandLayout.BubbleWidthFor(new IslandSecondary(Ai: Ai(AiState.Running, T0))));
+        Assert.Equal(40, IslandLayout.BubbleWidthFor(new IslandSecondary(Limits: new[] { l1 })));
+        Assert.Equal(72, IslandLayout.BubbleWidthFor(new IslandSecondary(Limits: new[] { l1, l2 })));
+        Assert.Equal(102, IslandLayout.BubbleWidthFor(new IslandSecondary(Limits: new[] { l1, l2, l3 })));
+        Assert.Equal(0, IslandLayout.BubbleWidthFor(new IslandSecondary(Limits: Array.Empty<SourceLimits>())));
+    }
 }

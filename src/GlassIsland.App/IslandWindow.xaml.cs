@@ -39,6 +39,7 @@ public partial class IslandWindow : Window
     static readonly SolidColorBrush ColumnHoverLightBrush = Frozen(Color.FromArgb(0x14, 0x14, 0x16, 0x1C));
 
     sealed record SourceColumnVisual(string Source, Border Root, LimitRing Ring, TextBlock MainText, TextBlock SubText);
+    sealed record BubbleLimitVisual(string Source, LimitRing Ring);
 
     public IslandStateMachine Machine { get; } = new();
 
@@ -53,7 +54,7 @@ public partial class IslandWindow : Window
     AppSettings _settings;
     IntPtr _hwnd;
     double _curW, _curH, _targetW, _targetH;
-    double _curB, _targetB;
+    double _curB, _targetB, _curBW, _targetBW;
     double _curCardH, _targetCardH, _curCardX, _targetCardX;
     bool _animating, _hovered, _hoveredFromZone, _hoverZoneActive, _hiddenForFullscreen, _mainWaiting, _bubbleWaiting, _settingsOpen;
     string? _hoveredSource;
@@ -63,10 +64,11 @@ public partial class IslandWindow : Window
     readonly FrameworkElement[] _panels;
     PathGeometry? _currentGeometry;
     IslandGeometryLayout _lastLayout;
-    (double W, double H, double B, double CardH, double CardX, bool HoverZone, double ScaleX, double ScaleY)? _lastRegionKey;
+    (double W, double H, double B, double BW, double CardH, double CardX, bool HoverZone, double ScaleX, double ScaleY)? _lastRegionKey;
     string? _systemSignature;
     string? _cardSignature;
     readonly List<SourceColumnVisual> _sourceColumns = new();
+    readonly List<BubbleLimitVisual> _bubbleLimitRings = new();
     readonly Brush? _normalRimBrush;
     readonly Brush _waitingRimDark;
     readonly Brush _waitingRimLight;
@@ -214,7 +216,7 @@ public partial class IslandWindow : Window
         if (_settingsOpen)
         {
             ApplySettingsMode();
-            SetTarget(IslandLayout.SettingsWidth, IslandLayout.SettingsHeight, 0, 0, _curCardX);
+            SetTarget(IslandLayout.SettingsWidth, IslandLayout.SettingsHeight, 0, 0, 0, _curCardX);
             return;
         }
 
@@ -223,7 +225,8 @@ public partial class IslandWindow : Window
 
         ApplyView(v, now, kindChanged);
         var (w, h) = IslandLayout.SizeFor(v.Kind, _hovered);
-        double b = v.Secondary != null && !_hovered ? IslandLayout.BubbleSize : 0;
+        double bw = !_hovered ? IslandLayout.BubbleWidthFor(v.Secondary) : 0;
+        double b = bw > 0 ? IslandLayout.BubbleSize : 0;
 
         double cardH = 0;
         double cardX = _curCardX;
@@ -241,7 +244,7 @@ public partial class IslandWindow : Window
             }
         }
 
-        SetTarget(w, h, b, cardH, cardX);
+        SetTarget(w, h, b, bw, cardH, cardX);
     }
 
     void OnTick()
@@ -303,6 +306,7 @@ public partial class IslandWindow : Window
         SetBubbleSpinner(false);
         SetBubblePulse(false);
         Bubble.ToolTip = null;
+        Bubble.Cursor = null;
         Island.Cursor = null;
 
         IdleHoverZone.Visibility = Visibility.Collapsed;
@@ -450,7 +454,7 @@ public partial class IslandWindow : Window
             UpdateRegion();
         }
 
-        bool bubbleWaiting = ApplySecondary(v.Secondary, !_hovered);
+        bool bubbleWaiting = ApplySecondary(v.Secondary, !_hovered, now);
         if (mainWaiting != _mainWaiting || bubbleWaiting != _bubbleWaiting)
         {
             _mainWaiting = mainWaiting;
@@ -730,13 +734,14 @@ public partial class IslandWindow : Window
         }
     }
 
-    bool ApplySecondary(IslandSecondary? secondary, bool visible)
+    bool ApplySecondary(IslandSecondary? secondary, bool visible, DateTime now)
     {
         if (!visible || secondary == null)
         {
             SetBubbleSpinner(false);
             SetBubblePulse(false);
             Bubble.ToolTip = null;
+            Bubble.Cursor = null;
             return false;
         }
 
@@ -745,7 +750,9 @@ public partial class IslandWindow : Window
             bool running = ai.State == AiState.Running;
             bool waiting = ai.State == AiState.Waiting;
             BubbleMedia.Visibility = Visibility.Collapsed;
+            BubbleLimits.Visibility = Visibility.Collapsed;
             BubbleAi.Visibility = Visibility.Visible;
+            Bubble.Cursor = Cursors.Hand;
             BubbleAiSpinner.Stroke = SourceIcons.BrushFor(ai.Source);
             BubbleAiSpinner.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
             BubbleAiIcon.Visibility = waiting ? Visibility.Visible : Visibility.Collapsed;
@@ -765,17 +772,86 @@ public partial class IslandWindow : Window
         if (secondary.Media is { } media)
         {
             BubbleAi.Visibility = Visibility.Collapsed;
+            BubbleLimits.Visibility = Visibility.Collapsed;
             BubbleMedia.Visibility = Visibility.Visible;
+            Bubble.Cursor = Cursors.Hand;
             Bubble.ToolTip = string.IsNullOrWhiteSpace(media.Title) ? "Oynat / Duraklat" : media.Title;
             SetBubbleSpinner(false);
             SetBubblePulse(false);
             return false;
         }
 
+        if (secondary.Limits is { Count: > 0 } limits)
+        {
+            var active = new List<SourceLimits>(IslandLayout.MaxLimitBubbleCount);
+            for (int i = 0; i < limits.Count && active.Count < IslandLayout.MaxLimitBubbleCount; i++)
+            {
+                if (limits[i].Primary != null)
+                    active.Add(limits[i]);
+            }
+
+            if (active.Count > 0)
+            {
+                BubbleAi.Visibility = Visibility.Collapsed;
+                BubbleMedia.Visibility = Visibility.Collapsed;
+                BubbleLimits.Visibility = Visibility.Visible;
+                Bubble.ToolTip = null;
+                Bubble.Cursor = null;
+                SetBubbleSpinner(false);
+                SetBubblePulse(false);
+                ApplyBubbleLimits(active, now);
+                return false;
+            }
+        }
+
         SetBubbleSpinner(false);
         SetBubblePulse(false);
         Bubble.ToolTip = null;
+        Bubble.Cursor = null;
         return false;
+    }
+
+    void ApplyBubbleLimits(List<SourceLimits> active, DateTime now)
+    {
+        bool match = _bubbleLimitRings.Count == active.Count;
+        if (match)
+        {
+            for (int i = 0; i < active.Count; i++)
+            {
+                if (!string.Equals(_bubbleLimitRings[i].Source, active[i].Source, StringComparison.OrdinalIgnoreCase))
+                {
+                    match = false;
+                    break;
+                }
+            }
+        }
+
+        if (!match)
+        {
+            _bubbleLimitRings.Clear();
+            BubbleLimits.Children.Clear();
+            for (int i = 0; i < active.Count; i++)
+            {
+                var ring = new LimitRing(IslandLayout.LimitBubbleRingSize, 2.5)
+                {
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = i == 0 ? default : new Thickness(IslandLayout.LimitBubbleRingGap, 0, 0, 0),
+                };
+                _bubbleLimitRings.Add(new BubbleLimitVisual(active[i].Source, ring));
+                BubbleLimits.Children.Add(ring);
+            }
+        }
+
+        for (int i = 0; i < active.Count; i++)
+        {
+            var limit = active[i];
+            double remaining = limit.Primary!.RemainingPercent;
+            var ring = _bubbleLimitRings[i].Ring;
+            ring.UpdateRemaining(limit.Source, remaining, _settings.LightGlass);
+            string tip = $"{limit.Source}: kalan {LimitFormatter.Percent(remaining)} · {LimitFormatter.Summary(limit, now)}";
+            if (!string.Equals(ring.ToolTip as string, tip, StringComparison.Ordinal))
+                ring.ToolTip = tip;
+        }
     }
 
     void ShowPanel(FrameworkElement? panel)
@@ -863,7 +939,7 @@ public partial class IslandWindow : Window
 
     // ---------- Boyut animasyonu, metaball geometrisi ve pencere bölgesi ----------
 
-    void SetTarget(double w, double h, double b, double cardH, double cardX)
+    void SetTarget(double w, double h, double b, double bw, double cardH, double cardX)
     {
         // Kapalıdan açılırken kart doğrudan ilgili sütunun altından aksın; açıkken yatayda kayarak geçsin.
         if (cardH >= 1 && _curCardH < 1)
@@ -871,13 +947,14 @@ public partial class IslandWindow : Window
         if (cardH < 1)
             cardX = _curCardX;
 
-        if (w == _targetW && h == _targetH && b == _targetB
+        if (w == _targetW && h == _targetH && b == _targetB && bw == _targetBW
             && cardH == _targetCardH && Math.Abs(cardX - _targetCardX) < 0.5)
             return;
 
         _targetW = w;
         _targetH = h;
         _targetB = b;
+        _targetBW = bw;
         _targetCardH = cardH;
         _targetCardX = cardX;
         if (!_animating)
@@ -900,12 +977,14 @@ public partial class IslandWindow : Window
         _curW += (_targetW - _curW) * k;
         _curH += (_targetH - _curH) * k;
         _curB += (_targetB - _curB) * k;
+        _curBW += (_targetBW - _curBW) * k;
         _curCardH += (_targetCardH - _curCardH) * k;
         _curCardX += (_targetCardX - _curCardX) * k;
 
         bool done = Math.Abs(_targetW - _curW) < 0.5
                  && Math.Abs(_targetH - _curH) < 0.5
                  && Math.Abs(_targetB - _curB) < 0.5
+                 && Math.Abs(_targetBW - _curBW) < 0.5
                  && Math.Abs(_targetCardH - _curCardH) < 0.5
                  && Math.Abs(_targetCardX - _curCardX) < 0.5;
         if (done)
@@ -913,6 +992,7 @@ public partial class IslandWindow : Window
             _curW = _targetW;
             _curH = _targetH;
             _curB = _targetB;
+            _curBW = _targetBW;
             _curCardH = _targetCardH;
             _curCardX = _targetCardX;
         }
@@ -931,7 +1011,8 @@ public partial class IslandWindow : Window
             Width, TopMargin, _curW, _curH, MaxRadius,
             _curB, IslandLayout.BubbleSize, IslandLayout.BubbleGap,
             _curCardH, IslandLayout.CardHeight, IslandLayout.CardWidth,
-            IslandLayout.CardRadius, IslandLayout.CardGap, _curCardX);
+            IslandLayout.CardRadius, IslandLayout.CardGap, _curCardX,
+            bubbleWidth: _curBW);
         var geo = Metaball.BuildGeometry(layout);
         _lastLayout = layout;
         _currentGeometry = geo;
@@ -964,10 +1045,10 @@ public partial class IslandWindow : Window
 
         if (_curB >= 1)
         {
-            Canvas.SetLeft(Bubble, layout.BubbleCenter.X - _curB / 2.0);
-            Canvas.SetTop(Bubble, layout.BubbleCenter.Y - _curB / 2.0);
-            Bubble.Width = _curB;
-            Bubble.Height = _curB;
+            Canvas.SetLeft(Bubble, layout.BubbleX);
+            Canvas.SetTop(Bubble, layout.BubbleY);
+            Bubble.Width = layout.BubbleWidth;
+            Bubble.Height = layout.BubbleHeight;
             BubbleBody.Opacity = Math.Clamp((_curB - 18) / 16.0, 0, 1);
             Bubble.IsHitTestVisible = _curB >= 20;
             Bubble.Visibility = Visibility.Visible;
@@ -1019,7 +1100,7 @@ public partial class IslandWindow : Window
         double scaleX = target?.TransformToDevice.M11 ?? 1.0;
         double scaleY = target?.TransformToDevice.M22 ?? 1.0;
 
-        var key = (_curW, _curH, _curB, _curCardH, _curCardX, _hoverZoneActive, scaleX, scaleY);
+        var key = (_curW, _curH, _curB, _curBW, _curCardH, _curCardX, _hoverZoneActive, scaleX, scaleY);
         if (!force && _lastRegionKey == key) return;
         _lastRegionKey = key;
 

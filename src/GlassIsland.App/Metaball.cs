@@ -16,6 +16,7 @@ internal readonly record struct IslandGeometryLayout(
     double CapRadius,
     Point BubbleCenter,
     double BubbleRadius,
+    double BubbleWidth,
     double CenterDistance,
     bool HasBridge,
     bool HasCard,
@@ -26,7 +27,13 @@ internal readonly record struct IslandGeometryLayout(
     double CardRadius,
     double CardGap,
     double NeckX,
-    bool HasCardNeck);
+    bool HasCardNeck)
+{
+    public double BubbleX => BubbleCenter.X - BubbleRadius;
+    public double BubbleY => BubbleCenter.Y - BubbleRadius;
+    public double BubbleHeight => BubbleRadius * 2.0;
+    public double BubbleStraight => Math.Max(0.0, BubbleWidth - BubbleHeight);
+}
 
 /// <summary>
 /// Ana hap ile sağdaki baloncuğu ya da alttaki detay kartını tek bir akışkan (metaball) şekil olarak çizer.
@@ -58,17 +65,20 @@ internal static class Metaball
         double cardTargetWidth = 0,
         double cardRadius = 16,
         double cardGap = 8,
-        double cardCenterX = 0)
+        double cardCenterX = 0,
+        double bubbleWidth = 0)
     {
         double r = Math.Min(Math.Min(pillH / 2.0, maxRadius), pillW / 2.0);
         double r1 = r;
         double t = bubbleTargetSize > 0 ? Math.Clamp(bubbleDiameter / bubbleTargetSize, 0.0, 1.0) : 0.0;
         double r2 = bubbleDiameter / 2.0;
+        double effBubbleW = Math.Max(bubbleDiameter, bubbleWidth);
+        double straight = Math.Max(0.0, effBubbleW - bubbleDiameter);
 
-        // Baloncuk merkezi hapın sağ uç çemberinden başlar, tam açıldığında gap=8 konumuna ulaşır.
+        // Baloncuğun sol uç çemberi (c2) hapın sağ uç çemberinden başlar, tam açıldığında gap=8 konumuna ulaşır.
         double finalDist = r1 + bubbleGap + bubbleTargetSize / 2.0;
         double d = finalDist * t;
-        double extraRight = r2 > 0.01 ? Math.Max(0.0, d + r2 - r1) : 0.0;
+        double extraRight = r2 > 0.01 ? Math.Max(0.0, d + straight + r2 - r1) : 0.0;
 
         double totalW = pillW + extraRight;
         double pillX = (canvasWidth - totalW) / 2.0;
@@ -76,7 +86,7 @@ internal static class Metaball
         var c1 = new Point(pillX + pillW - r1, cy);
         var c2 = new Point(c1.X + d, cy);
 
-        bool hasBubble = r2 >= 0.5 && (d + r2 > r1 + 0.05);
+        bool hasBubble = r2 >= 0.5 && (d + straight + r2 > r1 + 0.05);
         double surfaceGap = d - (r1 + r2);
         bool hasBridge = hasBubble && d > Math.Abs(r1 - r2) + 0.05 && surfaceGap < SnapGap;
 
@@ -114,7 +124,7 @@ internal static class Metaball
 
         return new IslandGeometryLayout(
             pillX, top, pillW, pillH, r,
-            hasBubble, c1, r1, c2, r2, d, hasBridge,
+            hasBubble, c1, r1, c2, r2, effBubbleW, d, hasBridge,
             hasCard, cX, cY, cW, cH, cR, cardGap, neckX, hasCardNeck);
     }
 
@@ -145,28 +155,39 @@ internal static class Metaball
             return separateCard;
         }
 
+        bool isCapsule = layout.BubbleStraight > 0.01;
         if (!layout.HasBridge || !TryComputeBridge(layout.CapCenter, layout.CapRadius, layout.BubbleCenter, layout.BubbleRadius, layout.CenterDistance, out var bridge))
         {
+            // Kapsül açılırken/kapanırken sol uç çemberi henüz hapın içindeyse (köprü oluşamıyorken)
+            // iki şekli birleştirip iç kenar dikişini önle.
+            if (layout.BubbleX < layout.PillX + layout.PillWidth - 0.05)
+                return BuildUnionFallback(layout);
+
+            var bubbleFig = isCapsule
+                ? BuildPillFigure(layout.BubbleX, layout.BubbleY, layout.BubbleWidth, layout.BubbleHeight, layout.BubbleRadius)
+                : BuildCircleFigure(layout.BubbleCenter, layout.BubbleRadius);
             var figs = layout.HasCard
                 ? new[]
                 {
                     BuildPillFigure(layout.PillX, layout.PillY, layout.PillWidth, layout.PillHeight, layout.CornerRadius),
-                    BuildCircleFigure(layout.BubbleCenter, layout.BubbleRadius),
+                    bubbleFig,
                     BuildPillFigure(layout.CardX, layout.CardY, layout.CardWidth, layout.CardHeight, layout.CardRadius),
                 }
                 : new[]
                 {
                     BuildPillFigure(layout.PillX, layout.PillY, layout.PillWidth, layout.PillHeight, layout.CornerRadius),
-                    BuildCircleFigure(layout.BubbleCenter, layout.BubbleRadius),
+                    bubbleFig,
                 };
             var separate = new PathGeometry(figs);
             separate.Freeze();
             return separate;
         }
 
-        // Köprü etkin: hapın sağ ucu tam yarım daire ve r2 <= r1 iken tek temiz dış kontur çizilir (iç dikiş yok).
+        // Köprü etkin: hapın sağ ucu tam yarım daire, r2 <= r1 ve kapsül ise boyun sol yarım çembere bağlanıyorken
+        // tek temiz dış kontur çizilir (iç dikiş yok).
         bool canUseUnifiedOutline = Math.Abs(layout.CornerRadius - layout.PillHeight / 2.0) < 0.1
-                                 && layout.BubbleRadius <= layout.CapRadius + 0.1;
+                                 && layout.BubbleRadius <= layout.CapRadius + 0.1
+                                 && (!isCapsule || bridge.Angle3 >= Math.PI / 2.0);
 
         if (canUseUnifiedOutline)
         {
@@ -315,7 +336,7 @@ internal static class Metaball
         double rightArcStartX = l.CapCenter.X;
         double leftArcEndX = left + r;
 
-        var segments = new PathSegmentCollection(10);
+        var segments = new PathSegmentCollection(15);
 
         // Üst düz kenar
         if (rightArcStartX > leftArcEndX + 0.01)
@@ -328,9 +349,31 @@ internal static class Metaball
         // Üst metaball boynu: p2 -> p4
         segments.Add(new BezierSegment(b.Cp2, b.Cp4, b.P4, isStroked: true));
 
-        // Baloncuğun sağ dış kavisi: p4 -> p3 (saat yönünde 2 * Angle3)
-        bool bubbleLargeArc = b.Angle3 > Math.PI / 2.0;
-        segments.Add(new ArcSegment(b.P3, new Size(l.BubbleRadius, l.BubbleRadius), 0, bubbleLargeArc, SweepDirection.Clockwise, isStroked: true));
+        // Baloncuğun dış konturu: daire ise p4 -> p3; kapsül ise sol üst yay -> üst düz -> sağ yarım daire -> alt düz -> sol alt yay
+        double r2 = l.BubbleRadius;
+        double straight = l.BubbleStraight;
+        if (straight > 0.01)
+        {
+            double bTop = cy - r2;
+            double bBottom = cy + r2;
+            double leftCapX = l.BubbleCenter.X;
+            double rightCapX = leftCapX + straight;
+            var r2Sz = new Size(r2, r2);
+
+            if (b.Angle3 > Math.PI / 2.0 + 1e-3)
+                segments.Add(new ArcSegment(new Point(leftCapX, bTop), r2Sz, 0, isLargeArc: false, SweepDirection.Clockwise, isStroked: true));
+            segments.Add(new LineSegment(new Point(rightCapX, bTop), isStroked: true));
+            segments.Add(new ArcSegment(new Point(rightCapX + r2, cy), r2Sz, 0, isLargeArc: false, SweepDirection.Clockwise, isStroked: true));
+            segments.Add(new ArcSegment(new Point(rightCapX, bBottom), r2Sz, 0, isLargeArc: false, SweepDirection.Clockwise, isStroked: true));
+            segments.Add(new LineSegment(new Point(leftCapX, bBottom), isStroked: true));
+            if (b.Angle3 > Math.PI / 2.0 + 1e-3)
+                segments.Add(new ArcSegment(b.P3, r2Sz, 0, isLargeArc: false, SweepDirection.Clockwise, isStroked: true));
+        }
+        else
+        {
+            bool bubbleLargeArc = b.Angle3 > Math.PI / 2.0;
+            segments.Add(new ArcSegment(b.P3, new Size(r2, r2), 0, bubbleLargeArc, SweepDirection.Clockwise, isStroked: true));
+        }
 
         // Alt metaball boynu: p3 -> p1
         segments.Add(new BezierSegment(b.Cp3, b.Cp1, b.P1, isStroked: true));
@@ -350,10 +393,25 @@ internal static class Metaball
         return new PathFigure(new Point(leftArcEndX, top), segments, closed: true);
     }
 
+    static Geometry BuildBubbleGeometry(in IslandGeometryLayout l) =>
+        l.BubbleStraight > 0.01
+            ? new RectangleGeometry(new Rect(l.BubbleX, l.BubbleY, l.BubbleWidth, l.BubbleHeight), l.BubbleRadius, l.BubbleRadius)
+            : new EllipseGeometry(l.BubbleCenter, l.BubbleRadius, l.BubbleRadius);
+
+    static PathGeometry BuildUnionFallback(in IslandGeometryLayout l)
+    {
+        Geometry pill = new RectangleGeometry(new Rect(l.PillX, l.PillY, l.PillWidth, l.PillHeight), l.CornerRadius, l.CornerRadius);
+        var result = Geometry.Combine(pill, BuildBubbleGeometry(l), GeometryCombineMode.Union, null);
+        if (l.HasCard)
+            result.Figures.Add(BuildPillFigure(l.CardX, l.CardY, l.CardWidth, l.CardHeight, l.CardRadius));
+        result.Freeze();
+        return result;
+    }
+
     static PathGeometry BuildCombinedFallback(in IslandGeometryLayout l, in BridgePoints b)
     {
         Geometry combined = new RectangleGeometry(new Rect(l.PillX, l.PillY, l.PillWidth, l.PillHeight), l.CornerRadius, l.CornerRadius);
-        var bubble = new EllipseGeometry(l.BubbleCenter, l.BubbleRadius, l.BubbleRadius);
+        var bubble = BuildBubbleGeometry(l);
 
         var bridgeFig = new PathFigure(b.P2, new PathSegment[]
         {

@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -17,6 +18,7 @@ public sealed class LimitRing : Grid
     readonly Path _arc;
     readonly Path _icon;
     readonly TextBlock _initial;
+    readonly TextBlock _value;
 
     double _ringSize = 30;
     double _strokeThickness = 3;
@@ -76,10 +78,20 @@ public sealed class LimitRing : Grid
             IsHitTestVisible = false,
             Visibility = Visibility.Collapsed,
         };
+        _value = new TextBlock
+        {
+            FontWeight = FontWeights.SemiBold,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextAlignment = TextAlignment.Center,
+            IsHitTestVisible = false,
+            Visibility = Visibility.Collapsed,
+        };
         Children.Add(_track);
         Children.Add(_arc);
         Children.Add(_icon);
         Children.Add(_initial);
+        Children.Add(_value);
         ApplyDimensions();
     }
 
@@ -121,10 +133,11 @@ public sealed class LimitRing : Grid
             danger = false;
         }
 
-        string key = $"{source}|{tenths}|{(danger ? 1 : 0)}|{(lightGlass ? 1 : 0)}|{(showIcon ? 1 : 0)}|{_ringSize:0.##}|{_strokeThickness:0.##}";
+        string key = $"U|{source}|{tenths}|{(danger ? 1 : 0)}|{(lightGlass ? 1 : 0)}|{(showIcon ? 1 : 0)}|{_ringSize:0.##}|{_strokeThickness:0.##}";
         if (key == _lastKey) return;
         _lastKey = key;
 
+        _value.Visibility = Visibility.Collapsed;
         _track.Stroke = lightGlass ? TrackLightBrush : TrackDarkBrush;
         if (usedPercent is double p)
         {
@@ -148,8 +161,35 @@ public sealed class LimitRing : Grid
         }
     }
 
+    /// <summary>Halkayı kalan yüzde yayı (saat 12'den saat yönünde) ve merkezdeki kalan sayı ile günceller.</summary>
+    public void UpdateRemaining(string source, double remainingPercent, bool lightGlass)
+    {
+        double clamped = Math.Clamp(remainingPercent, 0, 100);
+        int tenths = (int)Math.Round(clamped * 10);
+        int rounded = (int)Math.Round(clamped);
+        bool danger = clamped <= 10.0;
+
+        string key = $"R|{source}|{tenths}|{rounded}|{(danger ? 1 : 0)}|{(lightGlass ? 1 : 0)}|{_ringSize:0.##}|{_strokeThickness:0.##}";
+        if (key == _lastKey) return;
+        _lastKey = key;
+
+        _track.Stroke = lightGlass ? TrackLightBrush : TrackDarkBrush;
+        _arc.Stroke = BrushForRemaining(source, clamped);
+        _arc.Data = BuildArcGeometry(_ringSize, _strokeThickness, clamped / 100.0);
+
+        _icon.Visibility = Visibility.Collapsed;
+        _initial.Visibility = Visibility.Collapsed;
+
+        _value.Text = rounded.ToString(CultureInfo.InvariantCulture);
+        _value.FontSize = rounded >= 100 ? 8.5 : 9.5;
+        _value.Visibility = Visibility.Visible;
+    }
+
     public static Brush BrushFor(string source, double usedPercent) =>
         usedPercent >= 90.0 ? DangerBrush : SourceIcons.BrushFor(source);
+
+    public static Brush BrushForRemaining(string source, double remainingPercent) =>
+        remainingPercent <= 10.0 ? DangerBrush : SourceIcons.BrushFor(source);
 
     /// <summary>Saat 12'den başlayıp saat yönünde verilen oran kadar ilerleyen yay geometrisi üretir.</summary>
     public static Geometry? BuildArcGeometry(double size, double strokeThickness, double fraction)
