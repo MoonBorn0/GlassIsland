@@ -803,7 +803,7 @@ public partial class SidebarWindow : Window
             Canvas.SetTop(LeftPanelHost, layout.PanelY);
             LeftPanelHost.Width = layout.PanelWidth;
             LeftPanelHost.Height = layout.PanelHeight;
-            LeftPanelClip.Opacity = Math.Clamp((_curPanelOpen - 0.30) / 0.55, 0.0, 1.0);
+            LeftPanelClip.Opacity = Math.Clamp((_curPanelOpen - 0.12) / 0.45, 0.0, 1.0);
             LeftPanelHost.IsHitTestVisible = _curPanelOpen >= 0.45;
             LeftPanelHost.Visibility = Visibility.Visible;
 

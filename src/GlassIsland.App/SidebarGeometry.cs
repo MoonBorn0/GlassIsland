@@ -88,7 +88,7 @@ internal static class SidebarGeometry
             double pR = sL - gap;
             double maxPanelW = Math.Max(2.0, pR - PanelLeftMargin);
             pW = Math.Min(maxPanelW, Math.Max(2.0, panelTargetWidth * openT));
-            pH = Math.Min(canvasHeight - 2.0 * PanelVerticalMargin, Math.Max(16.0, panelTargetHeight * (0.72 + 0.28 * openT)));
+            pH = Math.Min(canvasHeight - 2.0 * PanelVerticalMargin, Math.Max(16.0, panelTargetHeight * (0.4 + 0.6 * openT)));
             pX = pR - pW;
 
             double anchor = panelAnchorY > 0 ? panelAnchorY : canvasHeight / 2.0;
