@@ -59,4 +59,11 @@ public class UsageLimitsTests
         Assert.Equal("%0", LimitFormatter.Percent(-3));
         Assert.Equal("%104", LimitFormatter.Percent(104.2));
     }
+
+    [Theory]
+    [InlineData(20, 80)]
+    [InlineData(104, 0)]
+    [InlineData(-5, 100)]
+    public void Remaining(double used, double remaining) =>
+        Assert.Equal(remaining, new LimitWindow(used, T0).RemainingPercent);
 }

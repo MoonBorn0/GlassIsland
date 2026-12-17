@@ -46,19 +46,4 @@ public class ClaudeUsageApiTests
     [InlineData(1_240_000, "1.2M")]
     [InlineData(13_977_621, "14M")]
     public void Compact(long t, string s) => Assert.Equal(s, TokenFormatter.Compact(t));
-
-    [Fact]
-    public void MediaBubble_AddsUsageOnlySources()
-    {
-        var m = new IslandStateMachine();
-        m.SetMedia(new MediaInfo("Video", "Kanal", true));
-        m.SetLimits(new SourceLimits("Codex", new LimitWindow(20, Now.AddHours(3)), null, Now));
-        m.SetUsage(new SourceUsage("Codex", new(100, null), new(100, null), new(100, null), Now));
-        m.SetUsage(new SourceUsage("Gemini", new(186_726, null), new(1, null), new(1, null), Now));
-        m.SetUsage(new SourceUsage("Other", new(0, null), new(5, null), new(5, null), Now));
-        var s = m.Current(Now).Secondary!;
-        Assert.Equal("Codex", Assert.Single(s.Limits!).Source);
-        Assert.Equal("Gemini", Assert.Single(s.Usage!).Source);
-        Assert.Equal(72, IslandLayout.BubbleWidthFor(s));
-    }
 }

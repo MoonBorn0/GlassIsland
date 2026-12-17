@@ -18,13 +18,14 @@ Windows 11 için ekranın üst ortasında duran, iPhone'daki **Dynamic Island** 
 Aynı anda birden fazla şey olursa sıra: ses/parlaklık → pil → yapay zeka → müzik.
 Tam ekran oyun, video ya da sunum açıkken ada kendini gizler.
 
-Adadaki **dişli simgesi** ayarlar panelini açar. Buradan halkaların altında yüzde, token veya tahmini maliyet
-gösterebilir, **bugün**, **son 7 gün** veya **son 30 gün** özetini seçebilirsiniz. Dönemler yerel saate göre
-bugünü içerir. Önbellekten okunan tokenlar sayılmaz.
+## Token çubuğu
 
-Claude için dolar tutarı, fiyatı bilinen modellerin resmî API liste fiyatlarıyla hesaplanan bir **tahmindir**.
-Abonelikte ödediğiniz tutarı göstermez. Codex ve Gemini için yalnızca token sayısı gösterilir.
-Ada ayrıca işlemci (CPU) ve bellek (RAM) kullanımını iki saniyede bir ölçer.
+Fareyi ekranın sağ kenarına götürünce token çubuğu açılır. Limitleri ve token kullanımını burada
+görebilirsiniz. Çubuğu açık tutmak için üzerindeki sabitleme düğmesini veya bildirim alanındaki
+**Token çubuğunu sabitle** seçeneğini kullanın. Tam ekranda çubuk sabitlenmiş olsa bile gizlenir.
+
+Çubuğun ayarlarında **Token maliyetleri** tablosunu bulabilirsiniz. API fiyatlarıyla hesaplanan
+tutarlar tahminidir ve abonelik ücretinizi göstermez.
 
 ## Kurulum
 
@@ -36,6 +37,7 @@ Bildirim alanındaki (saatin yanındaki) simgeye sağ tıklayarak ayarları değ
 
 - **Cam efekti (yarı saydam)** — kapalıyken düz koyu/açık dolgu.
 - **Açık renk cam**
+- **Token çubuğunu sabitle**
 - **Windows ses kutusunu gizle** *(deneysel; bazı Windows 11 sürümlerinde işe yaramayabilir)*
 - **Windows ile başlat**
 - **Çıkış**
@@ -50,9 +52,6 @@ GlassIsland, Claude limitlerini 3 dakikada bir Claude Code'un `/usage` ekranın�
 giriş anahtarını kullanır; anahtar yalnızca Anthropic'e gönderilir. Bu adres belgelenmemiştir ve ileride değişebilir.
 Anahtar yoksa ya da istek başarısız olursa terminaldeki `claude` oturumlarının durum satırı yedek olarak kullanılır
 (bildirim alanından **Claude Code kancalarını kur**; mevcut özel durum satırınız varsa GlassIsland onu değiştirmez).
-
-Müzik ya da video çalarken adanın yanındaki küçük baloncukta her kaynağın kalan limit yüzdesi görünür.
-Limit bilgisi olmayan kaynaklarda (örneğin Gemini) bugünkü token sayısı gösterilir.
 
 ## Claude Code nasıl algılanıyor?
 

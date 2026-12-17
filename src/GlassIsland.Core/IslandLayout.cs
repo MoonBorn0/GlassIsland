@@ -4,33 +4,16 @@ public static class IslandLayout
 {
     public const double BubbleSize = 40;
     public const double BubbleGap = 8;
-    /// <summary>Kalan limit baloncuğundaki mini halkaların boyutu, aralığı, yan boşluğu ve üst sınırı.</summary>
-    public const double LimitBubbleRingSize = 26, LimitBubbleRingGap = 4, LimitBubblePadding = 8;
-    public const int MaxLimitBubbleCount = 3;
-    /// <summary>Boştaki ince çizginin fareyi yakalayan görünmez alanı (çizgiden büyük, üst kenara yapışık).</summary>
-    public const double IdleHoverWidth = 120, IdleHoverHeight = 14;
-    /// <summary>Ada içi ayarlar paneli boyutu.</summary>
-    public const double SettingsWidth = 340, SettingsHeight = 200;
-    /// <summary>Halka üstüne gelince açılan detay kartının hedef boyutu ve boşluğu.</summary>
-    public const double CardWidth = 220, CardHeight = 92, CardRadius = 16, CardGap = 8;
 
-    /// <summary>Kalan limit baloncuğunun hedef genişliği: 1 kaynakta 40 px daire, 2-3 kaynakta kapsül (72 / 102 px).</summary>
-    public static double LimitsBubbleWidth(int count)
-    {
-        if (count <= 0) return 0;
-        if (count == 1) return BubbleSize;
-        int n = Math.Min(count, MaxLimitBubbleCount);
-        return LimitBubblePadding * 2 + n * LimitBubbleRingSize + (n - 1) * LimitBubbleRingGap;
-    }
+    public static bool CoversMonitor(
+        (int Left, int Top, int Right, int Bottom) window,
+        (int Left, int Top, int Right, int Bottom) monitor) =>
+        monitor.Left < monitor.Right && monitor.Top < monitor.Bottom &&
+        window.Left <= monitor.Left && window.Top <= monitor.Top &&
+        window.Right >= monitor.Right && window.Bottom >= monitor.Bottom;
 
-    /// <summary>İkinci etkinlik baloncuğunun hedef genişliği (yoksa 0).</summary>
-    public static double BubbleWidthFor(IslandSecondary? secondary)
-    {
-        if (secondary == null) return 0;
-        if (secondary.Ai != null || secondary.Media != null) return BubbleSize;
-        int count = (secondary.Limits?.Count(l => l.Primary != null) ?? 0) + (secondary.Usage?.Count ?? 0);
-        return LimitsBubbleWidth(Math.Min(count, MaxLimitBubbleCount));
-    }
+    public static double BubbleWidthFor(IslandSecondary? secondary) =>
+        secondary?.Ai != null || secondary?.Media != null ? BubbleSize : 0;
 
     public static (double Width, double Height) SizeFor(IslandViewKind kind, bool hovered) => kind switch
     {
@@ -38,7 +21,6 @@ public static class IslandLayout
         IslandViewKind.Ai => hovered ? (340, 80) : (300, 40),
         IslandViewKind.Level => (300, 40),
         IslandViewKind.Battery => (220, 40),
-        // Boşta: üst kenarda ince çizgi; fareyle üstüne gelince limit özeti + CPU/RAM çubukları.
-        _ => hovered ? (340, 100) : (36, 6),
+        _ => (36, 6),
     };
 }

@@ -2,93 +2,24 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:GlassIsland.App"
-        Title="GlassIsland" Width="440" Height="300"
+        Title="GlassIsland" Width="360" Height="128"
         WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="False"
         Background="Transparent" Topmost="True" ShowInTaskbar="False" ShowActivated="False"
         Foreground="#F5F7FF" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
     <Canvas x:Name="RootCanvas">
-        <!-- Tekleşik ada + baloncuk / alt kart (metaball) cam katmanları: dolgu, üst parlama, kenar ışığı ve boş ince çizgi -->
+        <!-- Tekleşik ada + baloncuk (metaball) cam katmanları: dolgu, üst parlama, kenar ışığı ve boş ince çizgi -->
         <Path x:Name="ShapeFill" Fill="#D80E0F14" IsHitTestVisible="False"/>
         <Path x:Name="ShapeSheen" Fill="{StaticResource GlassSheenBrush}" IsHitTestVisible="False"/>
         <Path x:Name="ShapeRim" Stroke="{StaticResource GlassRimBrush}" StrokeThickness="2" IsHitTestVisible="False"/>
         <Path x:Name="HairlineFill" Fill="{StaticResource HairlineDarkBrush}" IsHitTestVisible="False" Visibility="Collapsed"/>
 
-        <!-- Boşta ince çizginin üst kenardaki görünmez fare yakalama alanı -->
-        <Border x:Name="IdleHoverZone" Canvas.Left="160" Canvas.Top="0"
-                Width="120" Height="14" Background="#01000000" Visibility="Collapsed"
-                MouseEnter="IdleHoverZone_MouseEnter"/>
-
-        <Grid x:Name="Island" Canvas.Left="202" Canvas.Top="4"
+        <Grid x:Name="Island" Canvas.Left="162" Canvas.Top="4"
               Width="36" Height="6" Background="Transparent"
               MouseEnter="Island_MouseEnter" MouseLeave="Island_MouseLeave"
               MouseLeftButtonUp="Island_MouseLeftButtonUp">
 
             <Grid x:Name="Body" Margin="8,0" ClipToBounds="True">
-
-                <!-- Boşta fare üstündeyken: kullanım halkaları, CPU/RAM çubukları ve ayarlar düğmesi -->
-                <Grid x:Name="IdleLimitsPanel" Visibility="Collapsed">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-
-                    <StackPanel x:Name="IdleLimitsColumns" Grid.Column="0" Orientation="Horizontal"
-                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    <TextBlock x:Name="IdleEmptyText" Grid.Column="0" Text="Etkinlik yok" Opacity="0.6"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
-
-                    <!-- Sağ tarafta kompakt CPU / RAM çubukları -->
-                    <Grid x:Name="SystemStatsPanel" Grid.Column="1" VerticalAlignment="Center"
-                          Margin="0,16,4,0" Visibility="Collapsed">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <Border x:Name="SystemStatsDivider" Width="1" Height="46" Margin="2,0,8,0"
-                                Background="#22FFFFFF" VerticalAlignment="Center"/>
-                        <StackPanel Grid.Column="1" Width="90" VerticalAlignment="Center">
-                            <Grid Margin="0,0,0,8">
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                </Grid.RowDefinitions>
-                                <Grid>
-                                    <TextBlock Text="CPU" FontSize="10.5" Opacity="0.68" HorizontalAlignment="Left"/>
-                                    <TextBlock x:Name="CpuPercentText" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Right"/>
-                                </Grid>
-                                <Grid Grid.Row="1" Height="4" Margin="0,3,0,0">
-                                    <Border x:Name="CpuTrackBg" CornerRadius="2" Background="#33FFFFFF"/>
-                                    <Border x:Name="CpuBarFill" CornerRadius="2" HorizontalAlignment="Left" Width="0" Background="#FFFFFFFF"/>
-                                </Grid>
-                            </Grid>
-                            <Grid x:Name="RamRow" Background="Transparent">
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                </Grid.RowDefinitions>
-                                <Grid>
-                                    <TextBlock Text="RAM" FontSize="10.5" Opacity="0.68" HorizontalAlignment="Left"/>
-                                    <TextBlock x:Name="RamPercentText" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Right"/>
-                                </Grid>
-                                <Grid Grid.Row="1" Height="4" Margin="0,3,0,0">
-                                    <Border x:Name="RamTrackBg" CornerRadius="2" Background="#33FFFFFF"/>
-                                    <Border x:Name="RamBarFill" CornerRadius="2" HorizontalAlignment="Left" Width="0" Background="#FFFFFFFF"/>
-                                </Grid>
-                            </Grid>
-                        </StackPanel>
-                    </Grid>
-
-                    <!-- Sağ üstte ayarlar çarkı -->
-                    <Button x:Name="SettingsButton" Grid.ColumnSpan="2"
-                            Style="{StaticResource SmallIconButton}"
-                            FontFamily="{StaticResource IconFont}" Content="&#xE713;" FontSize="14"
-                            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,7,3,0"
-                            ToolTip="Ayarlar" Click="SettingsButton_Click"/>
-                </Grid>
-
-                <!-- Ada içi ayarlar paneli -->
-                <local:SettingsPanel x:Name="SettingsView" Visibility="Collapsed"/>
 
                 <!-- Müzik: küçük -->
                 <Grid x:Name="MediaCompact" Visibility="Collapsed" Height="40" VerticalAlignment="Top">
@@ -235,38 +166,6 @@
                     <TextBlock x:Name="BubbleAiIcon" FontFamily="{StaticResource IconFont}" Text="&#xE7BA;" FontSize="15"
                                Foreground="#FFB547" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
                 </Grid>
-                <StackPanel x:Name="BubbleLimits" Orientation="Horizontal"
-                            HorizontalAlignment="Center" VerticalAlignment="Center"
-                            Visibility="Collapsed"/>
-            </Grid>
-        </Grid>
-
-        <!-- Metaball boynu üstündeki görünmez fare köprüsü (kart açıkken sütundan karta geçişi korur) -->
-        <Border x:Name="CardNeckHitZone" Background="#01000000" Visibility="Collapsed"
-                MouseEnter="CardArea_MouseEnter" MouseLeave="CardArea_MouseLeave"/>
-
-        <!-- Halka detay kartının içeriği (arka planı yukarıdaki birleşik şekilden gelir) -->
-        <Grid x:Name="HoverCard" Width="0" Height="0" Background="Transparent" Visibility="Collapsed"
-              MouseEnter="CardArea_MouseEnter" MouseLeave="CardArea_MouseLeave">
-            <Grid x:Name="HoverCardBody" ClipToBounds="True">
-                <Border Width="220" Height="92" Padding="14,9" HorizontalAlignment="Center" VerticalAlignment="Top">
-                    <StackPanel VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,4">
-                            <Grid Width="15" Height="15" VerticalAlignment="Center">
-                                <Path x:Name="CardHeaderIcon" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
-                                <TextBlock x:Name="CardHeaderFallback" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
-                            </Grid>
-                            <TextBlock x:Name="CardHeaderName" Margin="6,0,0,0" FontSize="12.5" FontWeight="SemiBold"
-                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                        </StackPanel>
-                        <TextBlock x:Name="CardRowFiveHour" FontSize="11.5" Opacity="0.84"
-                                   TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
-                        <TextBlock x:Name="CardRowWeek" FontSize="11.5" Opacity="0.84" Margin="0,1,0,0"
-                                   TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
-                        <TextBlock x:Name="CardRowUsage" FontSize="11.5" Opacity="0.72" Margin="0,2,0,0"
-                                   TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
-                    </StackPanel>
-                </Border>
             </Grid>
         </Grid>
     </Canvas>

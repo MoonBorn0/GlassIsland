@@ -77,7 +77,7 @@ public class IslandStateMachineTests
 
     [Theory]
     [InlineData(IslandViewKind.Idle, false, 36, 6)]
-    [InlineData(IslandViewKind.Idle, true, 340, 100)]
+    [InlineData(IslandViewKind.Idle, true, 36, 6)]
     [InlineData(IslandViewKind.Media, false, 300, 40)]
     [InlineData(IslandViewKind.Media, true, 340, 120)]
     [InlineData(IslandViewKind.Ai, false, 300, 40)]
@@ -87,29 +87,47 @@ public class IslandStateMachineTests
     public void Layout_SizeTable(IslandViewKind kind, bool hovered, double w, double h) =>
         Assert.Equal((w, h), IslandLayout.SizeFor(kind, hovered));
 
-    [Theory]
-    [InlineData(0, 0)]
-    [InlineData(1, 40)]
-    [InlineData(2, 72)]
-    [InlineData(3, 102)]
-    [InlineData(4, 102)]
-    public void Layout_LimitsBubbleWidth(int count, double expectedWidth) =>
-        Assert.Equal(expectedWidth, IslandLayout.LimitsBubbleWidth(count));
-
     [Fact]
     public void Layout_BubbleWidthFor_MatchesSecondaryKind()
     {
-        var win = new LimitWindow(20, T0.AddHours(2));
-        var l1 = new SourceLimits("Claude", win, null, T0);
-        var l2 = new SourceLimits("Codex", win, null, T0);
-        var l3 = new SourceLimits("Gemini", win, null, T0);
-
         Assert.Equal(0, IslandLayout.BubbleWidthFor(null));
         Assert.Equal(40, IslandLayout.BubbleWidthFor(new IslandSecondary(Media: new MediaInfo("a", "b", true))));
         Assert.Equal(40, IslandLayout.BubbleWidthFor(new IslandSecondary(Ai: Ai(AiState.Running, T0))));
-        Assert.Equal(40, IslandLayout.BubbleWidthFor(new IslandSecondary(Limits: new[] { l1 })));
-        Assert.Equal(72, IslandLayout.BubbleWidthFor(new IslandSecondary(Limits: new[] { l1, l2 })));
-        Assert.Equal(102, IslandLayout.BubbleWidthFor(new IslandSecondary(Limits: new[] { l1, l2, l3 })));
-        Assert.Equal(0, IslandLayout.BubbleWidthFor(new IslandSecondary(Limits: Array.Empty<SourceLimits>())));
+    }
+
+    [Theory]
+    [InlineData(0, 0, 1920, 1080, true)]
+    [InlineData(-8, -8, 1928, 1088, true)]
+    [InlineData(0, 0, 1920, 1040, false)]
+    [InlineData(1, 0, 1920, 1080, false)]
+    [InlineData(0, 1, 1920, 1080, false)]
+    [InlineData(0, 0, 1919, 1080, false)]
+    public void Fullscreen_RequiresAllFourEdges(int left, int top, int right, int bottom, bool expected) =>
+        Assert.Equal(expected, IslandLayout.CoversMonitor((left, top, right, bottom), (0, 0, 1920, 1080)));
+
+    [Fact]
+    public void Fullscreen_UsesMonitorOrigin()
+    {
+        var monitor = (-1920, -120, 0, 960);
+        Assert.True(IslandLayout.CoversMonitor(monitor, monitor));
+        Assert.False(IslandLayout.CoversMonitor((0, 0, 1920, 1080), monitor));
+        Assert.False(IslandLayout.CoversMonitor(monitor, default));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Media_KeepsSidebarDataWithoutSecondary(bool playing)
+    {
+        var m = new IslandStateMachine();
+        m.SetMedia(new MediaInfo("Video", "Kanal", playing));
+        m.SetLimits(new SourceLimits("Codex", new LimitWindow(20, T0.AddHours(3)), null, T0));
+        m.SetUsage(new SourceUsage("Gemini", new(100, null), new(100, null), new(100, null), T0));
+
+        var view = m.Current(T0);
+        Assert.Equal(IslandViewKind.Media, view.Kind);
+        Assert.Null(view.Secondary);
+        Assert.Equal("Codex", Assert.Single(view.Limits!).Source);
+        Assert.Equal("Gemini", Assert.Single(view.Usage!).Source);
     }
 }

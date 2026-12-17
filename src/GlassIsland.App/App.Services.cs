@@ -23,7 +23,8 @@ public partial class App
         var usage = new UsageService(window);
         var stats = new SystemStatsService(window);
         var claudeLimits = new ClaudeLimitsService(window);
-        _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, cli, server, usage, stats, claudeLimits });
+        var fullscreen = new FullscreenWatcher(sidebar);
+        _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, cli, server, usage, stats, claudeLimits, fullscreen });
         window.AiActivated += status =>
         {
             if (status.Source != "Claude") return;
@@ -48,6 +49,7 @@ public partial class App
         usage.Start();
         stats.Start();
         claudeLimits.Start();
+        fullscreen.Start();
     }
 
     partial void StopServices()

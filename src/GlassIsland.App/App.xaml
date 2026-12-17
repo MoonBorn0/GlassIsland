@@ -15,6 +15,11 @@
             <GradientStop Color="#18FFFFFF" Offset="0.5"/>
             <GradientStop Color="#30FFFFFF" Offset="1"/>
         </LinearGradientBrush>
+        <LinearGradientBrush x:Key="GlassRimBrushLight" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#3814161C" Offset="0"/>
+            <GradientStop Color="#1A14161C" Offset="0.5"/>
+            <GradientStop Color="#2C14161C" Offset="1"/>
+        </LinearGradientBrush>
         <LinearGradientBrush x:Key="WaitingRimBrush" StartPoint="0,0" EndPoint="0,1">
             <GradientStop Color="#E0FFB547" Offset="0"/>
             <GradientStop Color="#66FFB547" Offset="0.5"/>

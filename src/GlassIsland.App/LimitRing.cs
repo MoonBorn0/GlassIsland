@@ -204,6 +204,51 @@ public sealed class LimitRing : Grid
         _value.Visibility = Visibility.Visible;
     }
 
+    /// <summary>
+    /// Kenar çubuğu halkası: merkezde kaynak simgesi; limit varsa kalan yüzde yayı (≤%10 kırmızı),
+    /// limit yoksa kaynak renginde soluk iz (yay yok).
+    /// </summary>
+    public void UpdateRemainingWithIcon(string source, double? remainingPercent, bool lightGlass)
+    {
+        int tenths;
+        bool danger;
+        double clamped = 0;
+        if (remainingPercent is double rem)
+        {
+            clamped = Math.Clamp(rem, 0, 100);
+            tenths = (int)Math.Round(clamped * 10);
+            danger = clamped <= 10.0;
+        }
+        else
+        {
+            tenths = -1;
+            danger = false;
+        }
+
+        string key = $"RI|{source}|{tenths}|{(danger ? 1 : 0)}|{(lightGlass ? 1 : 0)}|{_ringSize:0.##}|{_strokeThickness:0.##}";
+        if (key == _lastKey) return;
+        _lastKey = key;
+
+        _value.Visibility = Visibility.Collapsed;
+        if (remainingPercent.HasValue)
+        {
+            _track.Stroke = lightGlass ? TrackLightBrush : TrackDarkBrush;
+            _arc.Stroke = BrushForRemaining(source, clamped);
+            _arc.Data = BuildArcGeometry(_ringSize, _strokeThickness, clamped / 100.0);
+        }
+        else
+        {
+            var track = SourceIcons.BrushFor(source).Clone();
+            track.Opacity = lightGlass ? 0.52 : 0.42;
+            track.Freeze();
+            _track.Stroke = track;
+            _arc.Data = null;
+        }
+
+        double iconSize = Math.Max(10, Math.Round(_ringSize * 0.44));
+        SourceIcons.ApplyTo(source, _icon, _initial, SourceIcons.BrushFor(source), iconSize);
+    }
+
     public static Brush BrushFor(string source, double usedPercent) =>
         usedPercent >= 90.0 ? DangerBrush : SourceIcons.BrushFor(source);
 

@@ -40,7 +40,6 @@ public partial class App : System.Windows.Application
             _window.ApplySettings(s);
             _sidebar.ApplySettings(s);
         }
-        _window.SettingsChanged += Apply;
         _sidebar.SettingsChanged += Apply;
         _window.Show();
         _sidebar.Show();
