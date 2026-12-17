@@ -76,7 +76,8 @@ public class IslandStateMachineTests
     }
 
     [Theory]
-    [InlineData(IslandViewKind.Idle, false, 120, 32)]
+    [InlineData(IslandViewKind.Idle, false, 36, 6)]
+    [InlineData(IslandViewKind.Idle, true, 300, 72)]
     [InlineData(IslandViewKind.Media, false, 300, 40)]
     [InlineData(IslandViewKind.Media, true, 340, 120)]
     [InlineData(IslandViewKind.Ai, false, 300, 40)]

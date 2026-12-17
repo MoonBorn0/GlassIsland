@@ -16,7 +16,8 @@ public record IslandView(
     LevelKind Level = default,
     double Value = 0,
     bool Charging = false,
-    IslandSecondary? Secondary = null);
+    IslandSecondary? Secondary = null,
+    IReadOnlyList<SourceLimits>? Limits = null);
 
 /// <summary>Adada o an neyin görüneceğine karar verir. Öncelik: Level > Battery > Ai > Media > Idle.</summary>
 public sealed class IslandStateMachine
@@ -31,10 +32,14 @@ public sealed class IslandStateMachine
     readonly Dictionary<string, AiStatus> _ai = new(StringComparer.OrdinalIgnoreCase);
     (LevelKind Kind, double Value, DateTime Until)? _level;
     (int Percent, bool Charging, DateTime Until)? _battery;
+    readonly Dictionary<string, SourceLimits> _limits = new(StringComparer.OrdinalIgnoreCase);
 
     public void SetMedia(MediaInfo? media) => _media = media;
     /// <summary>Her kaynak (Claude, Codex, ...) kendi durumunu tutar; biri diğerini ezmez.</summary>
     public void SetAi(AiStatus status) => _ai[status.Source] = status;
+
+    /// <summary>Kaynağın son bilinen abonelik limitleri (her görünüme eklenir; süresi geçen pencereler düşer).</summary>
+    public void SetLimits(SourceLimits limits) => _limits[limits.Source] = limits;
 
     public void ShowLevel(LevelKind kind, double value, DateTime now) =>
         _level = (kind, Math.Clamp(value, 0, 1), now + LevelDuration);
@@ -43,6 +48,13 @@ public sealed class IslandStateMachine
         _battery = (Math.Clamp(percent, 0, 100), charging, now + BatteryDuration);
 
     public IslandView Current(DateTime now)
+    {
+        var limits = _limits.Values.Select(l => l.Live(now)).OfType<SourceLimits>()
+                                   .OrderBy(l => l.Source, StringComparer.OrdinalIgnoreCase).ToList();
+        return Pick(now) with { Limits = limits };
+    }
+
+    IslandView Pick(DateTime now)
     {
         if (_level is { } l && now < l.Until)
             return new IslandView(IslandViewKind.Level, Level: l.Kind, Value: l.Value);
