@@ -26,7 +26,7 @@ internal sealed class TrayIcon : IDisposable
         var menu = new ContextMenuStrip();
         menu.Items.Add(new ToolStripLabel("GlassIsland") { Font = new Font(SystemFonts.MenuFont ?? SystemFonts.DefaultFont, FontStyle.Bold) });
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(Toggle("Cam efekti (bulanıklık)", () => _settings.Acrylic, v => _settings.Acrylic = v));
+        menu.Items.Add(Toggle("Cam efekti (yarı saydam)", () => _settings.Acrylic, v => _settings.Acrylic = v));
         menu.Items.Add(Toggle("Açık renk cam", () => _settings.LightGlass, v => _settings.LightGlass = v));
         menu.Items.Add(Toggle("Windows ses kutusunu gizle", () => _settings.HideNativeOsd, v => _settings.HideNativeOsd = v));
         menu.Items.Add(Toggle("Windows ile başlat", () => _settings.StartWithWindows, v => { _settings.StartWithWindows = v; SetStartup(v); }));

@@ -26,7 +26,7 @@ Tam ekran oyun, video ya da sunum açıkken ada kendini gizler.
 
 Bildirim alanındaki (saatin yanındaki) simgeye sağ tıklayarak ayarları değiştirebilirsiniz:
 
-- **Cam efekti (bulanıklık)** — kapalıyken düz koyu/açık dolgu.
+- **Cam efekti (yarı saydam)** — kapalıyken düz koyu/açık dolgu.
 - **Açık renk cam**
 - **Windows ses kutusunu gizle** *(deneysel; bazı Windows 11 sürümlerinde işe yaramayabilir)*
 - **Windows ile başlat**
@@ -80,8 +80,9 @@ gönderene kadar ya da 10 dakika güncelleme gelmeyene kadar kalır; `done` ve `
 
 ## Bilinen sınırlar
 
-- Apple'ın Liquid Glass'ındaki "arkadaki görüntüyü kırma" efekti Windows'ta yok; burada Windows'un akrilik
-  bulanıklığı + parlama ve kenar ışığıyla yakın bir görünüm elde ediliyor.
+- Apple'ın Liquid Glass'ındaki "arkadaki görüntüyü kırma" efekti Windows'ta yok. Windows'un akrilik bulanıklığı da
+  kullanılmıyor: adanın yuvarlak şeklini yok sayıp arkasına koyu bir dikdörtgen çiziyor. Cam havası yarı saydam dolgu,
+  parlama ve kenar ışığıyla veriliyor; arkadaki görüntü bulanık değil, soluk görünür.
 - Ada yalnızca ana ekranda görünür.
 - Parlaklık çubuğu yalnızca dizüstü ekranlarında çalışır (harici monitörler Windows'a parlaklık bildirmez).
 

@@ -89,15 +89,14 @@ public partial class IslandWindow : Window
         _settings = settings;
         bool light = settings.LightGlass;
         Foreground = new SolidColorBrush(light ? Color.FromRgb(0x14, 0x16, 0x1C) : Color.FromRgb(0xF5, 0xF7, 0xFF));
-        // Akrilik açıksa hafif ton; kapalıysa neredeyse opak dolgu (arkada bulanıklık yok).
+        // Windows'un akrilik bulanıklığı pencere bölgesini yok sayıp tüm pencereyi kare boyuyor; bu yüzden kullanılmıyor.
+        // Cam efekti açıksa yarı saydam dolgu (arkası soluk görünür), kapalıysa neredeyse opak.
         var fill = new SolidColorBrush(settings.Acrylic
-            ? (light ? Color.FromArgb(0x80, 0xF4, 0xF6, 0xFA) : Color.FromArgb(0x90, 0x0E, 0x0F, 0x14))
+            ? (light ? Color.FromArgb(0xD0, 0xF4, 0xF6, 0xFA) : Color.FromArgb(0xD8, 0x0E, 0x0F, 0x14))
             : (light ? Color.FromArgb(0xF2, 0xF4, 0xF6, 0xFA) : Color.FromArgb(0xF5, 0x0E, 0x0F, 0x14)));
         Fill.Background = fill;
         BubbleFill.Background = fill;
         ApplyRims();
-        if (_hwnd != IntPtr.Zero)
-            Glass.SetAcrylic(_hwnd, settings.Acrylic, light ? 0x30FFFFFFu : 0x40101018u);
     }
 
     void ApplyRims()
