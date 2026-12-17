@@ -14,6 +14,8 @@ public partial class App : System.Windows.Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // Beklenmeyen bir hata tepsi uygulamasını sessizce kapatmasın.
+        DispatcherUnhandledException += (_, args) => args.Handled = true;
         _single = new Mutex(true, @"Local\GlassIsland.SingleInstance", out bool first);
         if (!first) { Shutdown(); return; }
 

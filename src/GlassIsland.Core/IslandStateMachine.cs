@@ -20,14 +20,17 @@ public sealed class IslandStateMachine
     public static readonly TimeSpan LevelDuration = TimeSpan.FromSeconds(2);
     public static readonly TimeSpan BatteryDuration = TimeSpan.FromSeconds(3);
     public static readonly TimeSpan AiFinishedDuration = TimeSpan.FromSeconds(5);
+    /// <summary>Güncelleme gelmeyen "çalışıyor" durumu bu süreden sonra düşer (gönderen kapanmış olabilir).</summary>
+    public static readonly TimeSpan AiRunningTimeout = TimeSpan.FromMinutes(10);
 
     MediaInfo? _media;
-    AiStatus? _ai;
+    readonly Dictionary<string, AiStatus> _ai = new(StringComparer.OrdinalIgnoreCase);
     (LevelKind Kind, double Value, DateTime Until)? _level;
     (int Percent, bool Charging, DateTime Until)? _battery;
 
     public void SetMedia(MediaInfo? media) => _media = media;
-    public void SetAi(AiStatus? status) => _ai = status;
+    /// <summary>Her kaynak (Claude, Codex, ...) kendi durumunu tutar; biri diğerini ezmez.</summary>
+    public void SetAi(AiStatus status) => _ai[status.Source] = status;
 
     public void ShowLevel(LevelKind kind, double value, DateTime now) =>
         _level = (kind, Math.Clamp(value, 0, 1), now + LevelDuration);
@@ -41,10 +44,20 @@ public sealed class IslandStateMachine
             return new IslandView(IslandViewKind.Level, Level: l.Kind, Value: l.Value);
         if (_battery is { } b && now < b.Until)
             return new IslandView(IslandViewKind.Battery, Value: b.Percent, Charging: b.Charging);
-        if (_ai is { } ai && (ai.State == AiState.Running || now < ai.UpdatedAt + AiFinishedDuration))
+        if (PickAi(now) is { } ai)
             return new IslandView(IslandViewKind.Ai, Ai: ai);
         if (_media is { } m)
             return new IslandView(IslandViewKind.Media, Media: m);
         return new IslandView(IslandViewKind.Idle);
+    }
+
+    AiStatus? PickAi(DateTime now)
+    {
+        // Önce en son güncellenen "çalışıyor", yoksa son 5 sn içinde biten/hata veren.
+        var running = _ai.Values.Where(a => a.State == AiState.Running && now < a.UpdatedAt + AiRunningTimeout)
+                                .OrderByDescending(a => a.UpdatedAt).FirstOrDefault();
+        if (running != null) return running;
+        return _ai.Values.Where(a => a.State != AiState.Running && now < a.UpdatedAt + AiFinishedDuration)
+                         .OrderByDescending(a => a.UpdatedAt).FirstOrDefault();
     }
 }

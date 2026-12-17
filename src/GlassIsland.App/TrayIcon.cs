@@ -47,7 +47,8 @@ internal sealed class TrayIcon : IDisposable
         item.CheckedChanged += (_, _) =>
         {
             set(item.Checked);
-            _settings.Save(AppSettings.DefaultPath);
+            try { _settings.Save(AppSettings.DefaultPath); }
+            catch { /* ayar dosyası yazılamadı: ayar bu oturumda yine de geçerli */ }
             _onChanged(_settings);
         };
         return item;

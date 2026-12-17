@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 
 namespace GlassIsland.Core;
@@ -6,6 +7,8 @@ public record TokenUsage(long Input, long Output, long CacheCreation, long Cache
 {
     public static readonly TokenUsage Zero = new(0, 0, 0, 0);
     public long Total => Input + Output + CacheCreation + CacheRead;
+    /// <summary>Önbellekten tekrar okunanlar hariç: o oturumda yeni işlenen token.</summary>
+    public long Fresh => Input + Output + CacheCreation;
 }
 
 /// <summary>Claude Code konuşma kaydı (JSONL) satırlarından token kullanımını toplar.</summary>
@@ -27,6 +30,9 @@ public sealed class TranscriptAccumulator
 
     public TokenUsage Usage => new(_input, _output, _create, _read);
 
+    /// <summary>Son anlamlı kayıt Claude'un devam edeceğini gösteriyor mu (araç çağrısı ya da kullanıcı mesajı)?</summary>
+    public bool Pending { get; private set; }
+
     public void Add(string line)
     {
         if (string.IsNullOrWhiteSpace(line)) return;
@@ -35,8 +41,12 @@ public sealed class TranscriptAccumulator
             using var doc = JsonDocument.Parse(line);
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object) return;
-            if (!root.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String || type.GetString() != "assistant") return;
-            if (!root.TryGetProperty("message", out var msg) || msg.ValueKind != JsonValueKind.Object) return;
+            if (!root.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String) return;
+            var kind = type.GetString();
+            root.TryGetProperty("message", out var msg);
+            if (kind == "user") { Pending = !IsInterrupt(msg); return; }
+            if (kind != "assistant" || msg.ValueKind != JsonValueKind.Object) return;
+            Pending = HasBlock(msg, "tool_use");
             if (!msg.TryGetProperty("usage", out var usage) || usage.ValueKind != JsonValueKind.Object) return;
             // Claude Code aynı mesajı içerik parçası başına ayrı satıra yazar: kimliğe göre tekilleştir.
             if (msg.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String && !_seen.Add(id.GetString()!)) return;
@@ -50,4 +60,71 @@ public sealed class TranscriptAccumulator
 
     static long Read(JsonElement usage, string name) =>
         usage.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var n) ? n : 0;
+
+    static bool HasBlock(JsonElement msg, string blockType)
+    {
+        if (!msg.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.Array) return false;
+        foreach (var b in content.EnumerateArray())
+            if (b.ValueKind == JsonValueKind.Object && b.TryGetProperty("type", out var t) && t.ValueKind == JsonValueKind.String && t.GetString() == blockType)
+                return true;
+        return false;
+    }
+
+    static bool IsInterrupt(JsonElement msg)
+    {
+        if (msg.ValueKind != JsonValueKind.Object || !msg.TryGetProperty("content", out var content)) return false;
+        if (content.ValueKind == JsonValueKind.String) return content.GetString()!.StartsWith("[Request interrupted", StringComparison.Ordinal);
+        if (content.ValueKind != JsonValueKind.Array) return false;
+        foreach (var b in content.EnumerateArray())
+            if (b.ValueKind == JsonValueKind.Object && b.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String
+                && t.GetString()!.StartsWith("[Request interrupted", StringComparison.Ordinal))
+                return true;
+        return false;
+    }
+}
+
+/// <summary>Bir kayıt dosyasını parça parça okur: yalnızca tamamlanmış satırları işler, kısalırsa baştan başlar.</summary>
+public sealed class TranscriptFile
+{
+    TranscriptAccumulator _acc = new();
+    long _offset;
+
+    public TokenUsage Usage => _acc.Usage;
+    public bool Pending => _acc.Pending;
+
+    public void Poll(Stream stream)
+    {
+        if (stream.Length < _offset) { _acc = new TranscriptAccumulator(); _offset = 0; }
+        if (stream.Length == _offset) return;
+        stream.Position = _offset;
+        var buffer = new byte[1 << 20];
+        var pending = new MemoryStream();
+        int n;
+        while ((n = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            int start = 0;
+            for (int i = 0; i < n; i++)
+            {
+                if (buffer[i] != (byte)'\n') continue;
+                pending.Write(buffer, start, i - start);
+                _acc.Add(Encoding.UTF8.GetString(pending.GetBuffer(), 0, (int)pending.Length).TrimEnd('\r'));
+                _offset += pending.Length + 1;
+                pending.SetLength(0);
+                start = i + 1;
+            }
+            pending.Write(buffer, start, n - start); // yarım satır: bir sonraki okumada tamamlanır
+        }
+    }
+}
+
+/// <summary>Ana oturum dosyası ile onun alt ajan (subagents) dosyalarını aynı oturum altında toplar.</summary>
+public static class ClaudeSessionKey
+{
+    public static string For(string path)
+    {
+        var dir = Path.GetDirectoryName(path) ?? "";
+        if (string.Equals(Path.GetFileName(dir), "subagents", StringComparison.OrdinalIgnoreCase))
+            return Path.GetDirectoryName(dir) ?? dir;
+        return Path.Combine(dir, Path.GetFileNameWithoutExtension(path));
+    }
 }

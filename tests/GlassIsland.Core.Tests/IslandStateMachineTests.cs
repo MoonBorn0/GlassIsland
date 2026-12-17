@@ -23,12 +23,12 @@ public class IslandStateMachineTests
     }
 
     [Fact]
-    public void AiRunning_BeatsMedia_AndStaysIndefinitely()
+    public void AiRunning_BeatsMedia()
     {
         var m = new IslandStateMachine();
         m.SetMedia(new MediaInfo("a", "b", true));
         m.SetAi(Ai(AiState.Running, T0));
-        Assert.Equal(IslandViewKind.Ai, m.Current(T0.AddHours(1)).Kind);
+        Assert.Equal(IslandViewKind.Ai, m.Current(T0.AddMinutes(5)).Kind);
     }
 
     [Fact]

@@ -38,8 +38,11 @@ Claude Code, konuşma kayıtlarını `%USERPROFILE%\.claude\projects\` altına `
 (`CLAUDE_CONFIG_DIR` ayarlıysa oradaki `projects` klasörü kullanılır). GlassIsland 2 saniyede bir en son
 değişen kaydı okur:
 
-- Son 15 saniyede yazıldıysa → **çalışıyor**.
-- Token sayısı, o oturumdaki tüm yanıtların `input + output + önbellek` tokenlarının toplamıdır.
+- Son 15 saniyede yazıldıysa → **çalışıyor**. Claude bir araç çalıştırıyorsa (uzun derleme, test) 5 dakikaya kadar
+  sessiz kalsa da çalışıyor sayılır; böylece arada yanlışlıkla "bitti" görünmez.
+- Token sayısı, oturumdaki yanıtların `input + output + önbellek yazma` toplamıdır. Önbellekten tekrar okunan
+  tokenlar sayılmaz (yoksa uzun oturumlarda milyonlar görünürdü). Alt ajanlar ana oturuma eklenir; aynı anda
+  birden fazla oturum çalışıyorsa tokenlar toplanır ve "(2 oturum)" yazar.
 - Hiçbir şey internete gönderilmez; sadece kendi bilgisayarınızdaki dosyalar okunur.
 
 ## Kendi aracınızdan durum göndermek
@@ -65,7 +68,8 @@ curl -X POST http://localhost:47821/status -H "Content-Type: application/json" \
 | `text` | hayır | Adada yazacak metin |
 | `tokens` | hayır | Token sayısı |
 
-`running` siz `done`/`error` gönderene kadar kalır; `done` ve `error` 5 saniye görünür.
+Her `source` kendi durumunu tutar; Claude ile kendi aracınız birbirini silmez. `running` siz `done`/`error`
+gönderene kadar ya da 10 dakika güncelleme gelmeyene kadar kalır; `done` ve `error` 5 saniye görünür.
 
 ## Bilinen sınırlar
 

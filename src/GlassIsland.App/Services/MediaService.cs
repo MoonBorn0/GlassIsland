@@ -16,6 +16,7 @@ internal sealed class MediaService : IDisposable
     SessionManager? _manager;
     Session? _session;
     string? _lastArtKey;
+    int _updateSeq;
 
     public MediaService(IslandWindow window)
     {
@@ -63,6 +64,8 @@ internal sealed class MediaService : IDisposable
     {
         var session = _session;
         if (session == null) return;
+        int seq = System.Threading.Interlocked.Increment(ref _updateSeq);
+        string? lastArtKey = _lastArtKey;
         try
         {
             var props = await session.TryGetMediaPropertiesAsync();
@@ -75,14 +78,16 @@ internal sealed class MediaService : IDisposable
                 : new MediaInfo(props.Title, props.Artist ?? "", playing);
 
             BitmapImage? art = null;
-            string artKey = $"{props?.Title}|{props?.Artist}|{props?.AlbumTitle}";
-            bool artChanged = artKey != _lastArtKey;
+            // Kapak çoğu zaman başlıktan sonra ayrı bir olayla gelir: kapak olup olmadığı da anahtarın parçası.
+            string artKey = $"{props?.Title}|{props?.Artist}|{props?.AlbumTitle}|{props?.Thumbnail != null}";
+            bool artChanged = artKey != lastArtKey;
             if (artChanged && info != null && props?.Thumbnail != null)
                 art = await LoadThumbnailAsync(props.Thumbnail);
 
             await _window.Dispatcher.InvokeAsync(() =>
             {
-                if (session != _session) return;
+                // Parça atlarken birden çok olay gelir; yalnızca en yeni sonucu uygula.
+                if (session != _session || seq != _updateSeq) return;
                 _window.Machine.SetMedia(info);
                 if (info == null) { _window.SetArtwork(null); _lastArtKey = null; }
                 else if (artChanged) { _window.SetArtwork(art); _lastArtKey = artKey; }

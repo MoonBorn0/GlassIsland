@@ -23,7 +23,7 @@ public class ClaudeActivityTests
     public void Tracker_RecentWrite_IsRunningWithTokens()
     {
         var t = new ClaudeActivityTracker();
-        var s = t.Update(T0.AddSeconds(-3), 4200, T0);
+        var s = t.Update(new[] { new ClaudeSession(T0.AddSeconds(-3), false, 4200) }, T0);
         Assert.NotNull(s);
         Assert.Equal(AiState.Running, s!.State);
         Assert.Equal("Claude", s.Source);
@@ -36,13 +36,13 @@ public class ClaudeActivityTests
     public void Tracker_GoesDoneOnceAfterFifteenQuietSeconds()
     {
         var t = new ClaudeActivityTracker();
-        t.Update(T0, 100, T0);
-        Assert.Equal(AiState.Running, t.Update(T0, 100, T0.AddSeconds(14.9))!.State);
-        var done = t.Update(T0, 100, T0.AddSeconds(15));
+        t.Update(new[] { new ClaudeSession(T0, false, 100) }, T0);
+        Assert.Equal(AiState.Running, t.Update(new[] { new ClaudeSession(T0, false, 100) }, T0.AddSeconds(14.9))!.State);
+        var done = t.Update(new[] { new ClaudeSession(T0, false, 100) }, T0.AddSeconds(15));
         Assert.Equal(AiState.Done, done!.State);
         Assert.Equal("Claude bitti", done.Text);
         Assert.Equal(T0.AddSeconds(15), done.UpdatedAt);
-        Assert.Null(t.Update(T0, 100, T0.AddSeconds(20)));
+        Assert.Null(t.Update(new[] { new ClaudeSession(T0, false, 100) }, T0.AddSeconds(20)));
         Assert.False(t.IsRunning);
     }
 
@@ -50,7 +50,7 @@ public class ClaudeActivityTests
     public void Tracker_OldOrMissingFile_AtStartup_ShowsNothing()
     {
         var t = new ClaudeActivityTracker();
-        Assert.Null(t.Update(null, 0, T0));
-        Assert.Null(t.Update(T0.AddMinutes(-10), 500, T0));
+        Assert.Null(t.Update(Array.Empty<ClaudeSession>(), T0));
+        Assert.Null(t.Update(new[] { new ClaudeSession(T0.AddMinutes(-10), true, 500) }, T0));
     }
 }

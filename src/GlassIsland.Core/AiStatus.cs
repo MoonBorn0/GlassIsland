@@ -7,7 +7,7 @@ public enum AiState { Running, Done, Error }
 public record AiStatus(string Source, AiState State, string Text, long? Tokens, DateTime UpdatedAt)
 {
     /// <summary>Yerel durum adresine gönderilen JSON gövdesini okur.</summary>
-    public static bool TryParse(string json, DateTime now, out AiStatus? status)
+    public static bool TryParse(string json, DateTime now, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out AiStatus? status)
     {
         status = null;
         if (string.IsNullOrWhiteSpace(json)) return false;

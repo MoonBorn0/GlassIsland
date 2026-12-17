@@ -28,7 +28,7 @@ internal sealed class StatusServer : IDisposable
         {
             _listener = new HttpListener();
             _listener.Prefixes.Add($"http://localhost:{Port}/");
-            _listener.Prefixes.Add($"http://127.0.0.1:{Port}/");
+            // Yalnızca "localhost": 127.0.0.1 öneki yönetici izni (URL ACL) ister.
             _listener.Start();
             _ = Task.Run(LoopAsync);
         }
