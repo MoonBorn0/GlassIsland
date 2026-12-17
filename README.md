@@ -27,6 +27,16 @@ görebilirsiniz. Çubuğu açık tutmak için üzerindeki sabitleme düğmesini 
 Çubuğun ayarlarında **Token maliyetleri** tablosunu bulabilirsiniz. API fiyatlarıyla hesaplanan
 tutarlar tahminidir ve abonelik ücretinizi göstermez.
 
+## Başlatıcı
+
+**Ctrl+Space** ile başlatıcıyı açıp kapatın. Uygulama veya açık pencere adını yazıp
+**Enter** ile uygulamayı başlatın ya da pencereye geçin. Türkçe karakterleri sade
+yazabilir veya baş harflerle arayabilirsiniz (örneğin `vsc` ile Visual Studio Code).
+Kısayol başka bir programdaysa tepsi menüsünden **Başlatıcıyı aç** seçeneğini kullanın.
+
+Sık kullanılanları sıralamak için uygulama kimliği, açılma sayısı ve son açılış zamanı
+yerel olarak `%APPDATA%\GlassIsland\launch-history.json` dosyasında tutulur.
+
 ## Kurulum
 
 1. [Releases](../../releases) sayfasından ya da **Actions** sekmesindeki son derlemeden `GlassIsland.exe` dosyasını indirin.

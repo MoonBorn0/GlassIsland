@@ -46,7 +46,7 @@ public partial class App : System.Windows.Application
         _sidebar.SettingsChanged += Apply;
         _window.Show();
         _sidebar.Show();
-        _tray = new TrayIcon(settings, Apply, () => Shutdown());
+        _tray = new TrayIcon(settings, Apply, () => Shutdown(), _launcher.Toggle);
         StartServices(settings);
     }
 

@@ -1,10 +1,418 @@
 <Window x:Class="GlassIsland.App.LauncherWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="GlassIsland Başlatıcı" Width="640" Height="560"
+        Title="GlassIsland Başlatıcı" Width="600" Height="600"
         WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="False"
-        Background="Transparent" Topmost="True" ShowInTaskbar="False"
+        Background="Transparent" Topmost="True" ShowInTaskbar="False" ShowActivated="True"
         Foreground="#F5F7FF" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13"
-        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
-    <Grid x:Name="Root"/>
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
+        PreviewKeyDown="Window_PreviewKeyDown"
+        Deactivated="Window_Deactivated">
+    <Window.Resources>
+        <!-- Çerçevesiz, şeffaf cam arama kutusu -->
+        <Style x:Key="LauncherSearchTextBox" TargetType="TextBox">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <ScrollViewer x:Name="PART_ContentHost"
+                                      Focusable="False"
+                                      HorizontalScrollBarVisibility="Hidden"
+                                      VerticalScrollBarVisibility="Hidden"
+                                      VerticalAlignment="Center"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Sık kullanılan uygulama simge karosu (40 x 40) -->
+        <Style x:Key="LauncherPinnedTileButton" TargetType="Button">
+            <Setter Property="Width" Value="40"/>
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border x:Name="TileBg"
+                                    CornerRadius="11"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="1"/>
+                            <Border x:Name="HoverOverlay"
+                                    CornerRadius="11"
+                                    Background="#1E808080"
+                                    Opacity="0"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="HoverOverlay" Property="Opacity" Value="1"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="HoverOverlay" Property="Background" Value="#34808080"/>
+                                <Setter TargetName="HoverOverlay" Property="Opacity" Value="1"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Kompakt medya kontrol düğmesi -->
+        <Style x:Key="LauncherMediaButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}"/>
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" CornerRadius="8" Background="Transparent" Opacity="0.82">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Opacity" Value="1"/>
+                                <Setter TargetName="Bg" Property="Background" Value="#24808080"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bg" Property="Opacity" Value="1"/>
+                                <Setter TargetName="Bg" Property="Background" Value="#3C808080"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Canvas x:Name="RootCanvas">
+        <!-- Tekleşik cam panel katmanları (yuvarlak köşe r=22, 1 px iç kenar ışığı) -->
+        <Path x:Name="ShapeFill" Fill="#E60E0F14" IsHitTestVisible="False"/>
+        <Path x:Name="ShapeSheen" Fill="{StaticResource GlassSheenBrush}" IsHitTestVisible="False"/>
+        <Path x:Name="ShapeRim" Stroke="{StaticResource GlassRimBrush}" StrokeThickness="2" IsHitTestVisible="False"/>
+
+        <!-- Kırpılmış içerik kabı (animasyonlu yükseklik) -->
+        <Grid x:Name="PanelContainer" Canvas.Left="0" Canvas.Top="0" Width="600" Height="200" ClipToBounds="True">
+            <StackPanel x:Name="ContentStack" Margin="20,16,20,16" VerticalAlignment="Top">
+
+                <!-- 1. Üst satır: büyük saat + sağda Türkçe gün ve tarih -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock x:Name="ClockText"
+                               Grid.Column="0"
+                               Text="00:00"
+                               FontFamily="Segoe UI Variable Display, Segoe UI Variable Text, Segoe UI"
+                               FontSize="48"
+                               FontWeight="Light"
+                               Typography.NumeralAlignment="Tabular"
+                               LineHeight="48"
+                               LineStackingStrategy="BlockLineHeight"
+                               VerticalAlignment="Center"
+                               Margin="-2,0,0,0"/>
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
+                        <TextBlock x:Name="WeekdayText"
+                                   Text="Cuma"
+                                   FontSize="15.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="#FF5C7A"
+                                   HorizontalAlignment="Right"/>
+                        <TextBlock x:Name="DateText"
+                                   Text="18 Aralık"
+                                   FontSize="13.5"
+                                   HorizontalAlignment="Right"
+                                   Margin="0,2,0,0"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- 2. Arama kutusu -->
+                <Border x:Name="SearchBorder"
+                        Margin="0,12,0,0"
+                        Height="42"
+                        CornerRadius="14"
+                        BorderThickness="1"
+                        Padding="12,0,10,0"
+                        Background="#1AFFFFFF"
+                        BorderBrush="#24FFFFFF"
+                        MouseLeftButtonDown="SearchBorder_MouseLeftButtonDown">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock x:Name="SearchIcon"
+                                   Grid.Column="0"
+                                   FontFamily="{StaticResource IconFont}"
+                                   Text="&#xE721;"
+                                   FontSize="15"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,10,0"/>
+
+                        <Grid Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock x:Name="SearchPlaceholder"
+                                       Text="Uygulama veya pencere ara…"
+                                       FontSize="14.5"
+                                       VerticalAlignment="Center"
+                                       IsHitTestVisible="False"/>
+                            <TextBox x:Name="SearchBox"
+                                     Style="{StaticResource LauncherSearchTextBox}"
+                                     Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}"
+                                     FontSize="14.5"
+                                     TextChanged="SearchBox_TextChanged"
+                                     GotKeyboardFocus="SearchBox_FocusChanged"
+                                     LostKeyboardFocus="SearchBox_FocusChanged"/>
+                        </Grid>
+
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                            <Button x:Name="ClearQueryButton"
+                                    Style="{StaticResource SmallIconButton}"
+                                    FontFamily="{StaticResource IconFont}"
+                                    Content="&#xE711;"
+                                    FontSize="10.5"
+                                    ToolTip="Temizle (Esc)"
+                                    Visibility="Collapsed"
+                                    Margin="0,0,6,0"
+                                    Click="ClearQueryButton_Click"/>
+                            <Border x:Name="EnterHintChip"
+                                    CornerRadius="7"
+                                    Padding="8,3"
+                                    Background="#18FFFFFF"
+                                    VerticalAlignment="Center">
+                                <TextBlock x:Name="EnterHintText"
+                                           Text="Enter · aç"
+                                           FontSize="10.5"
+                                           FontWeight="Medium"/>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- 3. Arama sonuçları (sorgu doluyken görünür) -->
+                <StackPanel x:Name="ResultsContainer" Margin="0,8,0,0" Visibility="Collapsed">
+                    <Border x:Name="ResultsDivider" Height="1" Background="#1FFFFFFF" Margin="2,0,2,6"/>
+                    <StackPanel x:Name="ResultsListPanel"/>
+                    <StackPanel x:Name="EmptyResultsState" Margin="0,16,0,10" HorizontalAlignment="Center" Visibility="Collapsed">
+                        <TextBlock x:Name="EmptyResultsIcon"
+                                   FontFamily="{StaticResource IconFont}"
+                                   Text="&#xE721;"
+                                   FontSize="18"
+                                   HorizontalAlignment="Center"/>
+                        <TextBlock x:Name="EmptyResultsText"
+                                   Text="Sonuç bulunamadı"
+                                   FontSize="12.5"
+                                   HorizontalAlignment="Center"
+                                   Margin="0,6,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- 4. Araç takımı alanı (sorgu boşken görünür) -->
+                <StackPanel x:Name="WidgetsArea" Margin="0,12,0,0">
+
+                    <!-- Sık kullanılan uygulamalar (en fazla 8 adet 40 px karo) -->
+                    <StackPanel x:Name="PinnedSection" Margin="0,0,0,10" Visibility="Collapsed">
+                        <TextBlock x:Name="PinnedHeader"
+                                   Text="SIK KULLANILANLAR"
+                                   FontSize="10"
+                                   FontWeight="SemiBold"
+                                   Margin="2,0,0,7"/>
+                        <StackPanel x:Name="PinnedPanel" Orientation="Horizontal"/>
+                    </StackPanel>
+
+                    <!-- Canlı bilgi satırı: CPU/RAM + Medya + AI limit halkaları -->
+                    <Grid x:Name="LiveWidgetsGrid" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition x:Name="SysCol" Width="138"/>
+                            <ColumnDefinition x:Name="Gap1Col" Width="8"/>
+                            <ColumnDefinition x:Name="MediaCol" Width="*"/>
+                            <ColumnDefinition x:Name="Gap2Col" Width="8"/>
+                            <ColumnDefinition x:Name="LimitsCol" Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Sistem kartı: CPU ve RAM çubukları -->
+                        <Border x:Name="SystemCard"
+                                Grid.Column="0"
+                                CornerRadius="14"
+                                BorderThickness="1"
+                                Padding="12,10"
+                                Background="#14FFFFFF"
+                                BorderBrush="#1CFFFFFF"
+                                Visibility="Collapsed">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+
+                                <TextBlock x:Name="SystemCardHeader"
+                                           Grid.Row="0"
+                                           Text="SİSTEM"
+                                           FontSize="9.5"
+                                           FontWeight="SemiBold"/>
+
+                                <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="0,6,0,0">
+                                    <!-- CPU -->
+                                    <Grid>
+                                        <TextBlock x:Name="CpuTitleText" Text="CPU" FontSize="11"/>
+                                        <TextBlock x:Name="CpuValueText"
+                                                   Text="%0"
+                                                   FontSize="11"
+                                                   FontWeight="SemiBold"
+                                                   Typography.NumeralAlignment="Tabular"
+                                                   HorizontalAlignment="Right"/>
+                                    </Grid>
+                                    <Grid Height="4" Margin="0,3,0,0">
+                                        <Border x:Name="CpuTrackBg" CornerRadius="2" Background="#33FFFFFF"/>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition x:Name="CpuFillCol" Width="0"/>
+                                                <ColumnDefinition x:Name="CpuRemCol" Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Border x:Name="CpuBarFill" Grid.Column="0" CornerRadius="2" Background="#FFFFFFFF"/>
+                                        </Grid>
+                                    </Grid>
+
+                                    <!-- RAM -->
+                                    <StackPanel x:Name="RamRow" Margin="0,8,0,0" Background="Transparent">
+                                        <Grid>
+                                            <TextBlock x:Name="RamTitleText" Text="RAM" FontSize="11"/>
+                                            <TextBlock x:Name="RamValueText"
+                                                       Text="%0"
+                                                       FontSize="11"
+                                                       FontWeight="SemiBold"
+                                                       Typography.NumeralAlignment="Tabular"
+                                                       HorizontalAlignment="Right"/>
+                                        </Grid>
+                                        <Grid Height="4" Margin="0,3,0,0">
+                                            <Border x:Name="RamTrackBg" CornerRadius="2" Background="#33FFFFFF"/>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition x:Name="RamFillCol" Width="0"/>
+                                                    <ColumnDefinition x:Name="RamRemCol" Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Border x:Name="RamBarFill" Grid.Column="0" CornerRadius="2" Background="#FFFFFFFF"/>
+                                            </Grid>
+                                        </Grid>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- Medya kartı (medya yoksa gizlenir) -->
+                        <Border x:Name="MediaCard"
+                                Grid.Column="2"
+                                CornerRadius="14"
+                                BorderThickness="1"
+                                Padding="10,10"
+                                Background="#14FFFFFF"
+                                BorderBrush="#1CFFFFFF"
+                                Visibility="Collapsed">
+                            <Grid VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Kapak resmi (44 x 44) -->
+                                <Border x:Name="MediaArtFrame"
+                                        Grid.Column="0"
+                                        Width="44"
+                                        Height="44"
+                                        CornerRadius="10"
+                                        Background="#24FFFFFF"
+                                        VerticalAlignment="Center">
+                                    <Grid>
+                                        <TextBlock x:Name="MediaArtFallbackIcon"
+                                                   FontFamily="{StaticResource IconFont}"
+                                                   Text="&#xE8D6;"
+                                                   FontSize="18"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"
+                                                   Opacity="0.72"/>
+                                        <Border x:Name="MediaArtBorder" CornerRadius="10"/>
+                                    </Grid>
+                                </Border>
+
+                                <!-- Başlık, sanatçı ve medya düğmeleri -->
+                                <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="MediaTitleText"
+                                               FontSize="12.5"
+                                               FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock x:Name="MediaArtistText"
+                                               FontSize="11"
+                                               TextTrimming="CharacterEllipsis"
+                                               Margin="0,1,0,0"/>
+                                    <StackPanel Orientation="Horizontal" Margin="-4,5,0,0">
+                                        <Button Style="{StaticResource LauncherMediaButton}"
+                                                Content="&#xE892;"
+                                                ToolTip="Önceki"
+                                                Click="MediaPrevious_Click"/>
+                                        <Button x:Name="MediaPlayPauseBtn"
+                                                Style="{StaticResource LauncherMediaButton}"
+                                                Content="&#xE768;"
+                                                FontSize="14.5"
+                                                Margin="2,0"
+                                                ToolTip="Oynat / Duraklat"
+                                                Click="MediaPlayPause_Click"/>
+                                        <Button Style="{StaticResource LauncherMediaButton}"
+                                                Content="&#xE893;"
+                                                ToolTip="Sonraki"
+                                                Click="MediaNext_Click"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- AI limit halkaları kartı (CostTable satırları) -->
+                        <Border x:Name="LimitsCard"
+                                Grid.Column="4"
+                                CornerRadius="14"
+                                BorderThickness="1"
+                                Padding="10,10"
+                                Background="#14FFFFFF"
+                                BorderBrush="#1CFFFFFF"
+                                Visibility="Collapsed">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+
+                                <TextBlock x:Name="LimitsCardHeader"
+                                           Grid.Row="0"
+                                           Text="LİMİTLER"
+                                           FontSize="9.5"
+                                           FontWeight="SemiBold"/>
+
+                                <StackPanel x:Name="LimitsRingsPanel"
+                                            Grid.Row="1"
+                                            Orientation="Horizontal"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            Margin="0,6,0,0"/>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+    </Canvas>
 </Window>

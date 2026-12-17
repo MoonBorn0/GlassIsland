@@ -10,6 +10,39 @@ internal static class Win32
     public const int WS_EX_NOACTIVATE = 0x08000000;
     public const int SW_HIDE = 0;
     public const int SW_RESTORE = 9;
+    public const int GW_OWNER = 4;
+    public const int DWMWA_CLOAKED = 14;
+
+    public delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr data);
+
+    [DllImport("user32.dll")]
+    public static extern bool EnumWindows(EnumWindowsProc callback, IntPtr data);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetWindow(IntPtr hwnd, int command);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern int GetWindowText(IntPtr hwnd, System.Text.StringBuilder buffer, int size);
+
+    [DllImport("dwmapi.dll")]
+    public static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out int value, int size);
+
+    [DllImport("user32.dll")]
+    public static extern bool RegisterHotKey(IntPtr hwnd, int id, uint modifiers, uint key);
+
+    [DllImport("user32.dll")]
+    public static extern bool UnregisterHotKey(IntPtr hwnd, int id);
+
+    public static void FocusWindow(IntPtr target)
+    {
+        if (!IsWindow(target)) return;
+        if (IsIconic(target)) ShowWindow(target, SW_RESTORE);
+        var current = GetCurrentThreadId();
+        var foreground = GetWindowThreadProcessId(GetForegroundWindow(), 0);
+        bool attached = foreground != 0 && current != foreground && AttachThreadInput(current, foreground, true);
+        try { SetForegroundWindow(target); }
+        finally { if (attached) AttachThreadInput(current, foreground, false); }
+    }
     public const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
     public const int DWMWCP_DONOTROUND = 1;
 

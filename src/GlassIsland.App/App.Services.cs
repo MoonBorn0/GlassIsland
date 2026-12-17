@@ -28,16 +28,12 @@ public partial class App
         window.AiActivated += status =>
         {
             if (status.Source != "Claude") return;
-            var target = claude.FocusWindow;
-            if (!Win32.IsWindow(target)) return;
-            if (Win32.IsIconic(target)) Win32.ShowWindow(target, Win32.SW_RESTORE);
-            // Ada odak almadığından ön plandaki pencerenin giriş kuyruğuna geçici olarak bağlan.
-            var current = Win32.GetCurrentThreadId();
-            var foreground = Win32.GetWindowThreadProcessId(Win32.GetForegroundWindow(), 0);
-            bool attached = foreground != 0 && current != foreground && Win32.AttachThreadInput(current, foreground, true);
-            try { Win32.SetForegroundWindow(target); }
-            finally { if (attached) Win32.AttachThreadInput(current, foreground, false); }
+            Win32.FocusWindow(claude.FocusWindow);
         };
+
+        var hotkey = new Launcher.HotkeyService(launcher.Toggle);
+        _services.Add(hotkey);
+        if (!hotkey.Registered) _tray?.ShowHotkeyConflict();
 
         media.Start();
         volume.Start();

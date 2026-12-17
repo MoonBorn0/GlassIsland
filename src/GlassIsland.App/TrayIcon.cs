@@ -18,7 +18,7 @@ internal sealed class TrayIcon : IDisposable
     readonly AppSettings _settings;
     readonly Action<AppSettings> _onChanged;
 
-    public TrayIcon(AppSettings settings, Action<AppSettings> onChanged, Action onExit)
+    public TrayIcon(AppSettings settings, Action<AppSettings> onChanged, Action onExit, Action toggleLauncher)
     {
         _settings = settings;
         _onChanged = onChanged;
@@ -26,6 +26,7 @@ internal sealed class TrayIcon : IDisposable
         var menu = new ContextMenuStrip();
         menu.Items.Add(new ToolStripLabel("GlassIsland") { Font = new Font(SystemFonts.MenuFont ?? SystemFonts.DefaultFont, FontStyle.Bold) });
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Başlatıcıyı aç (Ctrl+Space)", null, (_, _) => toggleLauncher());
         menu.Items.Add(Toggle("Cam efekti (yarı saydam)", () => _settings.Acrylic, v => _settings.Acrylic = v));
         menu.Items.Add(Toggle("Açık renk cam", () => _settings.LightGlass, v => _settings.LightGlass = v));
         menu.Items.Add(Toggle("Token çubuğunu sabitle", () => _settings.SidebarPinned, v => _settings.SidebarPinned = v));
@@ -125,6 +126,9 @@ internal sealed class TrayIcon : IDisposable
         }
         catch { /* kayıt defterine yazılamadı: sessizce yok say */ }
     }
+
+    public void ShowHotkeyConflict() => _icon.ShowBalloonTip(5000, "GlassIsland",
+        "Ctrl+Space başka bir program tarafından kullanılıyor; başlatıcı kısayolu çalışmıyor.", ToolTipIcon.Warning);
 
     public void Dispose()
     {
