@@ -61,6 +61,8 @@ Dock ilk kullanımda Windows sabitlerini bir kez içe aktarır. Kısayol kopyala
 2. Çift tıklayın. Kurulum gerekmez, .NET de kurulu olmak zorunda değil.
 3. Windows SmartScreen uyarısı çıkarsa **Ek bilgi → Yine de çalıştır** deyin (dosya imzasız).
 
+Kaynaktan kurmak için depo kökünde `powershell -ExecutionPolicy Bypass -File packaging\Install.ps1` çalıştırın. Betik uygulamayı `%LOCALAPPDATA%\Programs\GlassIsland` klasörüne kurar, her Windows açılışında başlayacak şekilde ayarlar ve hemen açar. Yeniden çalıştırmak güncelleme yapar.
+
 Bildirim alanındaki (saatin yanındaki) simgeye sağ tıklayarak ayarları değiştirebilirsiniz:
 
 - **Cam efekti (yarı saydam)** — kapalıyken düz koyu/açık dolgu.
