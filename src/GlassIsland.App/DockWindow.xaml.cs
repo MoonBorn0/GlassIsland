@@ -1111,7 +1111,8 @@ public partial class DockWindow : Window
         bool done = Math.Abs(_targetWidth - _curWidth) < 0.35;
         if (done) _curWidth = _targetWidth;
 
-        double kr = k;
+        // Kapanış açılıştan yavaş: dock göz önünden aniden kaybolmasın, tutamağa doğru süzülsün.
+        double kr = _revealTarget > _reveal ? k : 1 - Math.Pow(1 - 0.09, dt * 60);
         _reveal += (_revealTarget - _reveal) * kr;
         bool revealDone = Math.Abs(_revealTarget - _reveal) < 0.004;
         if (revealDone) _reveal = _revealTarget;
