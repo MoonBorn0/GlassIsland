@@ -235,6 +235,7 @@ internal sealed class DockBar : IDisposable
             && pid != Environment.ProcessId && Win32.GetClassName(foreground, name, name.Capacity) != 0
             && name.ToString() is not ("Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd")
             && Win32.MonitorFromWindow(foreground, 0) == monitor && Win32.GetMonitorInfo(monitor, ref info)
+            && !Win32.IsZoomed(foreground)
             && Win32.GetWindowRect(foreground, out var rect) && IslandLayout.CoversMonitor(
                 (rect.Left, rect.Top, rect.Right, rect.Bottom),
                 (info.rcMonitor.Left, info.rcMonitor.Top, info.rcMonitor.Right, info.rcMonitor.Bottom));

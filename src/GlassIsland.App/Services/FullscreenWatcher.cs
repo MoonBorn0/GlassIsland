@@ -57,7 +57,7 @@ internal sealed class FullscreenWatcher : IDisposable
             !Win32.GetWindowRect(hwnd, out var window)) return false;
 
         var screen = info.rcMonitor;
-        return IslandLayout.CoversMonitor(
+        return !Win32.IsZoomed(hwnd) && IslandLayout.CoversMonitor(
             (window.Left, window.Top, window.Right, window.Bottom),
             (screen.Left, screen.Top, screen.Right, screen.Bottom));
     }
