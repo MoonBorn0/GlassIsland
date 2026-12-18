@@ -39,7 +39,9 @@ public partial class DockWindow : Window
     DispatcherTimer? _hoverBandOff;
 
     // Otomatik gizleme: 0 = ekranın altına kaymış (tıklanmaz), 1 = görünür.
-    const double SlideDistance = DockGeometry.DockHeight + DockGeometry.BottomMargin + 6;
+    // Gizliyken alt kenarda ortada duran ince cam tutamak (kenar çubuğunun kapalı sekmesi gibi); açılırken dock'a dönüşür.
+    const double HandleWidth = 56.0, HandleHeight = 6.0;
+    double _sheenBase = 1.0;
     static readonly TimeSpan HideDelay = TimeSpan.FromMilliseconds(650);
     double _reveal, _revealTarget;
     DateTime _lastInside;
@@ -327,7 +329,9 @@ public partial class DockWindow : Window
         var target = PresentationSource.FromVisual(this)?.CompositionTarget;
         double sx = target?.TransformToDevice.M11 ?? 1.0, sy = target?.TransformToDevice.M22 ?? 1.0;
 
-        bool atEdge = p.X >= r.Left && p.X < r.Right && p.Y >= r.Bottom - 2;
+        double handleHalf = (HandleWidth / 2 + 10) * sx, center = (r.Left + r.Right) / 2.0;
+        bool atEdge = (p.X >= r.Left && p.X < r.Right && p.Y >= r.Bottom - 2)
+            || (Math.Abs(p.X - center) <= handleHalf && p.Y >= r.Bottom - (HandleHeight + 6) * sy && p.Y < r.Bottom);
         // Gizliyken ve fare alt kenarda değilken başka bir şeye bakmaya gerek yok (saniyede 25 kez çalışır).
         if (_revealTarget == 0 && !atEdge) return;
         var dock = new Rect(r.Left + _dockBounds.X * sx, r.Top + (_dockBounds.Y - HoverOverflow) * sy,
@@ -374,7 +378,8 @@ public partial class DockWindow : Window
         ShapeFill.Fill = _settings.Acrylic
             ? (light ? LightAcrylicFill : DarkAcrylicFill)
             : (light ? LightOpaqueFill : DarkOpaqueFill);
-        ShapeSheen.Opacity = light ? 0.45 : 1.0;
+        _sheenBase = light ? 0.45 : 1.0;
+        ShapeSheen.Opacity = _sheenBase;
         ShapeRim.Stroke = rimBrush;
 
         Resources["DockHoverBrush"] = light ? LightHoverBrush : DarkHoverBrush;
@@ -1106,7 +1111,7 @@ public partial class DockWindow : Window
         bool done = Math.Abs(_targetWidth - _curWidth) < 0.35;
         if (done) _curWidth = _targetWidth;
 
-        double kr = 1 - Math.Pow(1 - 0.24, dt * 60);
+        double kr = k;
         _reveal += (_revealTarget - _reveal) * kr;
         bool revealDone = Math.Abs(_revealTarget - _reveal) < 0.004;
         if (revealDone) _reveal = _revealTarget;
@@ -1127,8 +1132,22 @@ public partial class DockWindow : Window
         double canvasH = GetCanvasHeight();
         var layout = DockGeometry.ComputeLayout(canvasW, canvasH, _curWidth);
         _dockBounds = new Rect(layout.DockX, layout.DockY, layout.DockWidth, layout.DockHeight);
-        layout = layout with { DockY = layout.DockY + (1 - _reveal) * SlideDistance };
-        var geo = DockGeometry.BuildGeometry(layout);
+
+        // Kenar çubuğuyla aynı açılma: tutamak hem genişler hem uzar, cam koyulaşır, içerik sonradan belirir.
+        double t = _reveal;
+        double shapeW = HandleWidth + (layout.DockWidth - HandleWidth) * t;
+        double shapeH = HandleHeight + (layout.DockHeight - HandleHeight) * t;
+        double shapeBottom = canvasH + (layout.DockY + layout.DockHeight - canvasH) * t;
+        var shape = layout with
+        {
+            DockX = (canvasW - shapeW) / 2.0, DockY = shapeBottom - shapeH, DockWidth = shapeW, DockHeight = shapeH,
+            CornerRadius = Math.Min(DockGeometry.CornerRadius, Math.Min(shapeW, shapeH) / 2.0),
+        };
+        var geo = DockGeometry.BuildGeometry(shape);
+        double glass = 0.78 + 0.22 * t;
+        ShapeFill.Opacity = glass;
+        ShapeRim.Opacity = glass;
+        ShapeSheen.Opacity = _sheenBase * glass;
         _currentGeometry = geo;
 
         ShapeFill.Data = geo;
@@ -1142,7 +1161,12 @@ public partial class DockWindow : Window
         DockContainer.Width = layout.DockWidth;
         DockContainer.Height = layout.DockHeight;
         // Yanlardan kırp (genişlik animasyonu), üstten büyüyen simge taşabilsin.
-        DockContainer.Clip = new RectangleGeometry(new Rect(0, -HoverOverflow, layout.DockWidth, layout.DockHeight + HoverOverflow));
+        DockContainer.Clip = t >= 0.999
+            ? new RectangleGeometry(new Rect(0, -HoverOverflow, layout.DockWidth, layout.DockHeight + HoverOverflow))
+            : new RectangleGeometry(new Rect(shape.DockX - layout.DockX, shape.DockY - layout.DockY, shapeW, shapeH),
+                shape.CornerRadius, shape.CornerRadius);
+        DockContainer.Opacity = Math.Clamp((t - 0.35) / 0.45, 0.0, 1.0);
+        DockContainer.IsHitTestVisible = t >= 0.6;
 
         UpdateRegion(force: forceRegion);
     }
@@ -1190,14 +1214,14 @@ public partial class DockWindow : Window
         if (!force && _lastRegionKey == key) return;
         _lastRegionKey = key;
 
-        if (!visible || _reveal <= 0.001)
+        if (!visible)
         {
             Glass.SetGeometryRegion(_hwnd, EmptyGeometry, scaleX, scaleY, new Rect(0, 0, 0, 0));
             return;
         }
 
         if (_currentGeometry == null) return;
-        Glass.SetGeometryRegion(_hwnd, _currentGeometry, scaleX, scaleY, _hoverBand);
+        Glass.SetGeometryRegion(_hwnd, _currentGeometry, scaleX, scaleY, _reveal >= 0.999 ? _hoverBand : null);
     }
 
     // ---------- Güvenli arka uç yardımcıları ----------
