@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.InteropServices;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -74,6 +75,9 @@ public partial class IslandWindow : Window
     readonly Brush _hairlineLight;
     readonly DispatcherTimer _tick;
     int _tickCount;
+    // Fare ayrıldı mı diye bakan kısa zamanlayıcı (bkz. Island_MouseLeave).
+    readonly DispatcherTimer _leaveCheck = new() { Interval = TimeSpan.FromMilliseconds(40) };
+    DateTime? _outsideSince;
 
     public IslandWindow(AppSettings settings)
     {
@@ -99,6 +103,7 @@ public partial class IslandWindow : Window
         SourceInitialized += OnSourceInitialized;
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => Dispatcher.BeginInvoke(PositionWindow);
 
+        _leaveCheck.Tick += (_, _) => CheckLeave();
         _tick = new DispatcherTimer(TimeSpan.FromMilliseconds(200), DispatcherPriority.Background, (_, _) => OnTick(), Dispatcher);
     }
 
@@ -597,15 +602,51 @@ public partial class IslandWindow : Window
 
     void Island_MouseEnter(object sender, MouseEventArgs e)
     {
+        _leaveCheck.Stop();
+        _outsideSince = null;
+        if (_hovered) return;
         _hovered = true;
         Refresh();
     }
 
+    // Büyürken ada yer değiştirir (yanındaki baloncuk kalkar, ada ortalanır) ve pencere bölgesi fareyi bir an dışarıda
+    // bırakabilir; hemen küçülmek kenara yakın noktalarda büyü-küçül döngüsüne yol açıyordu. Ayrılmak için fare
+    // adanın şimdiki ve hedef alanından (biraz payla) 120 ms boyunca dışarıda kalmalı.
     void Island_MouseLeave(object sender, MouseEventArgs e)
     {
+        if (!_hovered) return;
+        _outsideSince = null;
+        _leaveCheck.Start();
+    }
+
+    void CheckLeave()
+    {
+        if (!_hovered || Island.IsMouseOver) { _leaveCheck.Stop(); _outsideSince = null; return; }
+        if (CursorInHoverZone()) { _outsideSince = null; return; }
+        var now = DateTime.UtcNow;
+        _outsideSince ??= now;
+        if (now - _outsideSince.Value < TimeSpan.FromMilliseconds(120)) return;
+        _leaveCheck.Stop();
+        _outsideSince = null;
         _hovered = false;
         Refresh();
     }
+
+    bool CursorInHoverZone()
+    {
+        if (_hwnd == IntPtr.Zero || !GetCursorPos(out var p)) return false;
+        var cursor = PointFromScreen(new Point(p.X, p.Y));
+        var current = new Rect(Canvas.GetLeft(Island), Canvas.GetTop(Island), Island.Width, Island.Height);
+        double top = TopMargin * Math.Clamp((_targetH - 6.0) / 10.0, 0.0, 1.0);
+        var target = Metaball.ComputeLayout(Width, top, _targetW, _targetH, MaxRadius,
+            _targetB, IslandLayout.BubbleSize, IslandLayout.BubbleGap);
+        var zone = Rect.Union(current, new Rect(target.PillX, target.PillY, target.PillWidth, target.PillHeight));
+        zone.Inflate(6, 6);
+        return zone.Contains(cursor);
+    }
+
+    [StructLayout(LayoutKind.Sequential)] struct CursorPoint { public int X, Y; }
+    [DllImport("user32.dll")] static extern bool GetCursorPos(out CursorPoint p);
 
     void Island_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
