@@ -89,6 +89,29 @@ internal static class Win32
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string? className, string? windowName);
 
+    /// <summary>
+    /// Explorer'ın kendi görev çubuğu penceresi. GlassIsland tepsi sunucusu da "Shell_TrayWnd" sınıfında bir pencere
+    /// açar; Explorer'a ait olmayanları atlarız.
+    /// </summary>
+    public static IntPtr FindExplorerWindow(string className, IntPtr after = default)
+    {
+        var h = after;
+        while ((h = FindWindowEx(IntPtr.Zero, h, className, null)) != IntPtr.Zero)
+            if (IsExplorer(h)) return h;
+        return IntPtr.Zero;
+    }
+
+    static bool IsExplorer(IntPtr hwnd)
+    {
+        if (GetWindowThreadProcessId(hwnd, out uint pid) == 0) return false;
+        try
+        {
+            using var p = System.Diagnostics.Process.GetProcessById((int)pid);
+            return string.Equals(p.ProcessName, "explorer", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return false; }
+    }
+
     [DllImport("user32.dll")]
     public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 

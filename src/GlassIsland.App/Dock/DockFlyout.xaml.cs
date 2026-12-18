@@ -22,6 +22,7 @@ internal partial class DockFlyout : Popup
     internal static void Show(Button target, bool light, Func<DockStatus>? readStatus = null)
     {
         var panel = new DockFlyout { PlacementTarget = target, HorizontalOffset = (target.ActualWidth - 324) / 2 };
+        LightDismiss.Attach(panel);
         if (light)
         {
             panel.Card.Background = Brushes.WhiteSmoke;

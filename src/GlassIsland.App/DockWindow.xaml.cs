@@ -324,7 +324,7 @@ public partial class DockWindow : Window
         // Dock'tan açılan Başlat/tepsi/saat panelleri kendi pencerelerimiz: açıkken dock da açık kalsın.
         bool ownForeground = Win32.GetWindowThreadProcessId(Win32.GetForegroundWindow(), out uint fgPid) != 0
             && fgPid == Environment.ProcessId;
-        bool busy = ItemContextPopup.IsOpen || Mouse.Captured != null || ownForeground;
+        bool busy = ItemContextPopup.IsOpen || Mouse.Captured != null || ownForeground || LightDismiss.AnyOpen;
 
         var now = DateTime.UtcNow;
         if (atEdge || overDock || (busy && _revealTarget > 0))
@@ -921,10 +921,19 @@ public partial class DockWindow : Window
         SearchRequested?.Invoke();
     }
 
+    BackgroundAppsPopup? _trayPopup;
+
     void TrayButton_Click(object sender, RoutedEventArgs e)
     {
         CloseContextMenu();
-        var popup = new BackgroundAppsPopup { PlacementTarget = TrayButton };
+        // İkinci tıklama kapatır (gerçek görev çubuğundaki ok gibi).
+        if (_trayPopup is { IsOpen: true })
+        {
+            _trayPopup.IsOpen = false;
+            _trayPopup = null;
+            return;
+        }
+        var popup = _trayPopup = new BackgroundAppsPopup { PlacementTarget = TrayButton };
         foreach (var key in new[] { "DockHoverBrush", "DockTooltipBg", "DockTooltipBorder", "DockTooltipFg" })
             popup.Resources[key] = Resources[key];
         popup.SettingsRequested += () => SettingsMenuRequested?.Invoke();
@@ -940,8 +949,25 @@ public partial class DockWindow : Window
     void ClockButton_Click(object sender, RoutedEventArgs e)
     {
         CloseContextMenu();
-        DockFlyout.Show(ClockButton, _settings.LightGlass);
+        // Windows'un kendi takvim ve bildirim paneli (Win+N), gerçek görev çubuğundaki saat gibi.
+        SendWinChord(0x4E /* N */);
     }
+
+    static void SendWinChord(ushort key)
+    {
+        // Enjekte edilmiş girdi: Windows tuşu dinleyicimiz bunu Başlat sanmaz.
+        var seq = new[] { KeyInput(0x5B, 0), KeyInput(key, 0), KeyInput(key, 2), KeyInput(0x5B, 2) };
+        SendInput((uint)seq.Length, seq, Marshal.SizeOf<INPUT>());
+    }
+
+    static INPUT KeyInput(ushort vk, uint flags) => new() { Type = 1, Ki = new KEYBDINPUT { Vk = vk, Flags = flags } };
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct KEYBDINPUT { public ushort Vk, Scan; public uint Flags, Time; public nint Extra; }
+    // INPUT birliği MOUSEINPUT boyutundadır (x64'te 32 bayt); dolgu alanı bunu sağlar.
+    [StructLayout(LayoutKind.Explicit, Size = 40)]
+    struct INPUT { [FieldOffset(0)] public uint Type; [FieldOffset(8)] public KEYBDINPUT Ki; }
+    [DllImport("user32.dll")] static extern uint SendInput(uint count, INPUT[] inputs, int size);
 
     void AppsScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {

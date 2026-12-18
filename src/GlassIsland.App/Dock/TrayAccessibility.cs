@@ -49,7 +49,7 @@ internal static class TrayAccessibility
 
     static IEnumerable<(nint Host, bool Classic)> Hosts()
     {
-        var main = Win32.FindWindowEx(0, 0, "Shell_TrayWnd", null);
+        var main = Win32.FindExplorerWindow("Shell_TrayWnd");
         if (main == 0) yield break;
         yield return (main, false);
         var overflow = Win32.FindWindowEx(0, 0, "TopLevelWindowForOverflowXamlIsland", null);

@@ -24,8 +24,17 @@ public partial class BackgroundAppsPopup : Popup
     public BackgroundAppsPopup()
     {
         InitializeComponent();
+        LightDismiss.Attach(this);
         Opened += async (_, _) =>
         {
+            if (TrayHost.Area is { } area)
+            {
+                TrayIcons.ItemsSource = area.TrayIcons;
+                TrayIcons.Visibility = Visibility.Visible;
+                TrayList.Visibility = Visibility.Collapsed;
+                TrayStatus.Text = "Sol tık açar, sağ tık uygulamanın menüsünü gösterir.";
+                return;
+            }
             try
             {
                 var items = await Task.Run(TrayAccessibility.Read).WaitAsync(TimeSpan.FromSeconds(4));
@@ -54,6 +63,41 @@ public partial class BackgroundAppsPopup : Popup
             catch (Exception) { Status.Text = "Uygulamalar listelenemedi."; }
         };
     }
+
+    // ---- Gerçek tepsi simgeleri: fare olaylarını uygulamaya ilet (ManagedShell NotifyIcon). ----
+
+    static uint CursorParam()
+    {
+        GetCursorPos(out var p);
+        return (uint)((p.Y << 16) | (p.X & 0xFFFF));
+    }
+
+    static ManagedShell.WindowsTray.NotifyIcon? IconOf(object sender) =>
+        (sender as FrameworkElement)?.DataContext as ManagedShell.WindowsTray.NotifyIcon;
+
+    void IconEnter(object sender, System.Windows.Input.MouseEventArgs e) => IconOf(sender)?.IconMouseEnter(CursorParam());
+    void IconLeave(object sender, System.Windows.Input.MouseEventArgs e) => IconOf(sender)?.IconMouseLeave(CursorParam());
+    void IconMove(object sender, System.Windows.Input.MouseEventArgs e) => IconOf(sender)?.IconMouseMove(CursorParam());
+
+    void IconDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (IconOf(sender) is not { } icon) return;
+        e.Handled = true;
+        icon.IconMouseDown(e.ChangedButton, CursorParam(), System.Windows.Forms.SystemInformation.DoubleClickTime);
+    }
+
+    void IconUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (IconOf(sender) is not { } icon) return;
+        e.Handled = true;
+        icon.IconMouseUp(e.ChangedButton, CursorParam(), System.Windows.Forms.SystemInformation.DoubleClickTime);
+        // Uygulamanın penceresi ya da menüsü açılır; panel kapanır (gerçek tepsi taşma paneli gibi).
+        IsOpen = false;
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    struct POINT { public int X, Y; }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
 
     void TrayOpen(object sender, RoutedEventArgs e) => ActivateTray(sender, false);
     void TrayMenu(object sender, RoutedEventArgs e) => ActivateTray(sender, true);

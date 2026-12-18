@@ -46,7 +46,7 @@ internal sealed class TaskbarGuard : IDisposable
 
     static IEnumerable<(nint Handle, bool Primary)> Trays()
     {
-        var tray = Win32.FindWindowEx(0, 0, "Shell_TrayWnd", null);
+        var tray = Win32.FindExplorerWindow("Shell_TrayWnd");
         if (tray != 0) yield return (tray, true);
         tray = 0;
         while ((tray = Win32.FindWindowEx(0, tray, "Shell_SecondaryTrayWnd", null)) != 0)
@@ -90,6 +90,9 @@ internal sealed class TaskbarGuard : IDisposable
         _ready.Dispose();
     }
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern uint RegisterWindowMessage(string name);
+    [DllImport("user32.dll")] static extern bool PostMessage(nint hwnd, uint message, nint wParam, nint lParam);
+
     internal static void Watch(string id, string name)
     {
         if (!int.TryParse(id, out int pid) || !name.StartsWith(@"Local\GlassIsland.Taskbar.", StringComparison.Ordinal)) return;
@@ -109,6 +112,9 @@ internal sealed class TaskbarGuard : IDisposable
             if (!first) return;
             foreach (var (tray, _) in Trays()) Win32.ShowWindow(tray, 8);
             DockBar.RestoreState(new() { Size = (uint)Marshal.SizeOf<DockBar.BarData>() });
+            // GlassIsland tepsi sunucusuydu: uygulamalar simgelerini Explorer'a yeniden eklesin.
+            uint created = RegisterWindowMessage("TaskbarCreated");
+            if (created != 0) PostMessage(0xFFFF /* HWND_BROADCAST */, created, 0, 0);
         }
         catch (Exception e) when (e is WaitHandleCannotBeOpenedException or ArgumentException
             or InvalidOperationException or Win32Exception or UnauthorizedAccessException or IOException) { }

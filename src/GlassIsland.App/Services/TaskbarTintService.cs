@@ -51,7 +51,7 @@ internal sealed class TaskbarTintService : IDisposable
 
     static IEnumerable<IntPtr> Taskbars()
     {
-        var main = FindWindow("Shell_TrayWnd", null);
+        var main = Native.Win32.FindExplorerWindow("Shell_TrayWnd");
         if (main != IntPtr.Zero) yield return main;
         IntPtr h = IntPtr.Zero;
         while ((h = FindWindowEx(IntPtr.Zero, h, "Shell_SecondaryTrayWnd", null)) != IntPtr.Zero) yield return h;

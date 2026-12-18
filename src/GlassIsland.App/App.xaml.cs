@@ -59,8 +59,13 @@ public partial class App : System.Windows.Application
             _sidebar.ApplySettings(s);
             _launcher.ApplySettings(s);
             _dock.ApplySettings(s);
+            // Tepsi sunucusu açıkken görev çubuğu mesajları bize gelir: Windows çubuğunun otomatik gizleme
+            // durumu, sunucu durdurulduktan sonra geri alınsın, başlatılmadan önce ayarlansın.
+            bool tray = s.Dock && s.ReplaceTaskbar;
+            if (!tray) Dock.TrayHost.Apply(false);
             _dockBackend.ApplySettings(s);
             _startKey?.Enable(s.Dock && s.ReplaceTaskbar);
+            if (tray) Dock.TrayHost.Apply(true);
             if (!s.Dock) _start?.Close();
             _displays?.Apply(s);
             _taskbarTint.ApplySettings(s);
@@ -99,6 +104,8 @@ public partial class App : System.Windows.Application
         });
         _startKey.Enable(settings.Dock && settings.ReplaceTaskbar);
         StartServices(settings);
+        // Dock (ve Windows çubuğunun otomatik gizlemesi) StartServices içinde kuruldu; tepsiyi şimdi devral.
+        Dock.TrayHost.Apply(settings.Dock && settings.ReplaceTaskbar);
         _dock.SecondaryDisplays = _displays = new Dock.DockDisplays(
             settings, _dockBackend, _tray.ShowMenu, _launcher.Toggle, openStart);
     }
@@ -110,6 +117,7 @@ public partial class App : System.Windows.Application
     protected override void OnExit(ExitEventArgs e)
     {
         _startKey?.Dispose();
+        Dock.TrayHost.Stop();
         StopServices();
         _displays?.Dispose();
         _taskbarTint?.Dispose();

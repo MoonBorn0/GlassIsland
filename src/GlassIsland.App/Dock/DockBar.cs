@@ -177,7 +177,7 @@ internal sealed class DockBar : IDisposable
         try
         {
             if (!File.Exists(Journal) || ReadRecovery() is not { } saved ||
-                Win32.FindWindowEx(0, 0, "Shell_TrayWnd", null) == 0) return;
+                Win32.FindExplorerWindow("Shell_TrayWnd") == 0) return;
             if ((int)SHAppBarMessage(GetState, ref data) != saved.Previous)
             {
                 data.Param = saved.Previous;

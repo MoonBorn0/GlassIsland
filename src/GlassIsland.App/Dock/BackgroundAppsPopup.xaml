@@ -36,9 +36,37 @@
                     <TextBlock Text="GlassIsland"/>
                 </DockPanel>
             </Button>
+            <!-- Gerçek tepsi simgeleri (GlassIsland tepsi sunucusu açıkken): tıklama/sağ tık uygulamaya gider. -->
+            <ItemsControl x:Name="TrayIcons" Margin="4,2,4,6" Visibility="Collapsed">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Width="40" Height="40" CornerRadius="9" Background="Transparent" Cursor="Hand"
+                                ToolTip="{Binding Title}"
+                                MouseEnter="IconEnter" MouseLeave="IconLeave" MouseMove="IconMove"
+                                PreviewMouseDown="IconDown" PreviewMouseUp="IconUp">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Style.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource DockHoverBrush}"/>
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <Image Source="{Binding Icon}" Width="20" Height="20"
+                                   RenderOptions.BitmapScalingMode="HighQuality"/>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
             <TextBlock x:Name="TrayStatus" Margin="9,0,9,6" Opacity=".75" FontSize="12"
                        TextWrapping="Wrap" Text="Tepsi simgeleri aranıyor…"/>
-            <ScrollViewer MaxHeight="164" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer x:Name="TrayList" MaxHeight="164" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <ItemsControl x:Name="TrayItems">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
