@@ -71,6 +71,9 @@ public sealed class IslandStateMachine
     public void ShowBattery(int percent, bool charging, DateTime now) =>
         _battery = (Math.Clamp(percent, 0, 100), charging, now + BatteryDuration);
 
+    /// <summary>Şu an canlı olan tüm yapay zeka durumları (dock rozetleri için), öncelik sırasıyla.</summary>
+    public IReadOnlyList<AiStatus> AiStatuses(DateTime now) => ActiveAi(now);
+
     public IslandView Current(DateTime now)
     {
         var limits = _limits.Values.Select(l => l.Live(now)).OfType<SourceLimits>()
