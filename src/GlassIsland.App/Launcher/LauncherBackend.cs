@@ -85,11 +85,13 @@ public sealed class LauncherBackend : ILauncherBackend
             var app = names.SelectMany(name => apps.Where(a =>
                 name.Equals(a.Name, StringComparison.OrdinalIgnoreCase) ||
                 name.Equals(a.Id, StringComparison.OrdinalIgnoreCase))).FirstOrDefault();
-            if (app != null && byId.Remove(app.Id)) result.Add(app);
+            if (app != null && !_history.Hidden.Contains(app.Id) && byId.Remove(app.Id)) result.Add(app);
             if (result.Count == count) break;
         }
         return result;
     }
+
+    public void RemovePinned(LauncherItem item) => _history.Remove(item.Id);
 
     public ImageSource? Icon(LauncherItem item)
     {

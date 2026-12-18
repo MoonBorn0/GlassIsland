@@ -48,4 +48,29 @@ public class LaunchHistoryTests : IDisposable
         history.Record("app");
         Assert.Equal(1, new LaunchHistory(HistoryFile).Counts["app"]);
     }
+
+    [Fact]
+    public void RemovedAppIsHiddenUntilLaunchedAgain()
+    {
+        var history = new LaunchHistory(HistoryFile);
+        history.Record("app");
+        history.Record("other");
+        history.Remove("app");
+
+        var loaded = new LaunchHistory(HistoryFile);
+        Assert.Equal(new[] { "other" }, loaded.Top(10));
+        Assert.Contains("APP", loaded.Hidden);
+
+        loaded.Record("app");
+        var again = new LaunchHistory(HistoryFile);
+        Assert.Equal(1, again.Counts["app"]);
+        Assert.Empty(again.Hidden);
+    }
+
+    [Fact]
+    public void RemovingDefaultSuggestionHidesIt()
+    {
+        new LaunchHistory(HistoryFile).Remove("default-app");
+        Assert.Contains("default-app", new LaunchHistory(HistoryFile).Hidden);
+    }
 }

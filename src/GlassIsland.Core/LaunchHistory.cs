@@ -9,6 +9,7 @@ public sealed class LaunchHistory
     readonly string _path;
     readonly Dictionary<string, Entry> _entries;
     readonly Dictionary<string, int> _counts;
+    readonly HashSet<string> _hidden;
 
     public LaunchHistory(string? path = null)
     {
@@ -17,6 +18,23 @@ public sealed class LaunchHistory
             "GlassIsland", "launch-history.json"));
         _entries = Load();
         _counts = _entries.ToDictionary(pair => pair.Key, pair => pair.Value.Count);
+        _hidden = LoadHidden();
+    }
+
+    string HiddenPath => Path.ChangeExtension(_path, ".hidden.json");
+
+    /// <summary>Kullanıcının sık kullanılanlardan kaldırdığı kimlikler (yeniden açılınca listeden çıkar).</summary>
+    public IReadOnlySet<string> Hidden => _hidden;
+
+    /// <summary>Sık kullanılanlardan kaldırır: sayaç silinir, uygulama varsayılan öneri olarak da gösterilmez.</summary>
+    public void Remove(string id)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        _entries.Remove(id);
+        _counts.Remove(id);
+        _hidden.Add(id);
+        Save(_path, _entries);
+        Save(HiddenPath, _hidden);
     }
 
     public IReadOnlyDictionary<string, int> Counts => _counts;
@@ -33,15 +51,20 @@ public sealed class LaunchHistory
         if (count < int.MaxValue) count++;
         _counts[id] = count;
         _entries[id] = new Entry(count, DateTimeOffset.UtcNow);
+        Save(_path, _entries);
+        if (_hidden.Remove(id)) Save(HiddenPath, _hidden);
+    }
 
-        var temp = $"{_path}.{Guid.NewGuid():N}.tmp";
+    static void Save<T>(string path, T value)
+    {
+        var temp = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             try
             {
-                File.WriteAllText(temp, JsonSerializer.Serialize(_entries));
-                File.Move(temp, _path, overwrite: true);
+                File.WriteAllText(temp, JsonSerializer.Serialize(value));
+                File.Move(temp, path, overwrite: true);
             }
             finally { File.Delete(temp); }
         }
@@ -49,6 +72,17 @@ public sealed class LaunchHistory
         {
             // Disk yazılamıyorsa bu oturumda bellekte tut.
         }
+    }
+
+    HashSet<string> LoadHidden()
+    {
+        try
+        {
+            if (JsonSerializer.Deserialize<string[]>(File.ReadAllText(HiddenPath)) is { } ids)
+                return new(ids.Where(id => !string.IsNullOrWhiteSpace(id)), StringComparer.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
+        return new(StringComparer.OrdinalIgnoreCase);
     }
 
     Dictionary<string, Entry> Load()

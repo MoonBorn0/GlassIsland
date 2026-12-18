@@ -16,6 +16,9 @@ public interface ILauncherBackend
     /// <summary>En sık açılan uygulamalar (geçmiş yoksa birkaç yaygın uygulama), en fazla count.</summary>
     IReadOnlyList<LauncherItem> Pinned(int count);
 
+    /// <summary>Uygulamayı sık kullanılanlardan kaldırır (yeniden açılırsa geri gelebilir).</summary>
+    void RemovePinned(LauncherItem item);
+
     /// <summary>Simge (donmuş, 32 px civarı); bulunamazsa null.</summary>
     ImageSource? Icon(LauncherItem item);
 

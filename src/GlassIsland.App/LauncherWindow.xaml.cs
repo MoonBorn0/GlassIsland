@@ -514,6 +514,15 @@ public partial class LauncherWindow : Window
 
             var captured = item;
             btn.Click += (_, _) => ActivateItem(captured);
+            var remove = new MenuItem { Header = "Sık kullanılanlardan kaldır" };
+            remove.Click += (_, _) =>
+            {
+                try { _backend.RemovePinned(captured); } catch { }
+                RefreshPinned();
+                Keyboard.Focus(SearchBox);
+            };
+            btn.ContextMenu = new ContextMenu { Items = { remove } };
+            System.Windows.Automation.AutomationProperties.SetName(btn, captured.Name);
 
             _pinnedVisuals.Add(new PinnedTileVisual(item, btn, fallbackGlyph));
             PinnedPanel.Children.Add(btn);
