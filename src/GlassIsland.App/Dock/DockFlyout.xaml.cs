@@ -9,6 +9,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using GlassIsland.App.Services;
 using GlassIsland.Core;
 using NAudio.CoreAudioApi;
 
@@ -46,7 +47,15 @@ internal partial class DockFlyout : Popup
         {
             panel.Quick.Visibility = Visibility.Visible;
             panel.Title.Text = "Hızlı ayarlar";
-            panel.SetDndVisual(GetSettings?.Invoke().DoNotDisturb ?? false);
+            // Windows'un kendi Rahatsız Etmeyin durumu esas; Windows'ta değiştirildiyse adanın sessiz modu da ona uysun.
+            var current = GetSettings?.Invoke();
+            bool dnd = WindowsFocusAssist.TryGetEnabled() ?? current?.DoNotDisturb ?? false;
+            panel.SetDndVisual(dnd);
+            if (current != null && current.DoNotDisturb != dnd)
+            {
+                current.DoNotDisturb = dnd;
+                SettingsChanged?.Invoke(current);
+            }
             if (panel.TrayIcons.Bind())
             {
                 panel.TraySection.Visibility = Visibility.Visible;
@@ -102,6 +111,7 @@ internal partial class DockFlyout : Popup
     void ToggleDnd(object sender, RoutedEventArgs e)
     {
         bool next = Dnd.IsChecked == true;
+        WindowsFocusAssist.TrySetEnabled(next);
         SetDndVisual(next);
         if (GetSettings?.Invoke() is { } settings)
         {
