@@ -8,6 +8,10 @@ namespace GlassIsland.App;
 
 public partial class App : System.Windows.Application
 {
+    const int RestartNoPatch = 4, RestartNoReboot = 8;
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern int RegisterApplicationRestart(string? commandLine, int flags);
+
     Mutex? _single;
     TrayIcon? _tray;
     IslandWindow? _window;
@@ -34,6 +38,9 @@ public partial class App : System.Windows.Application
         DispatcherUnhandledException += (_, args) => args.Handled = true;
         _single = new Mutex(true, @"Local\GlassIsland.SingleInstance", out bool first);
         if (!first) { Shutdown(); return; }
+        // Yakalanamayan bir çökme (ör. WinRT bellek hatası) veya donmada Windows uygulamayı yeniden açsın.
+        // Güncelleme ve yeniden başlatmada değil: açılışta zaten Run kaydı başlatıyor.
+        RegisterApplicationRestart(null, RestartNoPatch | RestartNoReboot);
 
         var settings = AppSettings.Load(AppSettings.DefaultPath);
         _window = new IslandWindow(settings);

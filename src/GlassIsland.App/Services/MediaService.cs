@@ -66,10 +66,14 @@ internal sealed class MediaService : IDisposable
         if (session == null) return;
         int seq = System.Threading.Interlocked.Increment(ref _updateSeq);
         string? lastArtKey = _lastArtKey;
+        GlobalSystemMediaTransportControlsSessionMediaProperties? props = null;
+        GlobalSystemMediaTransportControlsSessionPlaybackInfo? playback = null;
+        Windows.Storage.Streams.IRandomAccessStreamReference? thumbnail = null;
         try
         {
-            var props = await session.TryGetMediaPropertiesAsync();
-            var playback = session.GetPlaybackInfo();
+            props = await session.TryGetMediaPropertiesAsync();
+            playback = session.GetPlaybackInfo();
+            thumbnail = props?.Thumbnail;
             var status = playback?.PlaybackStatus;
             bool closed = status is null or GlobalSystemMediaTransportControlsSessionPlaybackStatus.Closed;
             bool playing = status == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
@@ -79,10 +83,10 @@ internal sealed class MediaService : IDisposable
 
             BitmapImage? art = null;
             // Kapak çoğu zaman başlıktan sonra ayrı bir olayla gelir: kapak olup olmadığı da anahtarın parçası.
-            string artKey = $"{props?.Title}|{props?.Artist}|{props?.AlbumTitle}|{props?.Thumbnail != null}";
+            string artKey = $"{props?.Title}|{props?.Artist}|{props?.AlbumTitle}|{thumbnail != null}";
             bool artChanged = artKey != lastArtKey;
-            if (artChanged && info != null && props?.Thumbnail != null)
-                art = await LoadThumbnailAsync(props.Thumbnail);
+            if (artChanged && info != null && thumbnail != null)
+                art = await LoadThumbnailAsync(thumbnail);
 
             await _window.Dispatcher.InvokeAsync(() =>
             {
@@ -95,6 +99,18 @@ internal sealed class MediaService : IDisposable
             });
         }
         catch { /* oturum kapanmış olabilir */ }
+        finally
+        {
+            // Her güncellemede yeni gelen bu nesneleri hemen bırak (PlaybackInfo değil: Windows hep aynısını verir): .NET'in sonlandırıcı iş parçacığında
+            // bırakması (WinRT.IObjectReference.Finalize) bir kez uygulamayı bellek hatasıyla çökertti.
+            Release(thumbnail);
+            Release(props);
+        }
+    }
+
+    static void Release(object? winrt)
+    {
+        try { (winrt as WinRT.IWinRTObject)?.NativeObject.Dispose(); } catch { }
     }
 
     static async Task<BitmapImage?> LoadThumbnailAsync(Windows.Storage.Streams.IRandomAccessStreamReference reference)
