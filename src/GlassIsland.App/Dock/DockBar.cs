@@ -108,6 +108,7 @@ internal sealed class DockBar : IDisposable
             var monitor = _secondary != 0 ? _secondary : Win32.MonitorFromWindow(0, 1 /* MONITOR_DEFAULTTOPRIMARY */);
             var info = new Win32.MONITORINFO { cbSize = (uint)Marshal.SizeOf<Win32.MONITORINFO>() };
             if (!Win32.GetMonitorInfo(monitor, ref info)) return false;
+            _dock.SetMonitor(monitor);
             if (_secondary != 0 && (info.dwFlags & 1) != 0) return false;
             var scale = GetDpiForWindow(_data.Window) / 96.0;
             int height = (int)Math.Round((DockGeometry.DockHeight + DockGeometry.BottomMargin) * scale);

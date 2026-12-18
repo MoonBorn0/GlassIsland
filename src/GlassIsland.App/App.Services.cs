@@ -12,6 +12,7 @@ public partial class App
 
     partial void StartServicesCore(AppSettings settings, IslandWindow window, SidebarWindow sidebar, LauncherWindow launcher, DockWindow dock)
     {
+        Dock.DockFlyout.GetSettings = () => settings;
         _dockBackend!.Start(dock, settings);
         var hider = new NativeOsdHider(window.Dispatcher);
         var media = new MediaService(window);
@@ -53,6 +54,7 @@ public partial class App
 
     partial void StopServices()
     {
+        Dock.DockFlyout.GetSettings = null;
         foreach (var s in _services)
         {
             try { s.Dispose(); } catch { }

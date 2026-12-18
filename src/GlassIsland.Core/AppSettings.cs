@@ -24,6 +24,8 @@ public sealed record AppSettings
     public bool Dock { get; set; }
     /// <summary>Dock açıkken ana ekrandaki Windows görev çubuğunu tamamen gizle.</summary>
     public bool ReplaceTaskbar { get; set; }
+    /// <summary>Rahatsız etme: adada yeni olaylar kendiliğinden açılmaz, ses/parlaklık/pil çalışmaya devam eder.</summary>
+    public bool DoNotDisturb { get; set; }
 
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GlassIsland", "settings.json");

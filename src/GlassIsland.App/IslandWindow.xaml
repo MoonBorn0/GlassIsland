@@ -143,6 +143,18 @@
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     <TextBlock x:Name="BatteryText" Grid.Column="1" Margin="10,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
                 </Grid>
+
+                <!-- Limit uyarısı -->
+                <Grid x:Name="LimitAlertPanel" Visibility="Collapsed" Height="40" VerticalAlignment="Top">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="26"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="LimitAlertIcon" FontFamily="{StaticResource IconFont}" FontSize="15"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="LimitAlertText" Grid.Column="1" Margin="8,0,6,0" VerticalAlignment="Center"
+                               FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                </Grid>
             </Grid>
         </Grid>
 

@@ -41,6 +41,11 @@ internal sealed class DockDisplays : IDisposable
     internal bool Covers(nint monitor) =>
         _others.TryGetValue(monitor, out var dock) && dock.Bar.Registered;
 
+    internal void SetAiStatuses(IReadOnlyDictionary<string, AiState> states)
+    {
+        foreach (var pair in _others.Values) pair.Window.SetAiStatuses(states);
+    }
+
     internal void Apply(AppSettings settings)
     {
         _settings = settings;

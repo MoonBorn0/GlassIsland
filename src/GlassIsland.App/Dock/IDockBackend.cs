@@ -19,13 +19,15 @@ public interface IDockBackend
     event Action? Changed;
 
     /// <summary>Önce GlassIsland sabitleri, sonra sabitlenmemiş çalışanlar.</summary>
-    IReadOnlyList<DockItem> Items();
+    IReadOnlyList<DockItem> Items(nint monitor);
+    IReadOnlyList<nint> Windows(DockItem item, nint monitor);
 
     /// <summary>Simge (donmuş, ~32 px, önbellekli); yoksa null.</summary>
     ImageSource? Icon(DockItem item);
 
     /// <summary>Çalışmıyorsa aç; ön plandaysa küçült; değilse öne getir (birden çok pencerede sıradakine geç).</summary>
-    void Click(DockItem item);
+    void Click(DockItem item, nint monitor);
+    bool MovePin(DockItem item, int index);
 
     /// <summary>Yeni pencere / yeni örnek aç (orta tık, sağ tık menüsü).</summary>
     void Launch(DockItem item);

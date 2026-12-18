@@ -4,7 +4,7 @@ public record MediaInfo(string Title, string Artist, bool IsPlaying);
 
 public enum LevelKind { Volume, Brightness }
 
-public enum IslandViewKind { Idle, Media, Ai, Battery, Level }
+public enum IslandViewKind { Idle, Media, Ai, Battery, Level, LimitAlert }
 
 /// <summary>Ana görünümün yanında küçük baloncukta gösterilen ikinci etkinlik (müzik ya da başka bir yapay zeka).</summary>
 public record IslandSecondary(MediaInfo? Media = null, AiStatus? Ai = null);
@@ -20,9 +20,10 @@ public record IslandView(
     IReadOnlyList<SourceLimits>? Limits = null,
     IReadOnlyList<SourceUsage>? Usage = null,
     SystemStats? System = null,
-    bool Tucked = false);
+    bool Tucked = false,
+    LimitAlert? LimitAlert = null);
 
-/// <summary>Adada o an neyin görüneceğine karar verir. Öncelik: Level > Battery > Ai > Media > Idle.</summary>
+/// <summary>Adada o an neyin görüneceğine karar verir. Öncelik: Level > Battery > LimitAlert > Ai > Media > Idle.</summary>
 public sealed class IslandStateMachine
 {
     public static readonly TimeSpan LevelDuration = TimeSpan.FromSeconds(2);
@@ -41,24 +42,53 @@ public sealed class IslandStateMachine
     (int Percent, bool Charging, DateTime Until)? _battery;
     readonly Dictionary<string, SourceLimits> _limits = new(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<string, SourceUsage> _usage = new(StringComparer.OrdinalIgnoreCase);
+    readonly Queue<SourceLimits> _pendingLimits = new();
+    readonly LimitAlerts _limitAlerts = new();
     SystemStats? _system;
+    bool _doNotDisturb;
+
+    /// <summary>Rahatsız etme modu: yeni müzik/AI/limit olayları adayı kendiliğinden açmaz; ses/parlaklık/pil çalışır.</summary>
+    public bool DoNotDisturb
+    {
+        get => _doNotDisturb;
+        set
+        {
+            _doNotDisturb = value;
+            if (value) _limitAlerts.Clear();
+        }
+    }
 
     public void SetMedia(MediaInfo? media, DateTime? now = null)
     {
-        if (media != null && (_media == null || _media.Title != media.Title || (!_media.IsPlaying && media.IsPlaying)))
+        if (!_doNotDisturb && media != null && (_media == null || _media.Title != media.Title || (!_media.IsPlaying && media.IsPlaying)))
             _mediaShowUntil = (now ?? DateTime.UtcNow) + PeekDuration;
         _media = media;
     }
     /// <summary>Her kaynak (Claude, Codex, ...) kendi durumunu tutar; biri diğerini ezmez.</summary>
     public void SetAi(AiStatus status, DateTime? now = null)
     {
-        if (!_ai.TryGetValue(status.Source, out var old) || old.State != status.State)
+        if (!_doNotDisturb && (!_ai.TryGetValue(status.Source, out var old) || old.State != status.State))
             _aiShowUntil = (now ?? DateTime.UtcNow) + PeekDuration;
         _ai[status.Source] = status;
     }
 
     /// <summary>Kaynağın son bilinen abonelik limitleri (her görünüme eklenir; süresi geçen pencereler düşer).</summary>
-    public void SetLimits(SourceLimits limits) => _limits[limits.Source] = limits;
+    public void SetLimits(SourceLimits limits)
+    {
+        _limits[limits.Source] = limits;
+        _pendingLimits.Enqueue(limits);
+    }
+
+    /// <summary>Kaynağın abonelik limitlerini verilen anla hemen değerlendirir.</summary>
+    public void SetLimits(SourceLimits limits, DateTime now)
+    {
+        _limits[limits.Source] = limits;
+        DrainPendingLimits(now);
+        _limitAlerts.Update(limits, now, suppress: _doNotDisturb);
+    }
+
+    /// <summary>Ekrandaki limit uyarısını kapatır (ör. kullanıcı adaya tıkladığında).</summary>
+    public void DismissLimitAlert(DateTime? now = null) => _limitAlerts.Dismiss(now ?? DateTime.UtcNow);
 
     /// <summary>Kaynağın dönem kullanım özeti (bugün / 7 gün / 30 gün).</summary>
     public void SetUsage(SourceUsage usage) => _usage[usage.Source] = usage;
@@ -76,31 +106,46 @@ public sealed class IslandStateMachine
 
     public IslandView Current(DateTime now)
     {
+        DrainPendingLimits(now);
+        var alert = _limitAlerts.Current(now, suppress: _doNotDisturb);
         var limits = _limits.Values.Select(l => l.Live(now)).OfType<SourceLimits>()
                                    .OrderBy(l => l.Source, StringComparer.OrdinalIgnoreCase).ToList();
         var usage = _usage.Values.OrderBy(u => u.Source, StringComparer.OrdinalIgnoreCase).ToList();
-        var view = Pick(now) with { Limits = limits, Usage = usage, System = _system };
+        var view = Pick(now, alert) with { Limits = limits, Usage = usage, System = _system };
         return view with { Tucked = ShouldTuck(view, now) };
+    }
+
+    void DrainPendingLimits(DateTime now)
+    {
+        while (_pendingLimits.Count > 0)
+            _limitAlerts.Update(_pendingLimits.Dequeue(), now, suppress: _doNotDisturb);
     }
 
     /// <summary>
     /// Müzik ve çalışan AI, ilk 5 saniyeden sonra içeri çekilir (fareyle üstüne gelince açılır).
-    /// Onay bekleyen AI, biten/hatalı AI, ses ve pil hiç çekilmez.
+    /// Onay bekleyen AI, biten/hatalı AI, ses ve pil hiç çekilmez; Rahatsız Etme açıkken yalnızca ses/parlaklık/pil açılır.
     /// </summary>
-    bool ShouldTuck(IslandView v, DateTime now) => v.Kind switch
+    bool ShouldTuck(IslandView v, DateTime now)
     {
-        IslandViewKind.Media => now >= _mediaShowUntil,
-        IslandViewKind.Ai => v.Ai?.State == AiState.Running && now >= _aiShowUntil
-                             && v.Secondary?.Ai?.State != AiState.Waiting,
-        _ => false,
-    };
+        if (_doNotDisturb)
+            return v.Kind is IslandViewKind.Media or IslandViewKind.Ai or IslandViewKind.LimitAlert;
+        return v.Kind switch
+        {
+            IslandViewKind.Media => now >= _mediaShowUntil,
+            IslandViewKind.Ai => v.Ai?.State == AiState.Running && now >= _aiShowUntil
+                                 && v.Secondary?.Ai?.State != AiState.Waiting,
+            _ => false,
+        };
+    }
 
-    IslandView Pick(DateTime now)
+    IslandView Pick(DateTime now, LimitAlert? alert)
     {
         if (_level is { } l && now < l.Until)
             return new IslandView(IslandViewKind.Level, Level: l.Kind, Value: l.Value);
         if (_battery is { } b && now < b.Until)
             return new IslandView(IslandViewKind.Battery, Value: b.Percent, Charging: b.Charging);
+        if (!_doNotDisturb && alert != null)
+            return new IslandView(IslandViewKind.LimitAlert, LimitAlert: alert);
         var ais = ActiveAi(now);
         if (ais.Count > 0)
             return new IslandView(IslandViewKind.Ai, Ai: ais[0], Secondary: PickSecondary(ais));

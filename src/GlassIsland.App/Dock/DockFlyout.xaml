@@ -30,6 +30,56 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="ActionToggle" TargetType="ToggleButton">
+            <Setter Property="Margin" Value="0,6,0,0"/>
+            <Setter Property="Padding" Value="12,9"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Foreground" Value="{Binding Foreground, ElementName=Title}"/>
+            <Setter Property="Background" Value="#107D8694"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="9" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#307693BA"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#507693BA"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#485A8CE6"/>
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="#806DA0F5"/>
+                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsChecked" Value="True"/>
+                                    <Condition Property="IsMouseOver" Value="True"/>
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="Bg" Property="Background" Value="#625A8CE6"/>
+                            </MultiTrigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsChecked" Value="True"/>
+                                    <Condition Property="IsPressed" Value="True"/>
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="Bg" Property="Background" Value="#7C5A8CE6"/>
+                            </MultiTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Popup.Resources>
     <Border x:Name="Card" Width="324" CornerRadius="18" Padding="16" Background="#FA191C24"
             BorderBrush="#558693A9" BorderThickness="1" PreviewKeyDown="OnKeyDownCard">
@@ -45,6 +95,17 @@
                             IsMoveToPointEnabled="True" Margin="10,5,4,0" AutomationProperties.Name="Ses düzeyi"
                             VerticalAlignment="Center" ValueChanged="ChangeVolume"/>
                 </DockPanel>
+                <ToggleButton x:Name="Dnd" Style="{StaticResource ActionToggle}" Click="ToggleDnd"
+                              AutomationProperties.Name="Rahatsız etme">
+                    <DockPanel>
+                        <TextBlock x:Name="DndState" DockPanel.Dock="Right" Text="Kapalı" Opacity="0.65" VerticalAlignment="Center"/>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE708;" FontSize="14"
+                                       Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="Rahatsız etme" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </DockPanel>
+                </ToggleButton>
                 <Button Style="{StaticResource Action}" Click="OpenSettings" Tag="sound" Content="Ses ayarları"/>
                 <Button x:Name="Network" Style="{StaticResource Action}" Click="OpenSettings" Tag="network"/>
                 <Button Style="{StaticResource Action}" Click="OpenSettings" Tag="bluetooth" Content="Bluetooth ve cihazlar"/>

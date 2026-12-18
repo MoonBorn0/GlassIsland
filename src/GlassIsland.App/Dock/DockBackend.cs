@@ -19,12 +19,15 @@ namespace GlassIsland.App.Dock;
 public sealed class DockBackend : IDockBackend, IDisposable
 {
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(100) };
+    readonly DispatcherTimer _monitorTimer = new() { Interval = TimeSpan.FromMilliseconds(1500) };
     readonly WinEventProc _callback;
     readonly List<nint> _hooks = new();
     DockBar? _bar;
     DockApp[] _pins = [];
     DockGroup[] _groups = [];
     DockItem[] _items = [];
+    Dictionary<nint, nint> _monitors = new();
+    nint _active;
     Dictionary<string, ImageSource?> _icons = new();
     bool _enabled, _busy, _pending, _pinsLoaded;
     DockStatus? _status;
@@ -40,6 +43,13 @@ public sealed class DockBackend : IDockBackend, IDisposable
         NetworkChange.NetworkAvailabilityChanged += NetworkAvailabilityChanged;
         _callback = OnWindowEvent;
         _timer.Tick += (_, _) => { _timer.Stop(); Refresh(); };
+        // Pencere ekran değiştirdi mi (Win+Shift+Ok, büyütme)? Konum bildirimi her harekette gelir ve pahalıdır;
+        // izlenen birkaç pencerenin ekranına ara sıra bakmak çok daha ucuz.
+        _monitorTimer.Tick += (_, _) =>
+        {
+            foreach (var (hwnd, monitor) in _monitors)
+                if (MonitorOf(hwnd) != monitor) { Schedule(); return; }
+        };
     }
 
     internal void Start(DockWindow dock, AppSettings settings)
@@ -60,9 +70,11 @@ public sealed class DockBackend : IDockBackend, IDisposable
         }
 
         Hook(3, 3); // EVENT_SYSTEM_FOREGROUND
+        Hook(0x000B, 0x000B); // EVENT_SYSTEM_MOVESIZEEND
         Hook(0x16, 0x17); // MINIMIZESTART/END
         Hook(0x8000, 0x8003); // CREATE, DESTROY, SHOW, HIDE
         Hook(0x800C, 0x800C); // NAMECHANGE
+        _monitorTimer.Start();
         Refresh();
     }
 
@@ -88,16 +100,20 @@ public sealed class DockBackend : IDockBackend, IDisposable
     public bool CanTogglePin(DockItem item) =>
         item.Pinned || (Find(item) is { } group && DockInventory.CanPin(group.App));
 
-    public bool TogglePin(DockItem item)
+    public bool TogglePin(DockItem item) => SavePin(item, item.Pinned ? null : _pins.Length);
+
+    public bool MovePin(DockItem item, int index) => SavePin(item, index);
+
+    bool SavePin(DockItem item, int? index)
     {
         if (!_pinsLoaded || Find(item) is not { } group || !CanTogglePin(item)) return false;
         var pins = _pins.Where(p => !StringComparer.OrdinalIgnoreCase.Equals(p.Id, item.Id)).ToList();
-        if (!item.Pinned)
+        if (index.HasValue)
         {
             var app = group.App;
-            if (DockModel.PackageFolder(app.AppId) != null)
+            if (!item.Pinned && DockModel.PackageFolder(app.AppId) != null)
                 app = app with { Shortcut = @"shell:AppsFolder\" + app.AppId };
-            pins.Add(app);
+            pins.Insert(Math.Clamp(index.Value, 0, pins.Count), app);
         }
         var updated = pins.ToArray();
         try
@@ -143,9 +159,14 @@ public sealed class DockBackend : IDockBackend, IDisposable
             var pinned = _pins.Select(p => p.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var items = _groups.Select(g => new DockItem(g.App.Id, g.App.Name, pinned.Contains(g.App.Id),
                 g.Windows.Count != 0, g.Windows.Contains(active), g.Windows.Count)).ToArray();
-            if (!_items.SequenceEqual(items))
+            var monitors = _groups.SelectMany(g => g.Windows).ToDictionary(h => h, MonitorOf);
+            bool changed = _active != active || !_items.SequenceEqual(items) || monitors.Count != _monitors.Count
+                || monitors.Any(p => !_monitors.TryGetValue(p.Key, out var old) || old != p.Value);
+            _monitors = monitors;
+            _active = active;
+            _items = items;
+            if (changed)
             {
-                _items = items;
                 Changed?.Invoke();
             }
         }
@@ -164,7 +185,27 @@ public sealed class DockBackend : IDockBackend, IDisposable
     }
 
     public event Action? Changed;
-    public IReadOnlyList<DockItem> Items() => _items;
+    internal bool Enabled => _enabled;
+    // MonitorFromWindow küçültülmüş pencerenin küçültülmeden önceki konumunu kullanır.
+    static nint MonitorOf(nint hwnd) => Win32.MonitorFromWindow(hwnd, 2);
+
+    public IReadOnlyList<DockItem> Items(nint monitor)
+    {
+        if (monitor == 0) return _items;
+        var local = new List<DockItem>();
+        for (int i = 0; i < _items.Length; i++)
+        {
+            var item = _items[i];
+            int count = _groups[i].Windows.Count(h => _monitors.GetValueOrDefault(h) == monitor);
+            if (item.Pinned || count > 0)
+                local.Add(item with { Running = count > 0, WindowCount = count,
+                    Active = item.Active && _monitors.GetValueOrDefault(_active) == monitor });
+        }
+        return local;
+    }
+
+    public IReadOnlyList<nint> Windows(DockItem item, nint monitor) =>
+        Find(item)?.Windows.Where(h => Win32.IsWindow(h) && MonitorOf(h) == monitor).ToArray() ?? [];
     public ImageSource? Icon(DockItem item) => _icons.GetValueOrDefault(item.Id);
     DockGroup? Find(DockItem item) => Array.Find(_groups, g => g.App.Id == item.Id);
 
@@ -178,10 +219,17 @@ public sealed class DockBackend : IDockBackend, IDisposable
     nint[] _cycle = [];
     nint _lastTarget;
 
-    public void Click(DockItem item)
+    public void Click(DockItem item, nint monitor)
     {
         if (Find(item) is not { } group) return;
-        var windows = group.Windows.Where(Win32.IsWindow).ToArray();
+        var windows = Windows(item, monitor).ToArray();
+        if (windows.Length == 0)
+        {
+            var other = group.Windows.FirstOrDefault(Win32.IsWindow);
+            if (other != 0) Win32.FocusWindow(other);
+            else Launch(item);
+            return;
+        }
         var active = Foreground();
         // Keep a stable cycle even though focusing a window changes Z-order.
         if (_lastTarget != active || !_cycle.ToHashSet().SetEquals(windows)) _cycle = windows;
@@ -275,6 +323,7 @@ public sealed class DockBackend : IDockBackend, IDisposable
     void StopWatching()
     {
         _timer.Stop();
+        _monitorTimer.Stop();
         foreach (var hook in _hooks) UnhookWinEvent(hook);
         _hooks.Clear();
     }

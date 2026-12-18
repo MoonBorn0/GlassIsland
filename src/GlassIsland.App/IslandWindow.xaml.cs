@@ -24,8 +24,20 @@ public partial class IslandWindow : Window
     static readonly SolidColorBrush DoneBrush = Frozen(Color.FromRgb(0x6E, 0xE7, 0x9C));
     static readonly SolidColorBrush ErrorBrush = Frozen(Color.FromRgb(0xFF, 0x7A, 0x7A));
     static readonly SolidColorBrush WaitingBrush = Frozen(Color.FromRgb(0xFF, 0xB5, 0x47));
+    static readonly SolidColorBrush AlertLowLightBrush = Frozen(Color.FromRgb(0xD9, 0x77, 0x06));
+    static readonly SolidColorBrush AlertResetLightBrush = Frozen(Color.FromRgb(0x1A, 0x8C, 0x49));
+    static readonly Brush ResetRimDark = FrozenRim(
+        Color.FromArgb(0xE0, 0x6E, 0xE7, 0x9C),
+        Color.FromArgb(0x66, 0x6E, 0xE7, 0x9C),
+        Color.FromArgb(0x99, 0x6E, 0xE7, 0x9C));
+    static readonly Brush ResetRimLight = FrozenRim(
+        Color.FromArgb(0xE6, 0x1A, 0x8C, 0x49),
+        Color.FromArgb(0x88, 0x1A, 0x8C, 0x49),
+        Color.FromArgb(0xB8, 0x1A, 0x8C, 0x49));
     static readonly SolidColorBrush FallbackHairlineDark = Frozen(Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF));
     static readonly SolidColorBrush FallbackHairlineLight = Frozen(Color.FromArgb(0xE6, 0x1C, 0x1E, 0x24));
+
+    enum RimAccent { Normal, Orange, Green }
 
     public IslandStateMachine Machine { get; } = new();
 
@@ -47,7 +59,8 @@ public partial class IslandWindow : Window
     IntPtr _hwnd;
     double _curW, _curH, _targetW, _targetH;
     double _curB, _targetB;
-    bool _animating, _hovered, _hiddenForFullscreen, _mainWaiting, _bubbleWaiting;
+    bool _animating, _hovered, _hiddenForFullscreen;
+    RimAccent _rimAccent;
     TimeSpan _lastFrame;
     IslandView _view = new(IslandViewKind.Idle);
     FrameworkElement? _shownPanel;
@@ -65,11 +78,12 @@ public partial class IslandWindow : Window
     public IslandWindow(AppSettings settings)
     {
         _settings = settings;
+        Machine.DoNotDisturb = settings.DoNotDisturb;
         InitializeComponent();
 
         _panels = new FrameworkElement[]
         {
-            MediaCompact, MediaExpanded, AiPanel, LevelPanel, BatteryPanel
+            MediaCompact, MediaExpanded, AiPanel, LevelPanel, BatteryPanel, LimitAlertPanel
         };
 
         var (initW, initH) = IslandLayout.SizeFor(IslandViewKind.Idle, false);
@@ -95,6 +109,21 @@ public partial class IslandWindow : Window
         return b;
     }
 
+    static LinearGradientBrush FrozenRim(Color top, Color mid, Color bottom)
+    {
+        var b = new LinearGradientBrush(
+            new GradientStopCollection
+            {
+                new GradientStop(top, 0),
+                new GradientStop(mid, 0.5),
+                new GradientStop(bottom, 1),
+            },
+            new Point(0, 0),
+            new Point(0, 1));
+        b.Freeze();
+        return b;
+    }
+
     void OnSourceInitialized(object? sender, EventArgs e)
     {
         _hwnd = new WindowInteropHelper(this).Handle;
@@ -116,6 +145,7 @@ public partial class IslandWindow : Window
     public void ApplySettings(AppSettings settings)
     {
         _settings = settings;
+        Machine.DoNotDisturb = settings.DoNotDisturb;
         bool light = settings.LightGlass;
         Foreground = new SolidColorBrush(light ? Color.FromRgb(0x14, 0x16, 0x1C) : Color.FromRgb(0xF5, 0xF7, 0xFF));
         // Windows'un akrilik bulanıklığı pencere bölgesini yok sayıp tüm pencereyi kare boyuyor; bu yüzden kullanılmıyor.
@@ -131,8 +161,12 @@ public partial class IslandWindow : Window
 
     void ApplyRims()
     {
-        var waitingRim = _settings.LightGlass ? _waitingRimLight : _waitingRimDark;
-        ShapeRim.Stroke = (_mainWaiting || _bubbleWaiting) ? waitingRim : _normalRimBrush;
+        ShapeRim.Stroke = _rimAccent switch
+        {
+            RimAccent.Orange => _settings.LightGlass ? _waitingRimLight : _waitingRimDark,
+            RimAccent.Green => _settings.LightGlass ? ResetRimLight : ResetRimDark,
+            _ => _normalRimBrush,
+        };
     }
 
     // ---------- Durum güncelleme ----------
@@ -148,7 +182,9 @@ public partial class IslandWindow : Window
         _view = v;
 
         ApplyView(v, now, kindChanged);
-        var (w, h) = IslandLayout.SizeFor(v.Kind, _hovered);
+        var (w, h) = v.Kind == IslandViewKind.LimitAlert
+            ? (340.0, 40.0)
+            : IslandLayout.SizeFor(v.Kind, _hovered);
         double b = _hovered ? 0 : IslandLayout.BubbleWidthFor(v.Secondary);
         SetTarget(w, h, b);
     }
@@ -172,6 +208,7 @@ public partial class IslandWindow : Window
     {
         FrameworkElement? panel = null;
         bool mainWaiting = false;
+        RimAccent mainAccent = RimAccent.Normal;
         switch (v.Kind)
         {
             case IslandViewKind.Media:
@@ -189,6 +226,7 @@ public partial class IslandWindow : Window
                 bool running = ai.State == AiState.Running;
                 bool waiting = ai.State == AiState.Waiting;
                 mainWaiting = waiting;
+                if (waiting) mainAccent = RimAccent.Orange;
                 AiText.Text = !string.IsNullOrWhiteSpace(ai.Text) ? ai.Text : ai.State switch
                 {
                     AiState.Running => $"{ai.Source} çalışıyor",
@@ -268,6 +306,21 @@ public partial class IslandWindow : Window
                 BatteryText.Text = v.Charging ? $"%{pct} · Şarj oluyor" : $"%{pct} · Şarj çıkarıldı";
                 panel = BatteryPanel;
                 break;
+
+            case IslandViewKind.LimitAlert:
+                if (v.LimitAlert is { } alert)
+                {
+                    bool isLow = alert.Kind == LimitAlertKind.Low;
+                    LimitAlertIcon.Text = isLow ? "\uE7BA" : "\uE72C";
+                    LimitAlertIcon.Foreground = isLow
+                        ? (_settings.LightGlass ? AlertLowLightBrush : WaitingBrush)
+                        : (_settings.LightGlass ? AlertResetLightBrush : DoneBrush);
+                    LimitAlertText.Text = alert.Message;
+                    LimitAlertPanel.ToolTip = alert.Message + " · Kapatmak için tıkla";
+                    mainAccent = isLow ? RimAccent.Orange : RimAccent.Green;
+                    panel = LimitAlertPanel;
+                }
+                break;
         }
 
         if (v.Kind != IslandViewKind.Ai)
@@ -276,13 +329,15 @@ public partial class IslandWindow : Window
             SetAiPulse(false);
         }
         if (v.Kind != IslandViewKind.Media) SetEqualizer(false);
-        Island.Cursor = mainWaiting ? Cursors.Hand : null;
+        Island.Cursor = (mainWaiting || v.Kind == IslandViewKind.LimitAlert) ? Cursors.Hand : null;
 
         bool bubbleWaiting = ApplySecondary(v.Secondary, !_hovered);
-        if (mainWaiting != _mainWaiting || bubbleWaiting != _bubbleWaiting)
+        RimAccent effectiveRim = mainAccent != RimAccent.Normal
+            ? mainAccent
+            : bubbleWaiting ? RimAccent.Orange : RimAccent.Normal;
+        if (effectiveRim != _rimAccent)
         {
-            _mainWaiting = mainWaiting;
-            _bubbleWaiting = bubbleWaiting;
+            _rimAccent = effectiveRim;
             ApplyRims();
         }
 
@@ -555,6 +610,13 @@ public partial class IslandWindow : Window
     void Island_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         if (IsInsideButton(e.OriginalSource as DependencyObject)) return;
+        if (_view.Kind == IslandViewKind.LimitAlert)
+        {
+            Machine.DismissLimitAlert(DateTime.UtcNow);
+            Refresh();
+            e.Handled = true;
+            return;
+        }
         if (_view.Kind == IslandViewKind.Ai && _view.Ai is { } ai)
         {
             AiActivated?.Invoke(ai);

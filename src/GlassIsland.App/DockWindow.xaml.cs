@@ -103,6 +103,12 @@ public partial class DockWindow : Window
         public Border IndicatorSecondary { get; }
         public ImageSource? LastIcon { get; set; }
         public bool MiddlePressed { get; set; }
+        public Border Badge { get; } = new()
+        {
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
+            CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1.3),
+            BorderBrush = DarkOpaqueFill, IsHitTestVisible = false, Visibility = Visibility.Collapsed
+        };
 
         public DockTileVisual(
             DockItem item,
@@ -172,6 +178,9 @@ public partial class DockWindow : Window
 
         StartIconPath.Data = SourceIcons.DockStartGeometry;
         ItemContextPopup.CustomPopupPlacementCallback = PlaceContextMenuPopup;
+        LightDismiss.Attach(ItemContextPopup);
+        _previewTimer.Tick += PreviewTick;
+        IsVisibleChanged += (_, _) => { if (!IsVisible) CancelInteractions(); };
 
         RootCanvas.Visibility = settings.Dock ? Visibility.Visible : Visibility.Collapsed;
 
@@ -187,6 +196,7 @@ public partial class DockWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        CancelInteractions();
         _backend.Changed -= OnBackendChanged;
         SizeChanged -= OnWindowSizeChanged;
         _tickTimer.Stop();
@@ -264,6 +274,7 @@ public partial class DockWindow : Window
     void SyncVisibility(bool forceRegion)
     {
         bool shouldShow = IsEffectivelyVisible;
+        if (!shouldShow) CancelInteractions();
         if (_hwnd == IntPtr.Zero)
         {
             if (!shouldShow)
@@ -515,6 +526,7 @@ public partial class DockWindow : Window
 
     void RefreshItems(bool animateWidth)
     {
+        if (_dragging) return;
         var items = SafeGetItems();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var nextOrder = new List<DockTileVisual>(items.Count);
@@ -566,12 +578,17 @@ public partial class DockWindow : Window
 
         if (orderChanged)
         {
+            ClosePreview();
             _orderedTiles.Clear();
             _orderedTiles.AddRange(nextOrder);
             AppsPanel.Children.Clear();
             for (int i = 0; i < _orderedTiles.Count; i++)
                 AppsPanel.Children.Add(_orderedTiles[i].TileButton);
         }
+
+        if (_previewTile != null && (!_previewTile.Item.Running ||
+            (_preview is { IsOpen: true } && !_preview.Matches(_backend.Windows(_previewTile.Item, _monitor)))))
+            ClosePreview();
 
         // Açık bağlam menüsü varsa hedef öğe hâlâ listede mi kontrol et
         if (_contextMenuItem != null && ItemContextPopup.IsOpen)
@@ -688,14 +705,19 @@ public partial class DockWindow : Window
             indicatorPrimary,
             indicatorSecondary);
 
+        iconHost.Children.Add(visual.Badge);
+        AttachInteractions(visual);
+
         button.MouseEnter += (_, _) =>
         {
+            if (_dragging) return;
             Panel.SetZIndex(button, 1); // büyüyen simge komşularının üstünde çizilsin
             ShowHoverBand(button);
             AnimateTileIcon(visual, HoverScale, HoverLift, HoverAnimDuration);
         };
         button.MouseLeave += (_, _) =>
         {
+            if (_dragging) return;
             Panel.SetZIndex(button, 0);
             HideHoverBandSoon();
             visual.MiddlePressed = false;
@@ -711,7 +733,7 @@ public partial class DockWindow : Window
         button.Click += (_, _) =>
         {
             CloseContextMenu();
-            InvokeSafe(() => _backend.Click(visual.Item));
+            InvokeSafe(() => _backend.Click(visual.Item, _monitor));
         };
         button.PreviewMouseDown += (_, e) =>
         {
@@ -787,7 +809,8 @@ public partial class DockWindow : Window
         bool light = _settings.LightGlass;
         var item = visual.Item;
 
-        visual.TileButton.ToolTip = item.Name;
+        visual.TileButton.ToolTip = item.Running ? null : item.Name;
+        System.Windows.Automation.AutomationProperties.SetName(visual.TileButton, item.Name);
         visual.FallbackText.Foreground = light ? LightForeground : DarkForeground;
 
         if (!item.Running)
@@ -819,6 +842,31 @@ public partial class DockWindow : Window
         }
     }
 
+    internal void SetAiStatuses(IReadOnlyDictionary<string, AiState> states)
+    {
+        foreach (var tile in _orderedTiles)
+        {
+            var badge = tile.Badge;
+            AiState? next = states.TryGetValue(tile.Id, out var state) ? state : null;
+            if (Equals(badge.Tag, next)) continue;
+            badge.Tag = next;
+            badge.BeginAnimation(OpacityProperty, null);
+            badge.Visibility = next == null ? Visibility.Collapsed : Visibility.Visible;
+            if (next == null) continue;
+            badge.Width = badge.Height = state == AiState.Running ? 8 : 11;
+            badge.Background = state switch
+            {
+                AiState.Waiting => Brushes.DarkOrange,
+                AiState.Done => Brushes.SpringGreen,
+                AiState.Error => Brushes.Tomato,
+                _ => Brushes.DodgerBlue
+            };
+            if (state == AiState.Waiting)
+                badge.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.55, TimeSpan.FromMilliseconds(850))
+                    { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
+        }
+    }
+
     static void AnimateTileIcon(DockTileVisual visual, double targetScale, double targetLiftY, Duration duration)
     {
         var scaleAnim = new DoubleAnimation(targetScale, duration) { EasingFunction = EaseOut };
@@ -832,6 +880,8 @@ public partial class DockWindow : Window
 
     void OpenContextMenu(DockTileVisual visual)
     {
+        ClosePreview();
+        if (_dragging) return;
         if (!IsEffectivelyVisible) return;
         if (ItemContextPopup.IsOpen)
             ItemContextPopup.IsOpen = false;
@@ -873,7 +923,7 @@ public partial class DockWindow : Window
     {
         var item = _contextMenuItem;
         CloseContextMenu();
-        if (item != null) InvokeSafe(() => _backend.Click(item));
+        if (item != null) InvokeSafe(() => _backend.Click(item, _monitor));
     }
 
     void ContextNewWindow_Click(object sender, RoutedEventArgs e)
@@ -1154,7 +1204,7 @@ public partial class DockWindow : Window
 
     IReadOnlyList<DockItem> SafeGetItems()
     {
-        try { return _backend.Items() ?? Array.Empty<DockItem>(); }
+        try { return _backend.Items(_monitor) ?? Array.Empty<DockItem>(); }
         catch { return Array.Empty<DockItem>(); }
     }
 

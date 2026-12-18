@@ -18,6 +18,7 @@ public partial class App : System.Windows.Application
     Launcher.StartKeyService? _startKey;
     Dock.DockDisplays? _displays;
     Dock.DockBackend? _dockBackend;
+    readonly System.Windows.Threading.DispatcherTimer _badgeTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     Services.TaskbarTintService? _taskbarTint;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -71,6 +72,7 @@ public partial class App : System.Windows.Application
             _taskbarTint.ApplySettings(s);
         }
         _sidebar.SettingsChanged += Apply;
+        Dock.DockFlyout.SettingsChanged += Apply;
         _window.Show();
         _sidebar.Show();
         _dock.Show();
@@ -108,6 +110,18 @@ public partial class App : System.Windows.Application
         Dock.TrayHost.Apply(settings.Dock && settings.ReplaceTaskbar);
         _dock.SecondaryDisplays = _displays = new Dock.DockDisplays(
             settings, _dockBackend, _tray.ShowMenu, _launcher.Toggle, openStart);
+        var badges = new Dock.AiBadges();
+        void UpdateBadges()
+        {
+            if (!_dockBackend.Enabled) return;
+            var now = DateTime.UtcNow;
+            var states = badges.Update(_window.Machine.AiStatuses(now), _dockBackend.Items(0), now);
+            _dock.SetAiStatuses(states);
+            _displays.SetAiStatuses(states);
+        }
+        _badgeTimer.Tick += (_, _) => UpdateBadges();
+        _dockBackend.Changed += UpdateBadges;
+        _badgeTimer.Start();
     }
 
     partial void StartServicesCore(AppSettings settings, IslandWindow window, SidebarWindow sidebar, LauncherWindow launcher, DockWindow dock);
@@ -116,6 +130,7 @@ public partial class App : System.Windows.Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _badgeTimer.Stop();
         _startKey?.Dispose();
         Dock.TrayHost.Stop();
         StopServices();

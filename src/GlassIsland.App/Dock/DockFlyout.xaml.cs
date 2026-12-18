@@ -9,12 +9,19 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using GlassIsland.Core;
 using NAudio.CoreAudioApi;
 
 namespace GlassIsland.App.Dock;
 
 internal partial class DockFlyout : Popup
 {
+    /// <summary>Güncel uygulama ayarlarını verir (App.Services / App.xaml.cs tarafından bağlanır).</summary>
+    internal static Func<AppSettings>? GetSettings;
+
+    /// <summary>Hızlı ayarlar panelinden ayar değiştirildiğinde tetiklenir (App.xaml.cs içinde Apply'a bağlanır).</summary>
+    internal static event Action<AppSettings>? SettingsChanged;
+
     bool _refreshing;
 
     public DockFlyout() => InitializeComponent();
@@ -39,6 +46,7 @@ internal partial class DockFlyout : Popup
         {
             panel.Quick.Visibility = Visibility.Visible;
             panel.Title.Text = "Hızlı ayarlar";
+            panel.SetDndVisual(GetSettings?.Invoke().DoNotDisturb ?? false);
             if (panel.TrayIcons.Bind())
             {
                 panel.TraySection.Visibility = Visibility.Visible;
@@ -89,6 +97,24 @@ internal partial class DockFlyout : Popup
             Level.Text = "—";
             Mute.Content = "Ses yok";
         }
+    }
+
+    void ToggleDnd(object sender, RoutedEventArgs e)
+    {
+        bool next = Dnd.IsChecked == true;
+        SetDndVisual(next);
+        if (GetSettings?.Invoke() is { } settings)
+        {
+            settings.DoNotDisturb = next;
+            SettingsChanged?.Invoke(settings);
+        }
+    }
+
+    void SetDndVisual(bool active)
+    {
+        Dnd.IsChecked = active;
+        DndState.Text = active ? "Açık" : "Kapalı";
+        DndState.Opacity = active ? 0.95 : 0.65;
     }
 
     void ToggleMute(object sender, RoutedEventArgs e) => WithAudio(device =>
