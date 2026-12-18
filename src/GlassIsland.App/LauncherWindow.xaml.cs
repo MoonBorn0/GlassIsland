@@ -219,10 +219,15 @@ public partial class LauncherWindow : Window
 
     void PositionWindow()
     {
-        var work = SystemParameters.WorkArea;
-        Left = Math.Round(work.Left + (work.Width - PanelWidth) / 2.0);
-        Top = Math.Max(work.Top + 12.0, work.Top + Math.Round(work.Height * 0.22));
-        _maxPanelHeight = Math.Clamp(work.Bottom - Top - 16.0, MinPanelHeight, Math.Min(DefaultMaxPanelHeight, Height));
+        var cursor = System.Windows.Forms.Cursor.Position;
+        var work = System.Windows.Forms.Screen.FromPoint(cursor).WorkingArea;
+        double scale = Win32.GetDpiForMonitor(Win32.MonitorFromPoint(cursor, 2), 0, out uint dpi, out _) == 0
+            ? dpi / 96.0 : VisualTreeHelper.GetDpi(this).DpiScaleX;
+        int left = work.Left + (int)Math.Round((work.Width - PanelWidth * scale) / 2);
+        int top = work.Top + (int)Math.Max(12 * scale, Math.Round(work.Height * 0.22));
+        _maxPanelHeight = Math.Clamp((work.Bottom - top) / scale - 16, MinPanelHeight, Math.Min(DefaultMaxPanelHeight, Height));
+        if (_hwnd != IntPtr.Zero)
+            Win32.SetWindowPos(_hwnd, 0, left, top, 0, 0, 0x15 /* NOSIZE | NOZORDER | NOACTIVATE */);
         UpdateRegion(force: true);
     }
 

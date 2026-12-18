@@ -1,0 +1,63 @@
+<Popup x:Class="GlassIsland.App.Dock.DockFlyout" x:ClassModifier="internal"
+       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+       AllowsTransparency="True" PopupAnimation="Fade" StaysOpen="False"
+       Placement="Top" VerticalOffset="-8">
+    <Popup.Resources>
+        <Style x:Key="Action" TargetType="Button">
+            <Setter Property="Margin" Value="0,6,0,0"/>
+            <Setter Property="Padding" Value="12,9"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="{Binding Foreground, ElementName=Title}"/>
+            <Setter Property="Background" Value="#107D8694"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="9" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="#307693BA"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter Property="Background" Value="#507693BA"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Popup.Resources>
+    <Border x:Name="Card" Width="324" CornerRadius="18" Padding="16" Background="#FA191C24"
+            BorderBrush="#558693A9" BorderThickness="1" PreviewKeyDown="OnKeyDownCard">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel>
+            <TextBlock x:Name="Title" Foreground="White" FontSize="17" FontWeight="SemiBold" Margin="4,0,0,8"/>
+            <StackPanel x:Name="Quick" Visibility="Collapsed">
+                <DockPanel Margin="0,0,0,6">
+                    <Button x:Name="Mute" Style="{StaticResource Action}" Click="ToggleMute" Width="86"/>
+                    <TextBlock x:Name="Level" DockPanel.Dock="Right" Width="45" TextAlignment="Center"
+                               VerticalAlignment="Center" Foreground="{Binding Foreground, ElementName=Title}"/>
+                    <Slider x:Name="Volume" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                            IsMoveToPointEnabled="True" Margin="10,5,4,0" AutomationProperties.Name="Ses düzeyi"
+                            VerticalAlignment="Center" ValueChanged="ChangeVolume"/>
+                </DockPanel>
+                <Button Style="{StaticResource Action}" Click="OpenSettings" Tag="sound" Content="Ses ayarları"/>
+                <Button x:Name="Network" Style="{StaticResource Action}" Click="OpenSettings" Tag="network"/>
+                <Button Style="{StaticResource Action}" Click="OpenSettings" Tag="bluetooth" Content="Bluetooth ve cihazlar"/>
+                <Button x:Name="Power" Style="{StaticResource Action}" Click="OpenSettings" Tag="powersleep"/>
+            </StackPanel>
+            <StackPanel x:Name="Dates" Visibility="Collapsed">
+                <Viewbox Height="225">
+                    <Calendar x:Name="Month" Language="tr-TR" FirstDayOfWeek="Monday"/>
+                </Viewbox>
+                <Button Style="{StaticResource Action}" Click="OpenSettings" Tag="dateandtime" Content="Tarih ve saat ayarları"/>
+                <Button Style="{StaticResource Action}" Click="OpenSettings" Tag="notifications" Content="Bildirim ayarları"/>
+            </StackPanel>
+            <TextBlock x:Name="Error" Foreground="{Binding Foreground, ElementName=Title}" TextWrapping="Wrap"/>
+        </StackPanel>
+        </ScrollViewer>
+    </Border>
+</Popup>

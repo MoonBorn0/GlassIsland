@@ -14,12 +14,21 @@ public partial class App : System.Windows.Application
     SidebarWindow? _sidebar;
     LauncherWindow? _launcher;
     DockWindow? _dock;
+    Dock.StartPanel? _start;
+    Launcher.StartKeyService? _startKey;
+    Dock.DockDisplays? _displays;
     Dock.DockBackend? _dockBackend;
     Services.TaskbarTintService? _taskbarTint;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (e.Args is ["--taskbar-guard", var id, var token])
+        {
+            Dock.TaskbarGuard.Watch(id, token);
+            Shutdown();
+            return;
+        }
         // Beklenmeyen bir hata tepsi uygulamasını sessizce kapatmasın.
         DispatcherUnhandledException += (_, args) => args.Handled = true;
         _single = new Mutex(true, @"Local\GlassIsland.SingleInstance", out bool first);
@@ -28,7 +37,8 @@ public partial class App : System.Windows.Application
         var settings = AppSettings.Load(AppSettings.DefaultPath);
         _window = new IslandWindow(settings);
         _sidebar = new SidebarWindow(_window.Machine, settings);
-        _launcher = new LauncherWindow(_window, settings, new Launcher.LauncherBackend());
+        var catalog = new Launcher.LauncherBackend();
+        _launcher = new LauncherWindow(_window, settings, catalog);
         _dockBackend = new Dock.DockBackend();
         _dock = new DockWindow(settings, _dockBackend);
         _taskbarTint = new Services.TaskbarTintService(settings, Dispatcher);
@@ -50,6 +60,9 @@ public partial class App : System.Windows.Application
             _launcher.ApplySettings(s);
             _dock.ApplySettings(s);
             _dockBackend.ApplySettings(s);
+            _startKey?.Enable(s.Dock && s.ReplaceTaskbar);
+            if (!s.Dock) _start?.Close();
+            _displays?.Apply(s);
             _taskbarTint.ApplySettings(s);
         }
         _sidebar.SettingsChanged += Apply;
@@ -58,7 +71,36 @@ public partial class App : System.Windows.Application
         _dock.Show();
         _taskbarTint.Start();
         _tray = new TrayIcon(settings, Apply, () => Shutdown(), _launcher.Toggle);
+        _dock.SettingsMenuRequested += _tray.ShowMenu;
+        _dock.SearchRequested += _launcher.Toggle;
+        FrameworkElement? startAnchor = null;
+        Action<FrameworkElement> openStart = anchor =>
+        {
+            if (_start is { IsVisible: true })
+            {
+                bool same = anchor == startAnchor;
+                _start.Close();
+                if (same) return;
+            }
+            var panel = new Dock.StartPanel(catalog, settings.LightGlass, _tray.ShowMenu);
+            panel.Closed += (_, _) =>
+            {
+                if (_start == panel) { _start = null; startAnchor = null; }
+            };
+            startAnchor = anchor;
+            _start = panel;
+            panel.Open(anchor);
+        };
+        _dock.StartRequested += openStart;
+        _startKey = new Launcher.StartKeyService(Dispatcher, () =>
+        {
+            if (settings.Dock && settings.ReplaceTaskbar)
+                openStart(_displays?.StartAtCursor() ?? _dock.StartButton);
+        });
+        _startKey.Enable(settings.Dock && settings.ReplaceTaskbar);
         StartServices(settings);
+        _dock.SecondaryDisplays = _displays = new Dock.DockDisplays(
+            settings, _dockBackend, _tray.ShowMenu, _launcher.Toggle, openStart);
     }
 
     partial void StartServicesCore(AppSettings settings, IslandWindow window, SidebarWindow sidebar, LauncherWindow launcher, DockWindow dock);
@@ -67,7 +109,9 @@ public partial class App : System.Windows.Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _startKey?.Dispose();
         StopServices();
+        _displays?.Dispose();
         _taskbarTint?.Dispose();
         _dockBackend?.Dispose();
         _tray?.Dispose();

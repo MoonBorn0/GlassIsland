@@ -18,17 +18,15 @@ namespace GlassIsland.App.Dock;
 
 public sealed class DockBackend : IDockBackend, IDisposable
 {
-    readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     readonly WinEventProc _callback;
     readonly List<nint> _hooks = new();
-    FileSystemWatcher? _watcher;
     DockBar? _bar;
     DockApp[] _pins = [];
     DockGroup[] _groups = [];
     DockItem[] _items = [];
     Dictionary<string, ImageSource?> _icons = new();
-    bool _enabled, _busy, _pending, _reloadPins;
+    bool _enabled, _busy, _pending, _pinsLoaded;
     DockStatus? _status;
     long _statusTime;
 
@@ -46,7 +44,7 @@ public sealed class DockBackend : IDockBackend, IDisposable
 
     public void ApplySettings(AppSettings settings)
     {
-        _bar?.Apply(settings.Dock);
+        _bar?.Apply(settings.Dock, settings.ReplaceTaskbar);
         if (_enabled == settings.Dock) return;
         _enabled = settings.Dock;
         if (!_enabled)
@@ -59,8 +57,6 @@ public sealed class DockBackend : IDockBackend, IDisposable
         Hook(0x16, 0x17); // MINIMIZESTART/END
         Hook(0x8000, 0x8003); // CREATE, DESTROY, SHOW, HIDE
         Hook(0x800C, 0x800C); // NAMECHANGE
-        WatchPins();
-        _reloadPins = true;
         Refresh();
     }
 
@@ -83,22 +79,30 @@ public sealed class DockBackend : IDockBackend, IDisposable
         Schedule();
     }
 
-    void WatchPins()
+    public bool CanTogglePin(DockItem item) =>
+        item.Pinned || (Find(item) is { } group && DockInventory.CanPin(group.App));
+
+    public bool TogglePin(DockItem item)
     {
+        if (!_pinsLoaded || Find(item) is not { } group || !CanTogglePin(item)) return false;
+        var pins = _pins.Where(p => !StringComparer.OrdinalIgnoreCase.Equals(p.Id, item.Id)).ToList();
+        if (!item.Pinned)
+        {
+            var app = group.App;
+            if (DockModel.PackageFolder(app.AppId) != null)
+                app = app with { Shortcut = @"shell:AppsFolder\" + app.AppId };
+            pins.Add(app);
+        }
+        var updated = pins.ToArray();
         try
         {
-            _watcher = new FileSystemWatcher(DockInventory.Folder, "*.lnk");
-            _watcher.Created += PinsChanged;
-            _watcher.Deleted += PinsChanged;
-            _watcher.Renamed += PinsChanged;
-            _watcher.Changed += PinsChanged;
-            _watcher.EnableRaisingEvents = true;
+            DockInventory.SavePins(updated);
         }
-        catch (Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException) { }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+        _pins = updated;
+        Refresh();
+        return true;
     }
-
-    void PinsChanged(object sender, FileSystemEventArgs args) =>
-        _dispatcher.BeginInvoke(() => { _reloadPins = true; Schedule(); });
 
     void Schedule()
     {
@@ -111,25 +115,27 @@ public sealed class DockBackend : IDockBackend, IDisposable
         if (!_enabled) return;
         if (_busy) { _pending = true; return; }
         _busy = true;
-        bool reload = _reloadPins;
-        _reloadPins = false;
+        bool reload = !_pinsLoaded;
+        var snapshot = _pins;
         var previous = _items.Select(i => i.Id).ToArray();
         var cache = _icons;
         try
         {
             var result = await Task.Run(() =>
             {
-                var pins = reload ? DockInventory.Pins() : _pins;
+                var pins = reload ? DockInventory.Pins() : snapshot;
                 var groups = DockInventory.Scan(pins, previous);
                 var icons = groups.ToDictionary(g => g.App.Id, g =>
                     (!reload || g.App.Shortcut == null) && cache.TryGetValue(g.App.Id, out var icon)
                         ? icon : LoadIcon(g.App));
                 return (pins, groups, icons);
             });
-            if (!_enabled) return;
+            if (!_enabled || snapshot != _pins) return;
             (_pins, _groups, _icons) = result;
+            _pinsLoaded = true;
             var active = Foreground();
-            var items = _groups.Select(g => new DockItem(g.App.Id, g.App.Name, g.App.Shortcut != null,
+            var pinned = _pins.Select(p => p.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var items = _groups.Select(g => new DockItem(g.App.Id, g.App.Name, pinned.Contains(g.App.Id),
                 g.Windows.Count != 0, g.Windows.Contains(active), g.Windows.Count)).ToArray();
             if (!_items.SequenceEqual(items))
             {
@@ -212,23 +218,6 @@ public sealed class DockBackend : IDockBackend, IDisposable
             foreach (var hwnd in group.Windows) PostMessage(hwnd, 0x10 /* WM_CLOSE */, 0, 0);
     }
 
-    public void OpenStart() => Shortcut(0);
-    public void OpenSearch() => Shortcut('S');
-    public void OpenTray() => Shortcut('B');
-    public void OpenQuickSettings() => Shortcut('A');
-    public void OpenNotifications() => Shortcut('N');
-
-    static void Shortcut(int key)
-    {
-        keybd_event(0x5B, 0, 0, 0);
-        if (key != 0)
-        {
-            keybd_event((byte)key, 0, 0, 0);
-            keybd_event((byte)key, 0, 2, 0);
-        }
-        keybd_event(0x5B, 0, 2, 0);
-    }
-
     public DockStatus Status()
     {
         if (_status != null && Environment.TickCount64 - _statusTime < 1000) return _status;
@@ -268,8 +257,6 @@ public sealed class DockBackend : IDockBackend, IDisposable
         _timer.Stop();
         foreach (var hook in _hooks) UnhookWinEvent(hook);
         _hooks.Clear();
-        _watcher?.Dispose();
-        _watcher = null;
     }
 
     public void Dispose()
@@ -286,5 +273,4 @@ public sealed class DockBackend : IDockBackend, IDisposable
     [DllImport("user32.dll")] static extern nint GetAncestor(nint hwnd, uint flags);
     [DllImport("user32.dll")] static extern bool ShowWindowAsync(nint hwnd, int command);
     [DllImport("user32.dll")] static extern bool PostMessage(nint hwnd, uint message, nint wParam, nint lParam);
-    [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, nuint extra);
 }

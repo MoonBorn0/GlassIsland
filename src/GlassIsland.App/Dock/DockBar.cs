@@ -19,17 +19,23 @@ internal sealed class DockBar : IDisposable
     sealed record Recovery(bool Changed, int Previous);
 
     readonly DockWindow _dock;
+    readonly nint _secondary;
+    Win32.RECT? _reserved;
+    internal bool Registered => _registered;
     readonly HwndSource _source;
     readonly uint _callback = RegisterWindowMessage("GlassIsland.Dock.AppBar");
     readonly uint _taskbarCreated = RegisterWindowMessage("TaskbarCreated");
     readonly DispatcherTimer _timer;
     readonly object _gate = new();
+    TaskbarGuard? _guard;
+    bool _replace;
     BarData _data;
     bool _enabled, _registered, _positioning, _suppressed, _ending;
 
-    internal DockBar(DockWindow dock)
+    internal DockBar(DockWindow dock, nint secondary = 0)
     {
         _dock = dock;
+        _secondary = secondary;
         _data = new BarData
         {
             Size = (uint)Marshal.SizeOf<BarData>(), Window = new WindowInteropHelper(dock).EnsureHandle(),
@@ -38,21 +44,29 @@ internal sealed class DockBar : IDisposable
         _source = HwndSource.FromHwnd(_data.Window);
         _source.AddHook(WindowMessage);
         _timer = new DispatcherTimer(DispatcherPriority.Background, dock.Dispatcher) { Interval = TimeSpan.FromSeconds(1) };
-        _timer.Tick += (_, _) => UpdateFullscreen();
+        _timer.Tick += (_, _) =>
+        {
+            if (!_registered && _enabled) Apply(true, _replace);
+            else UpdateFullscreen();
+            _guard?.Hide(_dock.SecondaryDisplays);
+        };
         Application.Current.SessionEnding += SessionEnding;
         AppDomain.CurrentDomain.UnhandledException += Unhandled;
         AppDomain.CurrentDomain.ProcessExit += ProcessExit;
     }
 
-    internal void Apply(bool enabled)
+    internal void Apply(bool enabled, bool replace)
     {
         lock (_gate)
         {
             if (_ending) return;
             _enabled = enabled;
+            _replace = replace;
+            if (!replace) StopGuard();
             if (enabled)
             {
                 if (!_registered) Register();
+                if (_registered && replace && _secondary == 0) _guard ??= TaskbarGuard.Start();
                 UpdateFullscreen();
                 _timer.Start();
             }
@@ -65,15 +79,24 @@ internal sealed class DockBar : IDisposable
         }
     }
 
+    void StopGuard()
+    {
+        _guard?.Dispose();
+        _guard = null;
+    }
+
+    // Dock ekrandan alan ayırmaz (ABM_NEW/SETPOS yok): uygulamalar tam ekranı kullanır, dock otomatik gizlenip
+    // alt kenarda belirir. Windows çubuğu yine otomatik gizlemeye alınır.
     void Register()
     {
-        if (_callback == 0 || SHAppBarMessage(New, ref _data) == 0)
-        {
-            Release();
-            return;
-        }
         _registered = true;
-        if (!EnableAutoHide() || !Position()) Release();
+        _reserved = null;
+        if ((_secondary == 0 && !EnableAutoHide()) || !Position()) Release();
+    }
+
+    internal void Reposition()
+    {
+        if (_registered && !Position()) Release();
     }
 
     bool Position()
@@ -82,22 +105,21 @@ internal sealed class DockBar : IDisposable
         _positioning = true;
         try
         {
-            var monitor = Win32.MonitorFromWindow(0, 1 /* MONITOR_DEFAULTTOPRIMARY */);
+            var monitor = _secondary != 0 ? _secondary : Win32.MonitorFromWindow(0, 1 /* MONITOR_DEFAULTTOPRIMARY */);
             var info = new Win32.MONITORINFO { cbSize = (uint)Marshal.SizeOf<Win32.MONITORINFO>() };
             if (!Win32.GetMonitorInfo(monitor, ref info)) return false;
-            int height = (int)Math.Round(64 * GetDpiForWindow(_data.Window) / 96.0);
+            if (_secondary != 0 && (info.dwFlags & 1) != 0) return false;
+            var scale = GetDpiForWindow(_data.Window) / 96.0;
+            int height = (int)Math.Round((DockGeometry.DockHeight + DockGeometry.BottomMargin) * scale);
             if (height <= 0) return false;
             _data.Rect = info.rcMonitor;
             _data.Rect.Top = _data.Rect.Bottom - height;
-            if (SHAppBarMessage(QueryPos, ref _data) == 0) return false;
-            _data.Rect.Top = _data.Rect.Bottom - height;
-            if (SHAppBarMessage(SetPos, ref _data) == 0) return false;
-            // The shell reserves the strip but does not move the HWND. Keep the
-            // taller transparent animation canvas aligned with its bottom edge.
+            _reserved = _data.Rect;
+            // Keep the taller transparent animation canvas aligned with the monitor's bottom edge.
             if (Win32.GetWindowRect(_data.Window, out var window))
             {
-                int canvas = window.Bottom - window.Top;
-                if (canvas > 0 && (window.Bottom != _data.Rect.Bottom || window.Left != _data.Rect.Left
+                int canvas = (int)Math.Round(DockGeometry.WindowHeight * scale);
+                if (canvas > 0 && (window.Bottom - window.Top != canvas || window.Bottom != _data.Rect.Bottom || window.Left != _data.Rect.Left
                     || window.Right != _data.Rect.Right))
                     SetWindowPos(_data.Window, 0, _data.Rect.Left, _data.Rect.Bottom - canvas,
                         _data.Rect.Right - _data.Rect.Left, canvas, 0x14 /* NOACTIVATE | NOZORDER */);
@@ -145,17 +167,23 @@ internal sealed class DockBar : IDisposable
 
     void Release()
     {
-        if (_registered)
-        {
-            _registered = false;
-            SHAppBarMessage(Remove, ref _data);
-        }
+        StopGuard();
+        _registered = false;
+        if (_secondary == 0) RestoreState(_data);
+    }
+
+    internal static void RestoreState(BarData data)
+    {
         try
         {
             if (!File.Exists(Journal) || ReadRecovery() is not { } saved ||
                 Win32.FindWindowEx(0, 0, "Shell_TrayWnd", null) == 0) return;
-            if (State() != saved.Previous) SetTaskbar(saved.Previous);
-            if (State() == saved.Previous) File.Delete(Journal);
+            if ((int)SHAppBarMessage(GetState, ref data) != saved.Previous)
+            {
+                data.Param = saved.Previous;
+                SHAppBarMessage(SetState, ref data);
+            }
+            if ((int)SHAppBarMessage(GetState, ref data) == saved.Previous) File.Delete(Journal);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -169,12 +197,12 @@ internal sealed class DockBar : IDisposable
         else if (message == _taskbarCreated && message != 0)
         {
             _registered = false;
-            Apply(_enabled);
+            Apply(_enabled, _replace);
         }
         else if (_registered && ((message == _callback && wParam == 1 /* ABN_POSCHANGED */)
             || message is 0x007E or 0x02E0 /* DISPLAYCHANGE, DPICHANGED */))
         {
-            if (!_positioning) _dock.Dispatcher.BeginInvoke(() => { if (_registered) Position(); });
+            if (!_positioning || message == 0x02E0) _dock.Dispatcher.BeginInvoke(Reposition);
         }
         return 0;
     }
@@ -184,16 +212,34 @@ internal sealed class DockBar : IDisposable
     {
         var foreground = Win32.GetForegroundWindow();
         var monitor = Win32.MonitorFromWindow(_data.Window, 2);
+        // A full-screen video can remain visible on this monitor while the
+        // user works on a different one. Find the local top-level window.
+        if (Win32.MonitorFromWindow(foreground, 0) != monitor)
+        {
+            foreground = 0;
+            Win32.EnumWindows((hwnd, _) =>
+            {
+                if (!Win32.IsWindowVisible(hwnd) || Win32.IsIconic(hwnd)
+                    || Win32.MonitorFromWindow(hwnd, 0) != monitor
+                    || Win32.GetWindowThreadProcessId(hwnd, out uint owner) == 0 || owner == Environment.ProcessId
+                    || (Win32.GetWindowLongPtr(hwnd, Win32.GWL_EXSTYLE).ToInt64() & Win32.WS_EX_TOOLWINDOW) != 0
+                    || (Win32.DwmGetWindowAttribute(hwnd, Win32.DWMWA_CLOAKED, out int hidden, sizeof(int)) == 0 && hidden != 0))
+                    return true;
+                foreground = hwnd;
+                return false;
+            }, 0);
+        }
         var info = new Win32.MONITORINFO { cbSize = (uint)Marshal.SizeOf<Win32.MONITORINFO>() };
         var name = new StringBuilder(256);
         bool fullscreen = foreground != 0 && Win32.GetWindowThreadProcessId(foreground, out uint pid) != 0
             && pid != Environment.ProcessId && Win32.GetClassName(foreground, name, name.Capacity) != 0
-            && name.ToString() is not ("Progman" or "WorkerW" or "Shell_TrayWnd")
+            && name.ToString() is not ("Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd")
             && Win32.MonitorFromWindow(foreground, 0) == monitor && Win32.GetMonitorInfo(monitor, ref info)
             && Win32.GetWindowRect(foreground, out var rect) && IslandLayout.CoversMonitor(
                 (rect.Left, rect.Top, rect.Right, rect.Bottom),
                 (info.rcMonitor.Left, info.rcMonitor.Top, info.rcMonitor.Right, info.rcMonitor.Bottom));
-        if (_suppressed != fullscreen) _dock.SetSuppressed(_suppressed = fullscreen);
+        bool hide = fullscreen || (_secondary != 0 && !_registered);
+        if (_suppressed != hide) _dock.SetSuppressed(_suppressed = hide);
     }
 
     void SessionEnding(object sender, SessionEndingCancelEventArgs e) => End();
@@ -219,7 +265,7 @@ internal sealed class DockBar : IDisposable
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    struct BarData
+    internal struct BarData
     {
         public uint Size;
         public nint Window;

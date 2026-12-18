@@ -14,6 +14,21 @@ public class AppSettingsTests
         Assert.False(s.LightGlass);
         Assert.False(s.HideNativeOsd);
         Assert.False(s.StartWithWindows);
+        Assert.False(s.ReplaceTaskbar);
+    }
+
+    [Fact]
+    public void TaskbarReplacement_IsOptInForExistingDockUsers()
+    {
+        var path = TempPath();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, """{"Dock":true}""");
+        var settings = AppSettings.Load(path);
+        Assert.True(settings.Dock);
+        Assert.False(settings.ReplaceTaskbar);
+        settings.ReplaceTaskbar = true;
+        settings.Save(path);
+        Assert.Equal(settings, AppSettings.Load(path));
     }
 
     [Fact]

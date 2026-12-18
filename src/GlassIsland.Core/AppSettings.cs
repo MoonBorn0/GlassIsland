@@ -22,6 +22,8 @@ public sealed record AppSettings
     public bool TaskbarTint { get; set; }
     /// <summary>Altta GlassIsland dock'u göster; Windows görev çubuğu otomatik gizlenir.</summary>
     public bool Dock { get; set; }
+    /// <summary>Dock açıkken ana ekrandaki Windows görev çubuğunu tamamen gizle.</summary>
+    public bool ReplaceTaskbar { get; set; }
 
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GlassIsland", "settings.json");

@@ -5,6 +5,12 @@ namespace GlassIsland.App.Native;
 
 internal static class Win32
 {
+    [DllImport("user32.dll")]
+    internal static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int width, int height, uint flags);
+    [DllImport("user32.dll")]
+    internal static extern nint MonitorFromPoint(System.Drawing.Point point, uint flags);
+    [DllImport("shcore.dll")]
+    internal static extern int GetDpiForMonitor(nint monitor, int type, out uint x, out uint y);
     public const int GWL_EXSTYLE = -20;
     public const int WS_EX_TOOLWINDOW = 0x00000080;
     public const int WS_EX_NOACTIVATE = 0x08000000;

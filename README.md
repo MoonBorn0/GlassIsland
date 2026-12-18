@@ -41,9 +41,19 @@ yerel olarak `%APPDATA%\GlassIsland\launch-history.json` dosyasında tutulur.
 
 ## Dock ve görev çubuğu
 
-Görev çubuğunu renklendirme seçeneği (`TaskbarTint`) Windows çubuğuna GlassIsland’ın cam rengini uygular. Dock seçeneği (`Dock`) bundan bağımsızdır. Dock açıldığında ana ekranın altındaki 64 DIP alan ayrılır ve Windows görev çubuğu otomatik gizlenir. Dock kapatıldığında veya GlassIsland’dan çıkıldığında önceki otomatik gizleme ayarı geri yüklenir. Beklenmedik bir kapanıştan sonra geri yükleme bilgisi `%APPDATA%\GlassIsland\dock-taskbar.json` dosyasında tutulur ve Dock kapalıysa sonraki başlangıçta uygulanır.
+Görev çubuğunu renklendirme seçeneği (`TaskbarTint`) Windows çubuğuna GlassIsland’ın cam rengini uygular. Dock seçeneği (`Dock`) bundan bağımsızdır. Dock açıldığında bağlı her ekranın altında bir dock oluşur; ekrandan alan ayırmaz, uygulamalar tam ekranı kullanır. Dock otomatik gizlenir: fare ekranın alt kenarına değince yukarı kayar, dock'tan çıkınca aşağı iner. Windows görev çubuğu otomatik gizlenir. Dock kapatıldığında veya GlassIsland’dan çıkıldığında önceki otomatik gizleme ayarı geri yüklenir. Beklenmedik bir kapanıştan sonra geri yükleme bilgisi `%APPDATA%\GlassIsland\dock-taskbar.json` dosyasında tutulur ve Dock kapalıysa sonraki başlangıçta uygulanır.
 
-Dock önce görev çubuğuna sabitlenmiş `.lnk` kısayollarını dosya adına göre, ardından çalışan diğer uygulamaları ilk görüldükleri sırayla gösterir. Kısayol dosyası olmayan bazı Store uygulamaları yalnızca çalışırken görünür. **Win+B** Windows bildirim alanına odaklanır. Tepsi simgelerine buradan ulaşabilirsiniz.
+**Windows görev çubuğunun yerini al** seçeneği Dock’u açar ve Dock için alan ayrılan ekranlardaki Windows çubuklarını alt kenara gelindiğinde de gizli tutar. Bu seçenek varsayılan olarak kapalıdır. Windows’un otomatik gizleme ayarı tüm ekranları etkiler. Ekran takıp çıkarıldığında dock’lar güncellenir. Sabitler ve açık uygulamalar tüm ekranlarda ortaktır. Her ekranın ölçeklendirmesi ve tam ekran durumu ayrı izlenir. Ayrı bir GlassIsland işlemi ana uygulama beklenmedik şekilde kapanırsa çubuğu geri getirmeye çalışır. Yardımcı işlem başlatılamazsa Dock normal otomatik gizleme ile çalışır.
+
+Dock’taki **Başlat simgesine sağ tıklayarak** GlassIsland menüsünü açabilirsiniz. Standart Windows davranışına dönmek için menüden **Dock** seçeneğini kapatın. Windows kabuğu çalışmaya devam eder. Görev çubuğunun yerini alma modu açıkken sol veya sağ **Windows** tuşuna tek başına basıp bırakmak imlecin bulunduğu ekranda GlassIsland Başlat menüsünü açıp kapatır. Win+E, Win+L gibi birleşimler Windows'a iletilir. Bu mod kapatıldığında tuş dinleyicisi kaldırılır. Tuş geçmişi tutulmaz.
+
+Dock ilk kullanımda Windows sabitlerini bir kez içe aktarır. Kısayol kopyaları ve `pins.json` dosyası `%APPDATA%\GlassIsland\Dock` altında tutulur. Bir uygulamaya sağ tıklayıp **Dock’a sabitle** veya **Dock’tan kaldır** seçeneğini kullanın. Windows’taki sabitleriniz değişmez.
+
+- **Başlat** yüklü uygulamaları listeler. Yazmaya başlayarak filtreleyebilir, yön tuşları ve Enter ile uygulama açabilirsiniz. Güç menüsünden oturumu kilitleyebilir, yeniden başlatabilir veya kapatabilirsiniz.
+- **Ara** GlassIsland başlatıcısında uygulamaları ve açık pencereleri arar.
+- **Çalışan uygulamalar** açık pencereleri öne getirir. Başlat kısayoluyla eşleşen arka plan uygulamalarını tekrar açabilir. **Sistem tepsisi** bölümündeki uygulamayı açmak için adına, kendi menüsünü istemek için sağ tıklayın veya **⋯** düğmesine basın. Bu özellik Explorer’ın UI Automation ile sunduğu öğeleri kullanır. Gizli simgeler listelenmeyebilir ve bazı uygulamalar bu yolla menü açmayı desteklemez.
+- **Hızlı ayarlar** ses düzeyini ve sessiz modu doğrudan değiştirir. Ağ ve pil durumunu gösterir. Ayrıntılı ayarlar Windows Ayarları’nda açılır.
+- **Saat** takvimi açar. Windows bildirim geçmişi için [MSIX sürümü](packaging/README.md) ve kullanıcının bildirim erişimi izni gerekir. En yeni 25 bildirim panel açıkken üç saniyede bir yenilenir. **×** bildirimi Windows bildirim merkezinden de kaldırır. Bildirimler diske kaydedilmez.
 
 ## Kurulum
 

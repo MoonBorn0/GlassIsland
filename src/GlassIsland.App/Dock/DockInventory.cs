@@ -5,6 +5,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using System.Text;
+using System.Text.Json;
 using GlassIsland.App.Launcher;
 using GlassIsland.App.Native;
 using GlassIsland.Core;
@@ -13,15 +14,75 @@ namespace GlassIsland.App.Dock;
 
 internal static class DockInventory
 {
-    internal static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+    static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar");
+    static readonly string PinFolder = Path.Combine(Path.GetDirectoryName(AppSettings.DefaultPath)!, "Dock");
+    static readonly string PinFile = Path.Combine(PinFolder, "pins.json");
+
+    internal static DockApp[] Pins()
+    {
+        try
+        {
+            if (File.Exists(PinFile))
+            {
+                var saved = JsonSerializer.Deserialize<DockApp[]>(File.ReadAllText(PinFile));
+                if (saved == null || saved.Any(p => p == null || string.IsNullOrWhiteSpace(p.Id)))
+                    throw new JsonException();
+                return saved;
+            }
+            Directory.CreateDirectory(PinFolder);
+            var pins = new List<DockApp>();
+            foreach (var app in WindowsPins())
+            {
+                // Keep shortcut arguments, custom icons and working directories
+                // even after a user unpins the original from Windows.
+                if (app.Shortcut is { } link && Path.IsPathFullyQualified(link))
+                {
+                    var copy = Path.Combine(PinFolder, Path.GetFileName(link));
+                    try { File.Copy(link, copy, true); }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                    {
+                        if (CanPin(app)) pins.Add(app with { Shortcut = null });
+                        continue;
+                    }
+                    pins.Add(app with { Shortcut = copy });
+                }
+                else pins.Add(app);
+            }
+            var result = pins.DistinctBy(p => p.Id, StringComparer.OrdinalIgnoreCase).ToArray();
+            SavePins(result);
+            return result;
+        }
+        catch (JsonException)
+        {
+            try
+            {
+                File.Copy(PinFile, PinFile + "." + Guid.NewGuid().ToString("N") + ".bak");
+                SavePins([]);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            return [];
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
+    }
+
+    internal static bool CanPin(DockApp app) =>
+        DockModel.PackageFolder(app.AppId) != null ||
+        (app.Exe != null && !app.Exe.EndsWith(@"\ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase));
+
+    internal static void SavePins(DockApp[] pins)
+    {
+        Directory.CreateDirectory(PinFolder);
+        File.WriteAllText(PinFile + ".tmp", JsonSerializer.Serialize(pins));
+        File.Move(PinFile + ".tmp", PinFile, true);
+    }
 
     /// <summary>
     /// Windows görev çubuğundaki sabitler, görev çubuğundaki sırayla: kısayol klasöründeki .lnk dosyaları ve
     /// kısayolu olmayan Store sabitleri (Taskband\Favorites verisinde AppsFolder kimliğiyle geçenler).
     /// Veri okunamazsa kısayollar alfabetik sıralanır.
     /// </summary>
-    internal static DockApp[] Pins()
+    static DockApp[] WindowsPins()
     {
         string[] links;
         try { links = Directory.GetFiles(Folder, "*.lnk"); }
@@ -68,7 +129,7 @@ internal static class DockInventory
         catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return null; }
     }
 
-    static DockApp ReadLink(string path)
+    internal static DockApp ReadLink(string path)
     {
         string? exe = null, id = null;
         object? link = null;

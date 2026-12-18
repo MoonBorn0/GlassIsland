@@ -75,33 +75,9 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Grid Background="Transparent">
-                            <Border x:Name="ActiveBg"
-                                    Width="44"
-                                    Height="44"
-                                    Margin="0,1,0,0"
-                                    VerticalAlignment="Top"
-                                    CornerRadius="12"
-                                    Background="{TemplateBinding Background}"/>
-                            <Border x:Name="HoverOverlay"
-                                    Width="44"
-                                    Height="44"
-                                    Margin="0,1,0,0"
-                                    VerticalAlignment="Top"
-                                    CornerRadius="12"
-                                    Background="{DynamicResource DockHoverBrush}"
-                                    Opacity="0"/>
+                        <Grid Background="{TemplateBinding Background}">
                             <ContentPresenter/>
                         </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="HoverOverlay" Property="Opacity" Value="1"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="HoverOverlay" Property="Background" Value="{DynamicResource DockPressedBrush}"/>
-                                <Setter TargetName="HoverOverlay" Property="Opacity" Value="1"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -136,7 +112,8 @@
                             Style="{StaticResource DockPillButton}"
                             Width="40"
                             Height="40"
-                            ToolTip="Başlat"
+                            ToolTip="Başlat · GlassIsland menüsü için sağ tıkla"
+                            PreviewMouseRightButtonUp="StartButton_RightClick"
                             Click="StartButton_Click">
                         <Path x:Name="StartIconPath"
                               Width="18"
@@ -204,7 +181,7 @@
                             Style="{StaticResource DockPillButton}"
                             Width="28"
                             Height="38"
-                            ToolTip="Gizli simgeler"
+                            ToolTip="Sistem tepsisi ve çalışan uygulamalar"
                             Click="TrayButton_Click">
                         <TextBlock FontFamily="{StaticResource IconFont}"
                                    Text="&#xE70E;"
@@ -285,7 +262,7 @@
                             Height="38"
                             Margin="2,0,0,0"
                             Padding="9,0"
-                            ToolTip="Bildirimler ve takvim"
+                            ToolTip="Takvim, bildirimler ve saat ayarları"
                             Click="ClockButton_Click">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                             <TextBlock x:Name="ClockText"
@@ -366,6 +343,16 @@
                                                Width="22"
                                                VerticalAlignment="Center"/>
                                     <TextBlock Text="Yeni pencere" FontSize="12.5" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Button x:Name="ContextPinButton"
+                                    Style="{StaticResource GlassMenuButton}"
+                                    Click="ContextPin_Click">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock x:Name="ContextPinIcon" FontFamily="{StaticResource IconFont}"
+                                               FontSize="12" Width="22" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="ContextPinLabel" FontSize="12.5" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
 

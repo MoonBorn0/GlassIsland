@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -36,6 +37,14 @@ public partial class DockWindow : Window
     const double HoverOverflow = 26.0;
     Rect? _hoverBand;
     DispatcherTimer? _hoverBandOff;
+
+    // Otomatik gizleme: 0 = ekranın altına kaymış (tıklanmaz), 1 = görünür.
+    const double SlideDistance = DockGeometry.DockHeight + DockGeometry.BottomMargin + 6;
+    static readonly TimeSpan HideDelay = TimeSpan.FromMilliseconds(650);
+    double _reveal, _revealTarget;
+    DateTime _lastInside;
+    DispatcherTimer? _edgeTimer;
+    Rect _dockBounds; // tam görünür dock'un kanvas koordinatları
     static readonly Duration PressAnimDuration = new(TimeSpan.FromMilliseconds(70));
     static readonly CubicEase EaseOut = FrozenEase();
 
@@ -60,9 +69,6 @@ public partial class DockWindow : Window
     static readonly SolidColorBrush DarkPressedBrush = Frozen(Color.FromArgb(0x32, 0xFF, 0xFF, 0xFF));
     static readonly SolidColorBrush LightPressedBrush = Frozen(Color.FromArgb(0x2A, 0x14, 0x16, 0x1C));
 
-    static readonly SolidColorBrush DarkActiveTileBg = Frozen(Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF));
-    static readonly SolidColorBrush LightActiveTileBg = Frozen(Color.FromArgb(0x0E, 0x14, 0x16, 0x1C));
-
     static readonly SolidColorBrush DividerDarkBrush = Frozen(Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF));
     static readonly SolidColorBrush DividerLightBrush = Frozen(Color.FromArgb(0x22, 0x14, 0x16, 0x1C));
 
@@ -70,11 +76,6 @@ public partial class DockWindow : Window
     static readonly SolidColorBrush ActivePillLightBrush = Frozen(Color.FromRgb(0x2B, 0x64, 0xC8));
     static readonly SolidColorBrush RunningDotDarkBrush = Frozen(Color.FromArgb(0xB8, 0xF5, 0xF7, 0xFF));
     static readonly SolidColorBrush RunningDotLightBrush = Frozen(Color.FromArgb(0x99, 0x14, 0x16, 0x1C));
-
-    static readonly SolidColorBrush DarkFallbackWellBg = Frozen(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
-    static readonly SolidColorBrush LightFallbackWellBg = Frozen(Color.FromArgb(0x14, 0x14, 0x16, 0x1C));
-    static readonly SolidColorBrush DarkFallbackWellBorder = Frozen(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF));
-    static readonly SolidColorBrush LightFallbackWellBorder = Frozen(Color.FromArgb(0x20, 0x14, 0x16, 0x1C));
 
     static readonly SolidColorBrush DarkTooltipBg = Frozen(Color.FromArgb(0xF0, 0x0E, 0x0F, 0x14));
     static readonly SolidColorBrush LightTooltipBg = Frozen(Color.FromArgb(0xF5, 0xF4, 0xF6, 0xFA));
@@ -94,7 +95,6 @@ public partial class DockWindow : Window
         public DockItem Item { get; set; }
         public Button TileButton { get; }
         public Image IconImage { get; }
-        public Border FallbackBadge { get; }
         public TextBlock FallbackText { get; }
         public ScaleTransform IconScale { get; }
         public TranslateTransform IconLift { get; }
@@ -108,7 +108,6 @@ public partial class DockWindow : Window
             DockItem item,
             Button tileButton,
             Image iconImage,
-            Border fallbackBadge,
             TextBlock fallbackText,
             ScaleTransform iconScale,
             TranslateTransform iconLift,
@@ -120,7 +119,6 @@ public partial class DockWindow : Window
             Item = item;
             TileButton = tileButton;
             IconImage = iconImage;
-            FallbackBadge = fallbackBadge;
             FallbackText = fallbackText;
             IconScale = iconScale;
             IconLift = iconLift;
@@ -159,6 +157,7 @@ public partial class DockWindow : Window
     (bool Visible, double CanvasW, double CanvasH, double DockW, double ScaleX, double ScaleY)? _lastRegionKey;
 
     bool IsEffectivelyVisible => _settings.Dock && !_suppressed;
+    internal DockDisplays? SecondaryDisplays { get; set; }
 
     public DockWindow(AppSettings settings, IDockBackend backend)
     {
@@ -181,6 +180,7 @@ public partial class DockWindow : Window
         _backend.Changed += OnBackendChanged;
 
         _tickTimer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => OnTick(), Dispatcher);
+        _edgeTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(40), DispatcherPriority.Input, (_, _) => CheckEdge(), Dispatcher);
 
         ApplyTheme();
     }
@@ -190,6 +190,8 @@ public partial class DockWindow : Window
         _backend.Changed -= OnBackendChanged;
         SizeChanged -= OnWindowSizeChanged;
         _tickTimer.Stop();
+        _edgeTimer?.Stop();
+        _hoverBandOff?.Stop();
         StopAnimation();
         CloseContextMenu();
         base.OnClosed(e);
@@ -297,7 +299,55 @@ public partial class DockWindow : Window
 
         if (!_tickTimer.IsEnabled)
             _tickTimer.Start();
+        if (_edgeTimer is { IsEnabled: false })
+            _edgeTimer.Start();
     }
+
+    // ---------- Otomatik gizleme ----------
+
+    /// <summary>
+    /// Fare bu ekranın alt kenarına değince dock yukarı kayar; dock'tan (ya da açık menüsünden) çıkınca kısa bir
+    /// gecikmeyle aşağı iner. Gizliyken pencere bölgesi boştur: tıklamalar alttaki uygulamaya gider.
+    /// </summary>
+    void CheckEdge()
+    {
+        if (_hwnd == IntPtr.Zero || !IsEffectivelyVisible) return;
+        if (!GetCursorPos(out var p) || !Win32.GetWindowRect(_hwnd, out var r)) return;
+        var target = PresentationSource.FromVisual(this)?.CompositionTarget;
+        double sx = target?.TransformToDevice.M11 ?? 1.0, sy = target?.TransformToDevice.M22 ?? 1.0;
+
+        bool atEdge = p.X >= r.Left && p.X < r.Right && p.Y >= r.Bottom - 2;
+        var dock = new Rect(r.Left + _dockBounds.X * sx, r.Top + (_dockBounds.Y - HoverOverflow) * sy,
+            _dockBounds.Width * sx, (_dockBounds.Height + HoverOverflow + DockGeometry.BottomMargin) * sy);
+        dock.Inflate(6 * sx, 6 * sy);
+        bool overDock = _revealTarget > 0 && dock.Contains(p.X, p.Y);
+        // Dock'tan açılan Başlat/tepsi/saat panelleri kendi pencerelerimiz: açıkken dock da açık kalsın.
+        bool ownForeground = Win32.GetWindowThreadProcessId(Win32.GetForegroundWindow(), out uint fgPid) != 0
+            && fgPid == Environment.ProcessId;
+        bool busy = ItemContextPopup.IsOpen || Mouse.Captured != null || ownForeground;
+
+        var now = DateTime.UtcNow;
+        if (atEdge || overDock || (busy && _revealTarget > 0))
+        {
+            _lastInside = now;
+            SetReveal(true);
+        }
+        else if (_revealTarget > 0 && now - _lastInside > HideDelay)
+            SetReveal(false);
+    }
+
+    void SetReveal(bool show)
+    {
+        double t = show ? 1 : 0;
+        if (_revealTarget == t) return;
+        _revealTarget = t;
+        // Açılırken her şeyin üstüne al: tıklama asla arkadaki pencereye geçmesin.
+        if (show) Win32.SetWindowPos(_hwnd, -1 /* HWND_TOPMOST */, 0, 0, 0, 0, 0x13 /* NOSIZE | NOMOVE | NOACTIVATE */);
+        StartAnimation();
+    }
+
+    [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
+    [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
 
     void ApplyTheme()
     {
@@ -337,6 +387,7 @@ public partial class DockWindow : Window
         ContextMenuCloseDivider.Background = dividerBrush;
         ContextOpenButton.Foreground = primaryFg;
         ContextNewWindowButton.Foreground = primaryFg;
+        ContextPinButton.Foreground = primaryFg;
         ContextCloseButton.Foreground = light ? DangerLightBrush : DangerDarkBrush;
 
         // Mevcut uygulama karolarının tema fırçalarını güncelle
@@ -567,17 +618,6 @@ public partial class DockWindow : Window
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        var fallbackBadge = new Border
-        {
-            Width = 32,
-            Height = 32,
-            CornerRadius = new CornerRadius(9),
-            BorderThickness = new Thickness(1),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = fallbackText,
-            Visibility = Visibility.Collapsed,
-        };
 
         var iconHost = new Grid
         {
@@ -590,7 +630,7 @@ public partial class DockWindow : Window
             RenderTransform = transformGroup,
         };
         iconHost.Children.Add(iconImage);
-        iconHost.Children.Add(fallbackBadge);
+        iconHost.Children.Add(fallbackText);
 
         var indicatorPrimary = new Border
         {
@@ -639,7 +679,6 @@ public partial class DockWindow : Window
             item,
             button,
             iconImage,
-            fallbackBadge,
             fallbackText,
             scale,
             lift,
@@ -716,7 +755,7 @@ public partial class DockWindow : Window
                 visual.IconImage.Source = icon;
             }
             visual.IconImage.Visibility = Visibility.Visible;
-            visual.FallbackBadge.Visibility = Visibility.Collapsed;
+            visual.FallbackText.Visibility = Visibility.Collapsed;
         }
         else
         {
@@ -737,7 +776,7 @@ public partial class DockWindow : Window
                 visual.FallbackText.FontSize = 15;
                 visual.FallbackText.Text = "\uE71D";
             }
-            visual.FallbackBadge.Visibility = Visibility.Visible;
+            visual.FallbackText.Visibility = Visibility.Visible;
         }
     }
 
@@ -747,12 +786,6 @@ public partial class DockWindow : Window
         var item = visual.Item;
 
         visual.TileButton.ToolTip = item.Name;
-        visual.TileButton.Background = item.Active
-            ? (light ? LightActiveTileBg : DarkActiveTileBg)
-            : Brushes.Transparent;
-
-        visual.FallbackBadge.Background = light ? LightFallbackWellBg : DarkFallbackWellBg;
-        visual.FallbackBadge.BorderBrush = light ? LightFallbackWellBorder : DarkFallbackWellBorder;
         visual.FallbackText.Foreground = light ? LightForeground : DarkForeground;
 
         if (!item.Running)
@@ -802,6 +835,9 @@ public partial class DockWindow : Window
             ItemContextPopup.IsOpen = false;
 
         _contextMenuItem = visual.Item;
+        ContextPinLabel.Text = visual.Item.Pinned ? "Dock’tan kaldır" : "Dock’a sabitle";
+        ContextPinIcon.Text = visual.Item.Pinned ? "\uE77A" : "\uE718";
+        ContextPinButton.Visibility = _backend.CanTogglePin(visual.Item) ? Visibility.Visible : Visibility.Collapsed;
         ContextMenuTitle.Text = string.IsNullOrWhiteSpace(visual.Item.Name) ? "Uygulama" : visual.Item.Name;
 
         var closeVis = visual.Item.Running ? Visibility.Visible : Visibility.Collapsed;
@@ -845,6 +881,14 @@ public partial class DockWindow : Window
         if (item != null) InvokeSafe(() => _backend.Launch(item));
     }
 
+    void ContextPin_Click(object sender, RoutedEventArgs e)
+    {
+        var item = _contextMenuItem;
+        CloseContextMenu();
+        if (item != null && !_backend.TogglePin(item))
+            MessageBox.Show("Sabitlenen uygulamalar kaydedilemedi.", "GlassIsland", MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
+
     void ContextClose_Click(object sender, RoutedEventArgs e)
     {
         var item = _contextMenuItem;
@@ -854,34 +898,49 @@ public partial class DockWindow : Window
 
     // ---------- Sol ve sağ grup düğmeleri ----------
 
+    internal event Action? SettingsMenuRequested;
+    internal event Action? SearchRequested;
+    internal event Action<FrameworkElement>? StartRequested;
+
+    void StartButton_RightClick(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        CloseContextMenu();
+        SettingsMenuRequested?.Invoke();
+    }
+
     void StartButton_Click(object sender, RoutedEventArgs e)
     {
         CloseContextMenu();
-        InvokeSafe(_backend.OpenStart);
+        StartRequested?.Invoke(StartButton);
     }
 
     void SearchButton_Click(object sender, RoutedEventArgs e)
     {
         CloseContextMenu();
-        InvokeSafe(_backend.OpenSearch);
+        SearchRequested?.Invoke();
     }
 
     void TrayButton_Click(object sender, RoutedEventArgs e)
     {
         CloseContextMenu();
-        InvokeSafe(_backend.OpenTray);
+        var popup = new BackgroundAppsPopup { PlacementTarget = TrayButton };
+        foreach (var key in new[] { "DockHoverBrush", "DockTooltipBg", "DockTooltipBorder", "DockTooltipFg" })
+            popup.Resources[key] = Resources[key];
+        popup.SettingsRequested += () => SettingsMenuRequested?.Invoke();
+        popup.IsOpen = true;
     }
 
     void StatusButton_Click(object sender, RoutedEventArgs e)
     {
         CloseContextMenu();
-        InvokeSafe(_backend.OpenQuickSettings);
+        DockFlyout.Show(StatusButton, _settings.LightGlass, SafeGetStatus);
     }
 
     void ClockButton_Click(object sender, RoutedEventArgs e)
     {
         CloseContextMenu();
-        InvokeSafe(_backend.OpenNotifications);
+        DockFlyout.Show(ClockButton, _settings.LightGlass);
     }
 
     void AppsScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
@@ -927,17 +986,19 @@ public partial class DockWindow : Window
         if (Math.Abs(_targetWidth - _curWidth) < 0.35)
         {
             _curWidth = _targetWidth;
-            StopAnimation();
+            if (_reveal == _revealTarget) StopAnimation();
             ApplyLayout(forceRegion: false);
             return;
         }
+        StartAnimation();
+    }
 
-        if (!_animating)
-        {
-            _animating = true;
-            _lastFrame = TimeSpan.Zero;
-            CompositionTarget.Rendering += OnRendering;
-        }
+    void StartAnimation()
+    {
+        if (_animating) return;
+        _animating = true;
+        _lastFrame = TimeSpan.Zero;
+        CompositionTarget.Rendering += OnRendering;
     }
 
     void StopAnimation()
@@ -967,8 +1028,13 @@ public partial class DockWindow : Window
         bool done = Math.Abs(_targetWidth - _curWidth) < 0.35;
         if (done) _curWidth = _targetWidth;
 
+        double kr = 1 - Math.Pow(1 - 0.24, dt * 60);
+        _reveal += (_revealTarget - _reveal) * kr;
+        bool revealDone = Math.Abs(_revealTarget - _reveal) < 0.004;
+        if (revealDone) _reveal = _revealTarget;
+
         ApplyLayout(forceRegion: false);
-        if (done) StopAnimation();
+        if (done && revealDone) StopAnimation();
     }
 
     void ApplyLayout(bool forceRegion)
@@ -982,6 +1048,8 @@ public partial class DockWindow : Window
         double canvasW = GetCanvasWidth();
         double canvasH = GetCanvasHeight();
         var layout = DockGeometry.ComputeLayout(canvasW, canvasH, _curWidth);
+        _dockBounds = new Rect(layout.DockX, layout.DockY, layout.DockWidth, layout.DockHeight);
+        layout = layout with { DockY = layout.DockY + (1 - _reveal) * SlideDistance };
         var geo = DockGeometry.BuildGeometry(layout);
         _currentGeometry = geo;
 
@@ -1038,13 +1106,13 @@ public partial class DockWindow : Window
         bool visible = IsEffectivelyVisible;
         double canvasW = Math.Round(GetCanvasWidth(), 1);
         double canvasH = Math.Round(GetCanvasHeight(), 1);
-        double dockW = visible ? Math.Round(_curWidth, 1) : 0.0;
+        double dockW = visible ? Math.Round(_curWidth, 1) + Math.Round(_reveal, 3) * 10000 : 0.0;
 
         var key = (visible, canvasW, canvasH, dockW, scaleX, scaleY);
         if (!force && _lastRegionKey == key) return;
         _lastRegionKey = key;
 
-        if (!visible)
+        if (!visible || _reveal <= 0.001)
         {
             Glass.SetGeometryRegion(_hwnd, EmptyGeometry, scaleX, scaleY, new Rect(0, 0, 0, 0));
             return;

@@ -31,7 +31,16 @@ internal sealed class TrayIcon : IDisposable
         menu.Items.Add(Toggle("Açık renk cam", () => _settings.LightGlass, v => _settings.LightGlass = v));
         menu.Items.Add(Toggle("Token çubuğunu sabitle", () => _settings.SidebarPinned, v => _settings.SidebarPinned = v));
         menu.Items.Add(Toggle("Görev çubuğunu cam yap", () => _settings.TaskbarTint, v => _settings.TaskbarTint = v));
-        menu.Items.Add(Toggle("Dock (Windows görev çubuğu gizlenir)", () => _settings.Dock, v => _settings.Dock = v));
+        menu.Items.Add(Toggle("Dock (Windows görev çubuğu otomatik gizlenir)", () => _settings.Dock, v =>
+        {
+            _settings.Dock = v;
+            if (!v) _settings.ReplaceTaskbar = false;
+        }));
+        menu.Items.Add(Toggle("Windows görev çubuğunun yerini al", () => _settings.Dock && _settings.ReplaceTaskbar, v =>
+        {
+            _settings.ReplaceTaskbar = v;
+            if (v) _settings.Dock = true;
+        }));
         menu.Items.Add(Toggle("Windows ses kutusunu gizle", () => _settings.HideNativeOsd, v => _settings.HideNativeOsd = v));
         menu.Items.Add(Toggle("Windows ile başlat", () => _settings.StartWithWindows, v => _settings.StartWithWindows = v));
         menu.Items.Add(new ToolStripSeparator());
@@ -68,6 +77,8 @@ internal sealed class TrayIcon : IDisposable
             return item;
         }
     }
+
+    internal void ShowMenu() => _icon.ContextMenuStrip?.Show(Cursor.Position, ToolStripDropDownDirection.AboveRight);
 
     static string ClaudeSettings => Path.Combine(ClaudeWatcher.ConfigDir, "settings.json");
 

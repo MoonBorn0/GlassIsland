@@ -31,6 +31,8 @@ public sealed class LauncherBackend : ILauncherBackend
 
     public LauncherBackend() => RefreshCatalog();
 
+    internal IReadOnlyList<LauncherItem> Applications => _apps;
+
     void RefreshCatalog()
     {
         lock (_scanLock)
