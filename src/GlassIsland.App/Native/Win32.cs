@@ -101,16 +101,16 @@ internal static class Win32
         return IntPtr.Zero;
     }
 
+    // Explorer'ın işlemi: masaüstü (kabuk) penceresinin sahibi. Her pencere için işlem bilgisi açmaktan çok ucuz.
     static bool IsExplorer(IntPtr hwnd)
     {
         if (GetWindowThreadProcessId(hwnd, out uint pid) == 0) return false;
-        try
-        {
-            using var p = System.Diagnostics.Process.GetProcessById((int)pid);
-            return string.Equals(p.ProcessName, "explorer", StringComparison.OrdinalIgnoreCase);
-        }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return false; }
+        var shell = GetShellWindow();
+        return shell != IntPtr.Zero && GetWindowThreadProcessId(shell, out uint shellPid) != 0 && pid == shellPid;
     }
+
+    [DllImport("user32.dll")]
+    static extern IntPtr GetShellWindow();
 
     [DllImport("user32.dll")]
     public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);

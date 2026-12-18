@@ -1,0 +1,32 @@
+<UserControl x:Class="GlassIsland.App.Dock.TrayIconStrip"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Gerçek tepsi simgeleri (GlassIsland tepsi sunucusu): tıklama, sağ tık ve üstüne gelme uygulamaya gider. -->
+    <ItemsControl x:Name="Icons">
+        <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+                <WrapPanel/>
+            </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+            <DataTemplate>
+                <Border Width="40" Height="40" CornerRadius="9" Cursor="Hand"
+                        ToolTip="{Binding Title}"
+                        MouseEnter="IconEnter" MouseLeave="IconLeave" MouseMove="IconMove"
+                        PreviewMouseDown="IconDown" PreviewMouseUp="IconUp">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Background" Value="Transparent"/>
+                            <Style.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter Property="Background" Value="#307693BA"/>
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <Image Source="{Binding Icon}" Width="20" Height="20" RenderOptions.BitmapScalingMode="HighQuality"/>
+                </Border>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+</UserControl>

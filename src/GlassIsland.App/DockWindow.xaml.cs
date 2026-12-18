@@ -317,6 +317,8 @@ public partial class DockWindow : Window
         double sx = target?.TransformToDevice.M11 ?? 1.0, sy = target?.TransformToDevice.M22 ?? 1.0;
 
         bool atEdge = p.X >= r.Left && p.X < r.Right && p.Y >= r.Bottom - 2;
+        // Gizliyken ve fare alt kenarda değilken başka bir şeye bakmaya gerek yok (saniyede 25 kez çalışır).
+        if (_revealTarget == 0 && !atEdge) return;
         var dock = new Rect(r.Left + _dockBounds.X * sx, r.Top + (_dockBounds.Y - HoverOverflow) * sy,
             _dockBounds.Width * sx, (_dockBounds.Height + HoverOverflow + DockGeometry.BottomMargin) * sy);
         dock.Inflate(6 * sx, 6 * sy);

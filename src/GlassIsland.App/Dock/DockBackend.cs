@@ -29,9 +29,15 @@ public sealed class DockBackend : IDockBackend, IDisposable
     bool _enabled, _busy, _pending, _pinsLoaded;
     DockStatus? _status;
     long _statusTime;
+    MMDevice? _audio;
+    long _audioTime;
+    (bool Up, bool Wifi)? _network;
+    volatile bool _networkDirty = true;
 
     public DockBackend()
     {
+        NetworkChange.NetworkAddressChanged += NetworkChanged;
+        NetworkChange.NetworkAvailabilityChanged += NetworkAvailabilityChanged;
         _callback = OnWindowEvent;
         _timer.Tick += (_, _) => { _timer.Stop(); Refresh(); };
     }
@@ -222,26 +228,40 @@ public sealed class DockBackend : IDockBackend, IDisposable
     {
         if (_status != null && Environment.TickCount64 - _statusTime < 1000) return _status;
         int volume = 0;
-        bool muted = false, up = false, wifi = false;
+        bool muted = false;
         try
         {
-            using var devices = new MMDeviceEnumerator();
-            using var device = devices.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-            var endpoint = device.AudioEndpointVolume;
+            // Ses aygıtını önbellekte tut; varsayılan aygıt 10 sn'de bir yeniden alınır (her saniye COM nesnesi açma).
+            if (_audio == null || Environment.TickCount64 - _audioTime > 10_000)
+            {
+                _audio?.Dispose();
+                _audio = null;
+                using var devices = new MMDeviceEnumerator();
+                _audio = devices.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+                _audioTime = Environment.TickCount64;
+            }
+            var endpoint = _audio.AudioEndpointVolume;
             volume = (int)Math.Round(100 * endpoint.MasterVolumeLevelScalar);
             muted = endpoint.Mute;
         }
-        catch (COMException) { }
-        try
+        catch (COMException) { _audio?.Dispose(); _audio = null; }
+        // Ağ bağdaştırıcılarını taramak pahalı: yalnızca Windows ağ değişti dediğinde yeniden tara.
+        if (_network is not var (up, wifi) || _networkDirty)
         {
-            foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+            _networkDirty = false;
+            up = wifi = false;
+            try
             {
-                if (nic.OperationalStatus != OperationalStatus.Up || nic.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
-                up = true;
-                wifi |= nic.NetworkInterfaceType == NetworkInterfaceType.Wireless80211;
+                foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (nic.OperationalStatus != OperationalStatus.Up || nic.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                    up = true;
+                    wifi |= nic.NetworkInterfaceType == NetworkInterfaceType.Wireless80211;
+                }
             }
+            catch (NetworkInformationException) { }
+            _network = (up, wifi);
         }
-        catch (NetworkInformationException) { }
         var power = SystemInformation.PowerStatus;
         var state = power.BatteryChargeStatus;
         var level = power.BatteryLifePercent;
@@ -264,7 +284,13 @@ public sealed class DockBackend : IDockBackend, IDisposable
         _enabled = false;
         _bar?.Dispose();
         StopWatching();
+        NetworkChange.NetworkAddressChanged -= NetworkChanged;
+        NetworkChange.NetworkAvailabilityChanged -= NetworkAvailabilityChanged;
+        _audio?.Dispose();
     }
+
+    void NetworkChanged(object? sender, EventArgs e) => _networkDirty = true;
+    void NetworkAvailabilityChanged(object? sender, NetworkAvailabilityEventArgs e) => _networkDirty = true;
 
     delegate void WinEventProc(nint hook, uint kind, nint hwnd, int obj, int child, uint thread, uint time);
     [DllImport("user32.dll")]

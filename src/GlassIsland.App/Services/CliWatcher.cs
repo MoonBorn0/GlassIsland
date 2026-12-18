@@ -85,16 +85,38 @@ internal sealed class CliWatcher(IslandWindow window) : IDisposable
         }
     }
 
+    // Antigravity yüzlerce konuşma klasörü tutar; her 2 sn'de hepsine bakmak yerine Windows'un dosya değişikliği
+    // bildirimiyle yalnızca son 10 dakikada yazılan dökümleri izleriz. Tam tarama dakikada bir yedektir.
+    static readonly TimeSpan GeminiFullScan = TimeSpan.FromMinutes(1), GeminiRecent = TimeSpan.FromMinutes(10);
+    readonly HashSet<string> _geminiHot = new(StringComparer.OrdinalIgnoreCase);
+    readonly System.Collections.Concurrent.ConcurrentQueue<string> _geminiChanged = new();
+    FileSystemWatcher? _geminiWatch;
+    DateTime _geminiScanned;
+
     IEnumerable<AiStatus> GeminiFiles(DateTime now)
     {
         var brain = new DirectoryInfo(Brain);
         var seen = new HashSet<string>();
         if (brain.Exists)
         {
-            foreach (var dir in brain.EnumerateDirectories())
+            WatchGemini(brain.FullName);
+            if (now - _geminiScanned > GeminiFullScan || _geminiWatch == null)
             {
-                var file = new FileInfo(Path.Combine(dir.FullName, ".system_generated", "logs", "transcript.jsonl"));
-                if (!file.Exists || now - file.LastWriteTimeUtc > TimeSpan.FromMinutes(10)) continue;
+                _geminiScanned = now;
+                _geminiHot.Clear();
+                foreach (var dir in brain.EnumerateDirectories())
+                    _geminiHot.Add(Path.Combine(dir.FullName, ".system_generated", "logs", "transcript.jsonl"));
+            }
+            while (_geminiChanged.TryDequeue(out var changed)) _geminiHot.Add(changed);
+
+            foreach (var path in _geminiHot.ToList())
+            {
+                var file = new FileInfo(path);
+                if (!file.Exists || now - file.LastWriteTimeUtc > GeminiRecent)
+                {
+                    _geminiHot.Remove(path);
+                    continue;
+                }
                 seen.Add(file.FullName);
                 if (now - file.LastWriteTimeUtc < GeminiTranscript.ActiveWindow &&
                     Read(file, _conversations).ReadStatus(file.LastWriteTimeUtc, now) is { } status)
@@ -102,6 +124,28 @@ internal sealed class CliWatcher(IslandWindow window) : IDisposable
             }
         }
         foreach (var path in _conversations.Keys.Where(p => !seen.Contains(p))) _conversations.Remove(path);
+    }
+
+    void WatchGemini(string brain)
+    {
+        if (_geminiWatch != null) return;
+        try
+        {
+            var w = new FileSystemWatcher(brain, "transcript.jsonl")
+            {
+                IncludeSubdirectories = true,
+                NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size,
+            };
+            FileSystemEventHandler onChange = (_, e) => _geminiChanged.Enqueue(e.FullPath);
+            w.Changed += onChange;
+            w.Created += onChange;
+            w.Renamed += (_, e) => _geminiChanged.Enqueue(e.FullPath);
+            // Taşma olursa bir sonraki turda tam tarama yap.
+            w.Error += (_, _) => _geminiScanned = DateTime.MinValue;
+            w.EnableRaisingEvents = true;
+            _geminiWatch = w;
+        }
+        catch (Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException) { }
     }
 
     static T Read<T>(FileInfo file, Dictionary<string, TranscriptFile<T>> files) where T : class, ITranscript, new()
@@ -117,5 +161,9 @@ internal sealed class CliWatcher(IslandWindow window) : IDisposable
         return reader.Data;
     }
 
-    public void Dispose() => _timer?.Dispose();
+    public void Dispose()
+    {
+        _timer?.Dispose();
+        _geminiWatch?.Dispose();
+    }
 }

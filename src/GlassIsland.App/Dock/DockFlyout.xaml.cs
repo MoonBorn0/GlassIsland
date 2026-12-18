@@ -39,6 +39,11 @@ internal partial class DockFlyout : Popup
         {
             panel.Quick.Visibility = Visibility.Visible;
             panel.Title.Text = "Hızlı ayarlar";
+            if (panel.TrayIcons.Bind())
+            {
+                panel.TraySection.Visibility = Visibility.Visible;
+                panel.TrayIcons.Invoked += () => panel.IsOpen = false;
+            }
             var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             timer.Tick += (_, _) => panel.Refresh(readStatus());
             panel.Closed += (_, _) => timer.Stop();
