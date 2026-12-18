@@ -12,6 +12,33 @@ public static class DockModel
 {
     static readonly StringComparer Match = StringComparer.OrdinalIgnoreCase;
 
+    /// <summary>
+    /// Kısayolu olmayan bir sabiti açmak için hedef. Kimlik uygulama listesindeyse (AppsFolder) onu kullanır.
+    /// Bazı uygulamalar penceresini yardımcı bir süreçten açar ve listede olmayan bir kimlik verir (Steam:
+    /// "Valve.Steam.Client", steamwebhelper.exe). O zaman yardımcının üst klasörlerindeki en yakın listedeki uygulamayı
+    /// açar. Hiçbiri yoksa null (çağıran exe'yi çalıştırır). Liste okunamadıysa (boş) eski davranış: kimliği dener.
+    /// </summary>
+    public static string? LaunchTarget(DockApp app, IReadOnlyList<(string Id, string? Exe)> catalog, string windowsFolder)
+    {
+        const string apps = @"shell:AppsFolder\";
+        if (app.AppId != null && (catalog.Count == 0 || catalog.Any(c => Match.Equals(c.Id, app.AppId))))
+            return apps + app.AppId;
+        if (app.Exe == null || Path.GetDirectoryName(app.Exe) is not { } dir) return null;
+        if (catalog.FirstOrDefault(c => Match.Equals(c.Exe, app.Exe)).Id is { } same) return apps + same;
+
+        static bool Within(string child, string parent) =>
+            Match.Equals(child, parent) || child.StartsWith(parent.TrimEnd('\\') + @"\", StringComparison.OrdinalIgnoreCase);
+        var best = catalog
+            .Select(c => (c.Id, Dir: c.Exe != null && c.Exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                ? Path.GetDirectoryName(c.Exe) : null))
+            // Sürücü kökü, "Program Files" gibi ortak klasörler ve Windows klasörü ilgisiz uygulamaları eşleştirmesin.
+            .Where(c => c.Dir != null && c.Dir.TrimEnd('\\').Count(ch => ch == '\\') >= 2
+                && !Within(c.Dir, windowsFolder) && Within(dir, c.Dir))
+            .OrderByDescending(c => c.Dir!.Length)
+            .FirstOrDefault();
+        return best.Id == null ? null : apps + best.Id;
+    }
+
     // Preserve the previous order across Z-order changes. Within each group the
     // input remains in EnumWindows order (most recently used first).
     public static DockGroup[] Group(IEnumerable<DockApp> pins, IEnumerable<(DockApp App, nint Handle)> windows,

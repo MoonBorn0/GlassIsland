@@ -249,11 +249,14 @@ public sealed class DockBackend : IDockBackend, IDisposable
     public void Launch(DockItem item)
     {
         if (Find(item)?.App is not { } app) return;
-        if (app.Shortcut != null) StartFile(app.Shortcut);
-        else if (app.AppId == null || !StartFile(@"shell:AppsFolder\" + app.AppId))
+        if (app.Shortcut != null) { StartFile(app.Shortcut); return; }
+        // Listede olmayan bir kimliği kabuk sessizce yok sayar (Steam); hedefi uygulama listesinden çöz.
+        Task.Run(() =>
         {
-            if (app.Exe != null) StartFile(app.Exe);
-        }
+            var target = DockModel.LaunchTarget(app, DockInventory.Catalog(),
+                Environment.GetFolderPath(Environment.SpecialFolder.Windows));
+            if ((target == null || !StartFile(target)) && app.Exe != null) StartFile(app.Exe);
+        });
     }
 
     static bool StartFile(string path)

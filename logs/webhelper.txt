@@ -21,3 +21,27 @@
 [2026-12-18 18:22:07] Browser - launching child process with: "C:\Program Files (x86)\Steam\bin\cef\cef.win64\steamwebhelper.exe" --type=gpu-process --start-stack-profiler --enable-chrome-runtime --user-data-dir="C:\Users\Alperen\AppData\Local\CEF\User Data" --user-agent-product="Valve Steam Client" /prefetch:2
 [2026-12-18 18:22:07] Browser - launching child process with: "C:\Program Files (x86)\Steam\bin\cef\cef.win64\steamwebhelper.exe" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=tr --service-sandbox-type=none --start-stack-profiler --enable-chrome-runtime --user-data-dir="C:\Users\Alperen\AppData\Local\CEF\User Data" --user-agent-product="Valve Steam Client" /prefetch:11
 [2026-12-18 18:22:07] Browser - launching child process with: "C:\Program Files (x86)\Steam\bin\cef\cef.win64\steamwebhelper.exe" --type=utility --utility-sub-type=storage.mojom.StorageService --lang=tr --service-sandbox-type=service --enable-chrome-runtime --user-data-dir="C:\Users\Alperen\AppData\Local\CEF\User Data" --user-agent-product="Valve Steam Client" /prefetch:13
+
+
+[2026-12-18 19:49:23] Client version: no bootstrapper found
+[2026-12-18 19:49:23] Startup - webhelper launched pid: 5108 commandline: "C:\Program Files (x86)\Steam\bin\cef\cef.win64\steamwebhelper.exe"
+[2026-12-18 19:49:23] Browser - launching child process with: "C:\Program Files (x86)\Steam\bin\cef\cef.win64\steamwebhelper.exe" --type=gpu-process --start-stack-profiler --enable-chrome-runtime --user-data-dir="C:\Users\Alperen\AppData\Local\CEF\User Data" --user-agent-product="Valve Steam Client" /prefetch:2
+[2026-12-18 19:49:23] NVIDIA AA/sharpening profile checked in 277.7ms (changed: no)
+[2026-12-18 19:49:23] Browser - launching child process with: "C:\Program Files (x86)\Steam\bin\cef\cef.win64\steamwebhelper.exe" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=tr --service-sandbox-type=none --start-stack-profiler --enable-chrome-runtime --user-data-dir="C:\Users\Alperen\AppData\Local\CEF\User Data" --user-agent-product="Valve Steam Client" /prefetch:11
+[2026-12-18 19:49:23] Browser - launching child process with: "C:\Program Files (x86)\Steam\bin\cef\cef.win64\steamwebhelper.exe" --type=utility --utility-sub-type=storage.mojom.StorageService --lang=tr --service-sandbox-type=service --enable-chrome-runtime --user-data-dir="C:\Users\Alperen\AppData\Local\CEF\User Data" --user-agent-product="Valve Steam Client" /prefetch:13
+
+
+[2026-12-18 19:49:28] Client version: no bootstrapper found
+[2026-12-18 19:49:28] Startup - webhelper launched pid: 25160 commandline: "C:\Program Files (x86)\Steam\bin\cef\cef.win64\steamwebhelper.exe"
+[2026-12-18 19:49:28] Browser - launching child process with: "C:\Program Files (x86)\Steam\bin\cef\cef.win64\steamwebhelper.exe" --type=gpu-process --start-stack-profiler --enable-chrome-runtime --user-data-dir="C:\Users\Alperen\AppData\Local\CEF\User Data" --user-agent-product="Valve Steam Client" /prefetch:2
+[2026-12-18 19:49:28] NVIDIA AA/sharpening profile checked in 220.7ms (changed: no)
+[2026-12-18 19:49:28] Browser - launching child process with: "C:\Program Files (x86)\Steam\bin\cef\cef.win64\steamwebhelper.exe" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=tr --service-sandbox-type=none --start-stack-profiler --enable-chrome-runtime --user-data-dir="C:\Users\Alperen\AppData\Local\CEF\User Data" --user-agent-product="Valve Steam Client" /prefetch:11
+[2026-12-18 19:49:28] Browser - launching child process with: "C:\Program Files (x86)\Steam\bin\cef\cef.win64\steamwebhelper.exe" --type=utility --utility-sub-type=storage.mojom.StorageService --lang=tr --service-sandbox-type=service --enable-chrome-runtime --user-data-dir="C:\Users\Alperen\AppData\Local\CEF\User Data" --user-agent-product="Valve Steam Client" /prefetch:13
+
+
+[2026-12-18 19:49:33] Client version: no bootstrapper found
+[2026-12-18 19:49:33] Startup - webhelper launched pid: 3940 commandline: "C:\Program Files (x86)\Steam\bin\cef\cef.win64\steamwebhelper.exe"
+[2026-12-18 19:49:33] Browser - launching child process with: "C:\Program Files (x86)\Steam\bin\cef\cef.win64\steamwebhelper.exe" --type=gpu-process --start-stack-profiler --enable-chrome-runtime --user-data-dir="C:\Users\Alperen\AppData\Local\CEF\User Data" --user-agent-product="Valve Steam Client" /prefetch:2
+[2026-12-18 19:49:33] NVIDIA AA/sharpening profile checked in 229.1ms (changed: no)
+[2026-12-18 19:49:33] Browser - launching child process with: "C:\Program Files (x86)\Steam\bin\cef\cef.win64\steamwebhelper.exe" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=tr --service-sandbox-type=none --start-stack-profiler --enable-chrome-runtime --user-data-dir="C:\Users\Alperen\AppData\Local\CEF\User Data" --user-agent-product="Valve Steam Client" /prefetch:11
+[2026-12-18 19:49:33] Browser - launching child process with: "C:\Program Files (x86)\Steam\bin\cef\cef.win64\steamwebhelper.exe" --type=utility --utility-sub-type=storage.mojom.StorageService --lang=tr --service-sandbox-type=service --enable-chrome-runtime --user-data-dir="C:\Users\Alperen\AppData\Local\CEF\User Data" --user-agent-product="Valve Steam Client" /prefetch:13

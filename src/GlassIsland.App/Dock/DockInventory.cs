@@ -66,6 +66,29 @@ internal static class DockInventory
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
     }
 
+    /// <summary>Uygulama listesi (AppsFolder) kimlikleri ve bilinen klasör kimliklerinden çözülen exe yolları.</summary>
+    internal static (string Id, string? Exe)[] Catalog()
+    {
+        try { return AppCatalog.Scan().Select(a => (a.Id, CatalogExe(a.Id))).ToArray(); }
+        catch (Exception e) when (e is COMException or InvalidCastException or ArgumentException) { return []; }
+    }
+
+    // "{bilinen klasör GUID}\Steam\steam.exe" ya da tam yol; Store kimliklerinin exe'si yok.
+    static string? CatalogExe(string id)
+    {
+        int end = id.IndexOf('}');
+        if (id.StartsWith('{') && end > 0 && Guid.TryParse(id[1..end], out var folder))
+        {
+            if (SHGetKnownFolderPath(ref folder, 0, 0, out var root) != 0) return null;
+            try { return Path.Combine(Marshal.PtrToStringUni(root)!, id[(end + 1)..].TrimStart('\\')); }
+            finally { Marshal.FreeCoTaskMem(root); }
+        }
+        return Path.IsPathFullyQualified(id) ? id : null;
+    }
+
+    [DllImport("shell32.dll")]
+    static extern int SHGetKnownFolderPath(ref Guid id, uint flags, nint token, out nint path);
+
     internal static bool CanPin(DockApp app) =>
         DockModel.PackageFolder(app.AppId) != null ||
         (app.Exe != null && !app.Exe.EndsWith(@"\ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase));
