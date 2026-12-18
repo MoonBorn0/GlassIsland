@@ -259,6 +259,18 @@ public sealed class DockBackend : IDockBackend, IDisposable
         });
     }
 
+    public Task<IReadOnlyList<JumpCategory>> JumpList(DockItem item)
+    {
+        if (Find(item)?.App is not { } app) return Task.FromResult<IReadOnlyList<JumpCategory>>([]);
+        return Task.Run(() =>
+        {
+            // Kimliği olmayan sabitlerde (Spotify, Cursor) Windows'un kullandığı kimlik, uygulama listesindeki karşılığıdır.
+            var id = app.AppId ?? (app.Exe == null ? null : DockInventory.Catalog()
+                .FirstOrDefault(c => string.Equals(c.Exe, app.Exe, StringComparison.OrdinalIgnoreCase)).Id);
+            return Native.JumpList.Read(id);
+        });
+    }
+
     static bool StartFile(string path)
     {
         try

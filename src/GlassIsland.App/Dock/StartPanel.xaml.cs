@@ -30,6 +30,16 @@ internal partial class StartPanel : Window
             Foreground = Brushes.Black;
         }
         Query.CaretBrush = Foreground;
+        // Sağ tık: uygulamanın kendi atlama listesi (Chrome → Yeni Gizli pencere, son dosyalar).
+        var menu = JumpMenu.Create();
+        Apps.ContextMenu = menu;
+        Apps.ContextMenuOpening += (_, e) =>
+        {
+            var item = (e.OriginalSource as DependencyObject) is { } source
+                ? ItemsControl.ContainerFromElement(Apps, source) is ListBoxItem { DataContext: LauncherItem found } ? found : null
+                : null;
+            if (item == null || !JumpMenu.Fill(menu, item.Id, Close)) e.Handled = true;
+        };
         Deactivated += (_, _) => { if (IsVisible) Close(); };
     }
 

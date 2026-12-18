@@ -32,6 +32,9 @@ public interface IDockBackend
     /// <summary>Yeni pencere / yeni örnek aç (orta tık, sağ tık menüsü).</summary>
     void Launch(DockItem item);
 
+    /// <summary>Uygulamanın atlama listesi (görevler, özel kategoriler); arka planda okunur.</summary>
+    System.Threading.Tasks.Task<IReadOnlyList<Native.JumpCategory>> JumpList(DockItem item);
+
     bool CanTogglePin(DockItem item);
     bool TogglePin(DockItem item);
 

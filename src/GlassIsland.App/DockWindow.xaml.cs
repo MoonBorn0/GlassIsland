@@ -341,7 +341,9 @@ public partial class DockWindow : Window
         // Dock'tan açılan Başlat/tepsi/saat panelleri kendi pencerelerimiz: açıkken dock da açık kalsın.
         bool ownForeground = Win32.GetWindowThreadProcessId(Win32.GetForegroundWindow(), out uint fgPid) != 0
             && fgPid == Environment.ProcessId;
-        bool busy = ItemContextPopup.IsOpen || Mouse.Captured != null || ownForeground || LightDismiss.AnyOpen;
+        // Fare yakalaması yalnızca bir tuş gerçekten basılıyken sayılır: takılı kalan bir yakalama dock'u açık tutmasın.
+        bool dragging = Mouse.Captured != null && (Mouse.LeftButton == MouseButtonState.Pressed || Mouse.RightButton == MouseButtonState.Pressed);
+        bool busy = ItemContextPopup.IsOpen || dragging || ownForeground || LightDismiss.AnyOpen;
 
         var now = DateTime.UtcNow;
         if (atEdge || overDock || (busy && _revealTarget > 0))
@@ -903,6 +905,46 @@ public partial class DockWindow : Window
 
         ItemContextPopup.PlacementTarget = visual.TileButton;
         ItemContextPopup.IsOpen = true;
+        _ = FillJumpListAsync(visual.Item);
+    }
+
+    async System.Threading.Tasks.Task FillJumpListAsync(DockItem item)
+    {
+        ContextJumpPanel.Children.Clear();
+        IReadOnlyList<Native.JumpCategory> categories;
+        try { categories = await _backend.JumpList(item); }
+        catch (Exception) { return; }
+        if (_contextMenuItem?.Id != item.Id || !ItemContextPopup.IsOpen) return;
+
+        var muted = ContextMenuTitle.Foreground;
+        foreach (var category in categories)
+        {
+            ContextJumpPanel.Children.Add(new TextBlock
+            {
+                Text = category.Title ?? "Görevler", FontSize = 11, Foreground = muted,
+                TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(9, 4, 9, 2)
+            });
+            foreach (var task in category.Items)
+            {
+                var button = new Button
+                {
+                    Style = (Style)FindResource("GlassMenuButton"), ToolTip = task.Title,
+                    Content = new TextBlock
+                    {
+                        Text = task.Title, FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis,
+                        VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(22, 0, 0, 0)
+                    }
+                };
+                System.Windows.Automation.AutomationProperties.SetName(button, task.Title);
+                button.Click += (_, _) => { CloseContextMenu(); task.Start(); };
+                ContextJumpPanel.Children.Add(button);
+            }
+        }
+        if (categories.Count > 0)
+            ContextJumpPanel.Children.Add(new Border
+            {
+                Height = 1, Margin = new Thickness(4, 4, 4, 4), Background = ContextMenuTitleDivider.Background
+            });
     }
 
     void CloseContextMenu()

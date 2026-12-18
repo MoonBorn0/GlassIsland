@@ -521,7 +521,7 @@ public partial class LauncherWindow : Window
                 RefreshPinned();
                 Keyboard.Focus(SearchBox);
             };
-            btn.ContextMenu = new ContextMenu { Items = { remove } };
+            AttachJumpMenu(btn, captured, remove);
             System.Windows.Automation.AutomationProperties.SetName(btn, captured.Name);
 
             _pinnedVisuals.Add(new PinnedTileVisual(item, btn, fallbackGlyph));
@@ -1077,8 +1077,23 @@ public partial class LauncherWindow : Window
             args.Handled = true;
             ActivateItem(capturedItem);
         };
+        AttachJumpMenu(root, item, null);
 
         return new ResultRowVisual(item, root, accentBar, iconWell, fallbackGlyph, nameText, detailText, kindChip, kindText);
+    }
+
+    /// <summary>
+    /// Sağ tık menüsü: uygulamanın kendi atlama listesi (ör. Chrome → Yeni Gizli pencere, son kapatılanlar),
+    /// ardından varsa GlassIsland'ın kendi işlemi. Liste her açılışta okunur, boşsa menü açılmaz.
+    /// </summary>
+    void AttachJumpMenu(FrameworkElement target, LauncherItem item, MenuItem? extra)
+    {
+        var menu = JumpMenu.Create();
+        target.ContextMenu = menu;
+        target.ContextMenuOpening += (_, e) =>
+        {
+            if (!JumpMenu.Fill(menu, item.Kind == LauncherItemKind.App ? item.Id : null, HideLauncher, extra)) e.Handled = true;
+        };
     }
 
     void UpdateResultSelectionVisuals()

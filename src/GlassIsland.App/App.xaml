@@ -186,5 +186,69 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- Sağ tık menüsü (başlatıcı, Başlat paneli): dock menüsü gibi koyu cam, beyaz yazı. -->
+        <Style x:Key="GlassContextMenu" TargetType="ContextMenu">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="HasDropShadow" Value="False"/>
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContextMenu">
+                        <Grid Margin="10">
+                            <Border CornerRadius="14" Background="#EC0E0F14" BorderThickness="1"
+                                    BorderBrush="{StaticResource GlassRimBrush}">
+                                <Border.Effect>
+                                    <DropShadowEffect Color="#000000" BlurRadius="14" ShadowDepth="4" Opacity="0.34"/>
+                                </Border.Effect>
+                                <Grid>
+                                    <Border CornerRadius="13" Background="{StaticResource GlassSheenBrush}" IsHitTestVisible="False"/>
+                                    <StackPanel Margin="6" IsItemsHost="True" MinWidth="160"/>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Resources>
+                <Style TargetType="MenuItem">
+                    <Setter Property="Foreground" Value="White"/>
+                    <Setter Property="Cursor" Value="Hand"/>
+                    <Setter Property="OverridesDefaultStyle" Value="True"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="MenuItem">
+                                <Border x:Name="Bg" CornerRadius="8" Background="Transparent" MinHeight="30" Padding="9,5">
+                                    <ContentPresenter ContentSource="Header" VerticalAlignment="Center" RecognizesAccessKey="False"/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsHighlighted" Value="True">
+                                        <Setter TargetName="Bg" Property="Background" Value="#22808080"/>
+                                    </Trigger>
+                                    <Trigger Property="IsEnabled" Value="False">
+                                        <!-- Kategori başlığı ("Son kullanılanlar", "Görevler") -->
+                                        <Setter TargetName="Bg" Property="MinHeight" Value="0"/>
+                                        <Setter TargetName="Bg" Property="Padding" Value="9,6,9,2"/>
+                                        <Setter Property="FontSize" Value="11"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                        <Setter Property="Cursor" Value="Arrow"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+                <Style TargetType="Separator">
+                    <Setter Property="OverridesDefaultStyle" Value="True"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="Separator">
+                                <Border Height="1" Margin="4" Background="#22FFFFFF"/>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </Style.Resources>
+        </Style>
     </Application.Resources>
 </Application>

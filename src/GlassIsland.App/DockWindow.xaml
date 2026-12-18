@@ -320,6 +320,9 @@
                                     Margin="4,0,4,4"
                                     Background="#22FFFFFF"/>
 
+                            <!-- Uygulamanın kendi atlama listesi (ör. Chrome → Yeni Gizli pencere); kodda doldurulur. -->
+                            <StackPanel x:Name="ContextJumpPanel" MaxWidth="260"/>
+
                             <Button x:Name="ContextOpenButton"
                                     Style="{StaticResource GlassMenuButton}"
                                     Click="ContextOpen_Click">

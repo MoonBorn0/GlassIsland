@@ -13,10 +13,22 @@ namespace GlassIsland.App.Dock;
 /// </summary>
 internal static class LightDismiss
 {
-    static int _open;
+    // Sayaç değil: kapanış olayı gelmeden bırakılan bir panel (ör. yenisiyle değiştirilen önizleme)
+    // sayacı hiç sıfırlamıyor, dock da sonsuza dek açık kalıyordu. Her seferinde gerçekten açık mı diye bakılır.
+    static readonly System.Collections.Generic.List<WeakReference<Popup>> _popups = new();
 
     /// <summary>Dock'tan açılmış bir panel açık: dock otomatik gizlenmesin.</summary>
-    internal static bool AnyOpen => _open > 0;
+    internal static bool AnyOpen
+    {
+        get
+        {
+            bool any = false;
+            _popups.RemoveAll(r => !r.TryGetTarget(out var p) || !p.IsOpen);
+            foreach (var r in _popups)
+                if (r.TryGetTarget(out var p) && p.Child is { } child && PresentationSource.FromVisual(child) != null) any = true;
+            return any;
+        }
+    }
 
     internal static void Attach(Popup popup)
     {
@@ -31,8 +43,8 @@ internal static class LightDismiss
             if (down && !wasDown && !Inside(popup)) popup.IsOpen = false;
             wasDown = down;
         };
-        popup.Opened += (_, _) => { _open++; wasDown = true; timer.Start(); };
-        popup.Closed += (_, _) => { _open = Math.Max(0, _open - 1); timer.Stop(); };
+        popup.Opened += (_, _) => { _popups.Add(new WeakReference<Popup>(popup)); wasDown = true; timer.Start(); };
+        popup.Closed += (_, _) => timer.Stop();
     }
 
     static bool Inside(Popup popup)
