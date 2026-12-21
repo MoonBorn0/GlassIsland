@@ -24,6 +24,7 @@ public partial class App : System.Windows.Application
     Dock.DockBackend? _dockBackend;
     readonly System.Windows.Threading.DispatcherTimer _badgeTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     Services.TaskbarTintService? _taskbarTint;
+    Services.DndAudioMute? _dndMute;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -50,6 +51,7 @@ public partial class App : System.Windows.Application
         _dockBackend = new Dock.DockBackend();
         _dock = new DockWindow(settings, _dockBackend);
         _taskbarTint = new Services.TaskbarTintService(settings, Dispatcher);
+        _dndMute = new Services.DndAudioMute();
         bool startup = settings.StartWithWindows;
         void Apply(AppSettings s)
         {
@@ -143,6 +145,7 @@ public partial class App : System.Windows.Application
         StopServices();
         _displays?.Dispose();
         _taskbarTint?.Dispose();
+        _dndMute?.Dispose();
         _dockBackend?.Dispose();
         _tray?.Dispose();
         _single?.Dispose();
