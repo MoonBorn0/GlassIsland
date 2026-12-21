@@ -190,7 +190,7 @@ public partial class IslandWindow : Window
         var (w, h) = v.Kind == IslandViewKind.LimitAlert
             ? (340.0, 40.0)
             : IslandLayout.SizeFor(v.Kind, _hovered);
-        double b = _hovered ? 0 : IslandLayout.BubbleWidthFor(v.Secondary);
+        double b = IslandLayout.BubbleWidthFor(v.Secondary);
         SetTarget(w, h, b);
     }
 
@@ -336,7 +336,7 @@ public partial class IslandWindow : Window
         if (v.Kind != IslandViewKind.Media) SetEqualizer(false);
         Island.Cursor = (mainWaiting || v.Kind == IslandViewKind.LimitAlert) ? Cursors.Hand : null;
 
-        bool bubbleWaiting = ApplySecondary(v.Secondary, !_hovered);
+        bool bubbleWaiting = ApplySecondary(v.Secondary, true);
         RimAccent effectiveRim = mainAccent != RimAccent.Normal
             ? mainAccent
             : bubbleWaiting ? RimAccent.Orange : RimAccent.Normal;
@@ -621,7 +621,7 @@ public partial class IslandWindow : Window
 
     void CheckLeave()
     {
-        if (!_hovered || Island.IsMouseOver) { _leaveCheck.Stop(); _outsideSince = null; return; }
+        if (!_hovered || Island.IsMouseOver || Bubble.IsMouseOver) { _leaveCheck.Stop(); _outsideSince = null; return; }
         if (CursorInHoverZone()) { _outsideSince = null; return; }
         var now = DateTime.UtcNow;
         _outsideSince ??= now;
@@ -631,6 +631,8 @@ public partial class IslandWindow : Window
         _hovered = false;
         Refresh();
     }
+        // Fare adadan yanındaki baloncuğa geçerken ada küçülmesin.
+        if (_targetB > 0) zone.Union(new Rect(Canvas.GetLeft(Bubble), Canvas.GetTop(Bubble), Bubble.Width, Bubble.Height));
 
     bool CursorInHoverZone()
     {
@@ -660,7 +662,9 @@ public partial class IslandWindow : Window
         }
         if (_view.Kind == IslandViewKind.Ai && _view.Ai is { } ai)
         {
-            AiActivated?.Invoke(ai);
+            // Müzik öndeyse yapay zeka baloncuğu yer değiştirir; yoksa o kaynağın penceresini açar.
+            if (_view.Kind == IslandViewKind.Media) { Machine.BringAiToFront(DateTime.UtcNow); Refresh(); }
+            else AiActivated?.Invoke(ai);
             e.Handled = true;
         }
     }
@@ -675,7 +679,8 @@ public partial class IslandWindow : Window
         }
         else if (sec.Media != null)
         {
-            PlayPauseRequested?.Invoke();
+            Machine.BringMediaToFront(DateTime.UtcNow);
+            Refresh();
             e.Handled = true;
         }
     }

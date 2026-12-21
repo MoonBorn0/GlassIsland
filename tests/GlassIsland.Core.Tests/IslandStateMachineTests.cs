@@ -130,4 +130,47 @@ public class IslandStateMachineTests
         Assert.Equal("Codex", Assert.Single(view.Limits!).Source);
         Assert.Equal("Gemini", Assert.Single(view.Usage!).Source);
     }
+
+    [Fact]
+    public void MediaBubbleClick_SwapsMediaToFront_AndBack()
+    {
+        var m = new IslandStateMachine();
+        m.SetMedia(new MediaInfo("Şarkı", "Sanatçı", true), T0);
+        m.SetAi(new AiStatus("Claude", AiState.Running, "", null, T0), T0);
+        Assert.Equal(IslandViewKind.Ai, m.Current(T0).Kind);
+
+        m.BringMediaToFront(T0);
+        var v = m.Current(T0);
+        Assert.Equal(IslandViewKind.Media, v.Kind);
+        Assert.Equal("Claude", v.Secondary?.Ai?.Source);
+
+        m.BringAiToFront(T0);
+        v = m.Current(T0);
+        Assert.Equal(IslandViewKind.Ai, v.Kind);
+        Assert.Equal("Şarkı", v.Secondary?.Media?.Title);
+    }
+
+    [Fact]
+    public void MediaInFront_YieldsToAiWaitingForApproval()
+    {
+        var m = new IslandStateMachine();
+        m.SetMedia(new MediaInfo("Şarkı", "Sanatçı", true), T0);
+        m.SetAi(new AiStatus("Claude", AiState.Running, "", null, T0), T0);
+        m.BringMediaToFront(T0);
+        m.SetAi(new AiStatus("Claude", AiState.Waiting, "", null, T0), T0);
+        Assert.Equal(IslandViewKind.Ai, m.Current(T0).Kind);
+    }
+
+    [Fact]
+    public void MediaInFront_ResetsWhenAiGoesAway()
+    {
+        var m = new IslandStateMachine();
+        m.SetMedia(new MediaInfo("Şarkı", "Sanatçı", true), T0);
+        m.SetAi(new AiStatus("Claude", AiState.Done, "", null, T0), T0);
+        m.BringMediaToFront(T0);
+        var later = T0 + IslandStateMachine.AiFinishedDuration + TimeSpan.FromSeconds(1);
+        Assert.Equal(IslandViewKind.Media, m.Current(later).Kind);
+        m.SetAi(new AiStatus("Claude", AiState.Running, "", null, later), later);
+        Assert.Equal(IslandViewKind.Ai, m.Current(later).Kind);
+    }
 }

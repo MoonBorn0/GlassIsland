@@ -45,7 +45,23 @@ public sealed class IslandStateMachine
     readonly Queue<SourceLimits> _pendingLimits = new();
     readonly LimitAlerts _limitAlerts = new();
     SystemStats? _system;
-    bool _doNotDisturb;
+    bool _doNotDisturb, _mediaInFront;
+
+    /// <summary>Kullanıcı müzik baloncuğuna tıkladı: yapay zeka çalışırken de müzik ana görünüme geçer,
+    /// yapay zeka baloncuğa iner. Onay bekleyen yapay zeka yine öne çıkar.</summary>
+    public void BringMediaToFront(DateTime now)
+    {
+        if (_media == null) return;
+        _mediaInFront = true;
+        _mediaShowUntil = now + PeekDuration;
+    }
+
+    /// <summary>Yapay zeka baloncuğuna tıklandı: yapay zeka yeniden ana görünüme döner.</summary>
+    public void BringAiToFront(DateTime now)
+    {
+        _mediaInFront = false;
+        _aiShowUntil = now + PeekDuration;
+    }
 
     /// <summary>Rahatsız etme modu: yeni müzik/AI/limit olayları adayı kendiliğinden açmaz; ses/parlaklık/pil çalışır.</summary>
     public bool DoNotDisturb
@@ -147,6 +163,9 @@ public sealed class IslandStateMachine
         if (!_doNotDisturb && alert != null)
             return new IslandView(IslandViewKind.LimitAlert, LimitAlert: alert);
         var ais = ActiveAi(now);
+        if (ais.Count == 0 || _media == null) _mediaInFront = false;
+        if (_mediaInFront && _media is { } front && ais[0].State != AiState.Waiting)
+            return new IslandView(IslandViewKind.Media, Media: front, Secondary: new IslandSecondary(Ai: ais[0]));
         if (ais.Count > 0)
             return new IslandView(IslandViewKind.Ai, Ai: ais[0], Secondary: PickSecondary(ais));
         if (_media is { } m)
