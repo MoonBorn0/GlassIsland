@@ -7,7 +7,6 @@ using Brushes = System.Windows.Media.Brushes;
 using Button = System.Windows.Controls.Button;
 using Cursors = System.Windows.Input.Cursors;
 using FontFamily = System.Windows.Media.FontFamily;
-using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 using UserControl = System.Windows.Controls.UserControl;
 
 namespace GlassIsland.App.Notch;
@@ -18,11 +17,16 @@ internal partial class NotesPage : UserControl
     NoteList? _notes;
     bool _active, _stale = true;
 
-    /// <summary>Kutuya tıklandı: pencere klavye odağını alıp <see cref="BeginEdit"/> çağırmalı.</summary>
-    public event Action? EditRequested;
-    public event Action? EditEnded;
-
-    public NotesPage() => InitializeComponent();
+    public NotesPage()
+    {
+        InitializeComponent();
+        Input.Submit = text =>
+        {
+            if (_notes?.Add(text) != true) return false;
+            Scroll.ScrollToTop();
+            return true;
+        };
+    }
 
     public NoteList Notes
     {
@@ -42,29 +46,6 @@ internal partial class NotesPage : UserControl
             _active = value;
             Rebuild();
         }
-    }
-
-    public void BeginEdit() => Keyboard.Focus(Input);
-
-    void Input_Down(object sender, MouseButtonEventArgs e) => EditRequested?.Invoke();
-
-    void Input_Changed(object sender, TextChangedEventArgs e) =>
-        Placeholder.Visibility = Input.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-
-    // Esc yazıyı silmez; kutuya dönünce kaldığı yerden sürer.
-    void Input_KeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Escape) EditEnded?.Invoke();
-        else if (e.Key == Key.Enter)
-        {
-            if (_notes?.Add(Input.Text) == true)
-            {
-                Input.Clear();
-                Scroll.ScrollToTop();
-            }
-        }
-        else return;
-        e.Handled = true;
     }
 
     void Rebuild()

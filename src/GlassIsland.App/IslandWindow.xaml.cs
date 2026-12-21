@@ -124,8 +124,8 @@ public partial class IslandWindow : Window
         ShelfPage.Shelf = Shelf;
         ClipboardPage.History = Clipboard;
         NotesPage.Notes = new NoteList(NoteList.DefaultPath);
-        NotesPage.EditRequested += BeginEdit;
-        NotesPage.EditEnded += () => EndEdit(returnFocus: true);
+        AddHandler(Notch.EditBox.EditRequested, new RoutedEventHandler((_, e) => BeginEdit((Notch.EditBox)e.OriginalSource)));
+        AddHandler(Notch.EditBox.EditEnded, new RoutedEventHandler((_, _) => EndEdit(returnFocus: true)));
         Deactivated += (_, _) => EndEdit(returnFocus: false);
         TimerPage.Timer = Machine.Timer;
         TimerPage.Changed += Refresh;
@@ -798,18 +798,18 @@ public partial class IslandWindow : Window
 
     // ---------- Yazı yazma ----------
 
-    // Ada normalde odağı hiç almaz (WS_EX_NOACTIVATE). Yalnızca not kutusuna tıklanınca alır, bitince önceki pencereye geri verir.
+    // Ada normalde odağı hiç almaz (WS_EX_NOACTIVATE). Yalnızca yazı kutusuna tıklanınca alır, bitince önceki pencereye geri verir.
     bool _editing;
     IntPtr _focusBefore;
 
-    void BeginEdit()
+    void BeginEdit(Notch.EditBox box)
     {
+        Dispatcher.BeginInvoke(box.FocusInput, DispatcherPriority.Input);
         if (_editing) return;
         _editing = true;
         _focusBefore = Win32.GetForegroundWindow();
         SetActivatable(true);
         Win32.FocusWindow(_hwnd);
-        Dispatcher.BeginInvoke(NotesPage.BeginEdit, DispatcherPriority.Input);
     }
 
     void EndEdit(bool returnFocus)
