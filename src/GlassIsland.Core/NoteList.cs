@@ -2,7 +2,9 @@ using System.Text.Json;
 
 namespace GlassIsland.Core;
 
-public sealed record NoteItem(string Text, bool Done = false);
+/// <param name="RemindAt">Hatırlatma zamanı (UTC).</param>
+/// <param name="Reminded">Adada haber verildi.</param>
+public sealed record NoteItem(string Text, bool Done = false, DateTime? RemindAt = null, bool Reminded = false);
 
 /// <summary>Notlar ve yapılacaklar: önce açıklar, sonra bitenler; ikisi de en yeni önce.</summary>
 public sealed class NoteList
@@ -30,11 +32,11 @@ public sealed class NoteList
     }
 
     /// <summary>false: metin boş ya da liste dolu. Eski notlar yer açmak için silinmez.</summary>
-    public bool Add(string text)
+    public bool Add(string text, DateTime? remindAt = null)
     {
         text = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         if (text.Length == 0 || _items.Count >= Max) return false;
-        _items.Insert(0, new(text.Length > MaxText ? text[..MaxText] : text));
+        _items.Insert(0, new(text.Length > MaxText ? text[..MaxText] : text, RemindAt: remindAt));
         Save();
         return true;
     }
@@ -44,6 +46,29 @@ public sealed class NoteList
         if (!Take(item)) return;
         _items.Insert(item.Done ? 0 : OpenCount, item with { Done = !item.Done });
         Save();
+    }
+
+    public void SetReminder(NoteItem item, DateTime? at)
+    {
+        int index = _items.FindIndex(i => ReferenceEquals(i, item));
+        if (index < 0) return;
+        _items[index] = item with { RemindAt = at, Reminded = false };
+        Save();
+    }
+
+    /// <summary>Saati gelen açık notlar. Her hatırlatma bir kez döner; uygulama kapalıyken geçenler de ilk soruşta gelir.</summary>
+    public IReadOnlyList<string> TakeDue(DateTime now)
+    {
+        List<string>? due = null;
+        for (int i = 0; i < _items.Count; i++)
+        {
+            if (_items[i] is not { Done: false, Reminded: false, RemindAt: { } at } item || at > now) continue;
+            (due ??= new()).Add(item.Text);
+            _items[i] = item with { Reminded = true };
+        }
+        if (due == null) return Array.Empty<string>();
+        Save();
+        return due;
     }
 
     public void Remove(NoteItem item)

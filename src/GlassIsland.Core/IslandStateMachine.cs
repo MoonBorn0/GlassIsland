@@ -4,7 +4,7 @@ public record MediaInfo(string Title, string Artist, bool IsPlaying);
 
 public enum LevelKind { Volume, Brightness }
 
-public enum IslandViewKind { Idle, Media, Ai, Battery, Level, LimitAlert, Permission, Timer, Device, Update }
+public enum IslandViewKind { Idle, Media, Ai, Battery, Level, LimitAlert, Permission, Timer, Reminder, Device, Update }
 
 /// <summary>Ana görünümün yanında küçük baloncukta gösterilen ikinci etkinlik (müzik ya da başka bir yapay zeka).</summary>
 public record IslandSecondary(MediaInfo? Media = null, AiStatus? Ai = null);
@@ -27,13 +27,15 @@ public record IslandView(
     string? TimerText = null,
     CaptureUse? Capture = null,
     ConnectedDevice? Device = null,
-    AppUpdate? Update = null);
+    AppUpdate? Update = null,
+    string? Reminder = null);
 
-/// <summary>Adada o an neyin görüneceğine karar verir. Öncelik: Permission > Level > Battery > Timer > Device > LimitAlert > Update > Ai > Media > Idle.</summary>
+/// <summary>Adada o an neyin görüneceğine karar verir. Öncelik: Permission > Level > Battery > Timer > Reminder > Device > LimitAlert > Update > Ai > Media > Idle.</summary>
 public sealed class IslandStateMachine
 {
     public static readonly TimeSpan LevelDuration = TimeSpan.FromSeconds(2);
     public static readonly TimeSpan BatteryDuration = TimeSpan.FromSeconds(3);
+    public static readonly TimeSpan ReminderDuration = TimeSpan.FromSeconds(60);
     public static readonly TimeSpan DeviceDuration = TimeSpan.FromSeconds(4);
     public static readonly TimeSpan UpdateDuration = TimeSpan.FromSeconds(10);
     public static readonly TimeSpan AiFinishedDuration = TimeSpan.FromSeconds(5);
@@ -152,6 +154,20 @@ public sealed class IslandStateMachine
         return true;
     }
 
+    readonly Queue<string> _reminders = new();
+    DateTime? _reminderUntil;
+
+    /// <summary>Saati gelen not. Aynı anda gelenler sırayla görünür.</summary>
+    public void Remind(string text) => _reminders.Enqueue(text);
+
+    /// <summary>Ekrandaki hatırlatmayı kapatır (kullanıcı tıkladı).</summary>
+    public void DismissReminder()
+    {
+        if (_reminderUntil == null) return;
+        _reminders.Dequeue();
+        _reminderUntil = null;
+    }
+
     public void DismissUpdate() => _update = null;
 
     /// <summary>Şu an canlı olan tüm yapay zeka durumları (dock rozetleri için), öncelik sırasıyla.</summary>
@@ -202,6 +218,12 @@ public sealed class IslandStateMachine
             return new IslandView(IslandViewKind.Battery, Value: b.Percent, Charging: b.Charging);
         if (Timer.Alert(now) is { } timer) // kullanıcının kendi kurduğu süre: Rahatsız Etmeyin'de de çıkar
             return new IslandView(IslandViewKind.Timer, TimerAlert: timer);
+        if (now >= _reminderUntil) DismissReminder();
+        if (_reminders.TryPeek(out var reminder)) // bunu da kullanıcı kurdu
+        {
+            _reminderUntil ??= now + ReminderDuration;
+            return new IslandView(IslandViewKind.Reminder, Reminder: reminder);
+        }
         if (!_doNotDisturb && _device is { } d && now < d.Until)
             return new IslandView(IslandViewKind.Device, Device: d.Device);
         if (!_doNotDisturb && alert != null)
