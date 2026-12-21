@@ -475,6 +475,8 @@ public partial class IslandWindow : Window
         }
         _shownPanel = panel;
         if (panel == null) return;
+        // BeginTime dolana kadar temel değer geçerli: 1 kalırsa içerik bir an görünüp kayboluyor, sonra yeniden beliriyor.
+        panel.Opacity = 0;
         panel.Visibility = Visibility.Visible;
         panel.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220))
         {
@@ -601,8 +603,9 @@ public partial class IslandWindow : Window
         // 2 px çizgiyi şekle kırpmak tam 1 px iç kenar ışığı verir (pencere bölgesi tarafından kesilmez).
         ShapeRim.Clip = _currentGeometry;
 
-        Canvas.SetLeft(Island, center - _curW / 2);
-        Island.Width = _curW;
+        var (left, width) = IslandLayout.CenteredSpan(center, _curW, VisualTreeHelper.GetDpi(this).DpiScaleX);
+        Canvas.SetLeft(Island, left);
+        Island.Width = width;
         Island.Height = _curH;
 
         UpdateRegion();
