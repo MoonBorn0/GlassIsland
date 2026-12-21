@@ -188,6 +188,13 @@
                     <TextBlock x:Name="DeviceName" Margin="10,0" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                 </DockPanel>
 
+                <!-- Yeni sürüm -->
+                <StackPanel x:Name="UpdatePanel" Visibility="Collapsed" Orientation="Horizontal" Height="40"
+                            HorizontalAlignment="Center" VerticalAlignment="Top" ToolTip="İndirme sayfasını aç">
+                    <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE896;" FontSize="15" Foreground="#8FB8FF" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="UpdateText" Margin="8,0,0,0" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </StackPanel>
+
                 <!-- Limit uyarısı -->
                 <Grid x:Name="LimitAlertPanel" Visibility="Collapsed" Height="40" VerticalAlignment="Top">
                     <Grid.ColumnDefinitions>

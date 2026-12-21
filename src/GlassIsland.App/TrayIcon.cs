@@ -26,6 +26,14 @@ internal sealed class TrayIcon : IDisposable
         var menu = new ContextMenuStrip();
         menu.Items.Add(new ToolStripLabel("GlassIsland") { Font = new Font(SystemFonts.MenuFont ?? SystemFonts.DefaultFont, FontStyle.Bold) });
         menu.Items.Add(new ToolStripSeparator());
+        var update = new ToolStripMenuItem { Visible = false };
+        update.Click += (_, _) => { if (UpdateService.Available is { } found) UpdateService.Open(found); };
+        menu.Opening += (_, _) =>
+        {
+            update.Visible = UpdateService.Available != null;
+            update.Text = $"Yeni sürümü indir ({UpdateService.Available?.Version})";
+        };
+        menu.Items.Add(update);
         menu.Items.Add("Başlatıcıyı aç (Ctrl+Space)", null, (_, _) => toggleLauncher());
         menu.Items.Add(Toggle("Cam efekti (yarı saydam)", () => _settings.Acrylic, v => _settings.Acrylic = v));
         menu.Items.Add(Toggle("Açık renk cam", () => _settings.LightGlass, v => _settings.LightGlass = v));
@@ -43,6 +51,7 @@ internal sealed class TrayIcon : IDisposable
         }));
         menu.Items.Add(Toggle("Windows ses kutusunu gizle", () => _settings.HideNativeOsd, v => _settings.HideNativeOsd = v));
         menu.Items.Add(Toggle("Pano geçmişi (yalnızca bellekte)", () => _settings.ClipboardHistory, v => _settings.ClipboardHistory = v));
+        menu.Items.Add(Toggle("Yeni sürümü haber ver", () => _settings.CheckUpdates, v => _settings.CheckUpdates = v));
         menu.Items.Add(Toggle("Windows ile başlat", () => _settings.StartWithWindows, v => _settings.StartWithWindows = v));
         menu.Items.Add(new ToolStripSeparator());
         AddHooks("Claude Code kancalarını", () => ClaudeSettings, json => ClaudeHookInstaller.IsInstalled(json, _settings.HookKey), ChangeHooks);

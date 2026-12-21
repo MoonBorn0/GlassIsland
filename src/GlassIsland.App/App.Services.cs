@@ -30,7 +30,8 @@ public partial class App
         var clipboard = new ClipboardService(window.Clipboard, settings);
         var capture = new CaptureService(window);
         var bluetooth = new BluetoothService(window);
-        _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, cli, server, usage, stats, claudeLimits, agyLimits, fullscreen, clipboard, capture, bluetooth });
+        var update = new UpdateService(window, settings);
+        _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, cli, server, usage, stats, claudeLimits, agyLimits, fullscreen, clipboard, capture, bluetooth, update });
         window.AiActivated += status =>
         {
             if (status.Source != "Claude") return;
@@ -62,6 +63,7 @@ public partial class App
         clipboard.Start();
         capture.Start();
         bluetooth.Start();
+        update.Start();
     }
 
     partial void StopServices()

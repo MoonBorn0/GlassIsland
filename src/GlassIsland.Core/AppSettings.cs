@@ -23,6 +23,11 @@ public sealed record AppSettings
     /// <summary>Adanın görüneceği ekranın Windows adı (ör. "\\.\DISPLAY2"); boşsa ana ekran.</summary>
     public string IslandScreen { get; set; } = "";
 
+    /// <summary>Günde bir kez GitHub'da yeni sürüm var mı diye bak.</summary>
+    public bool CheckUpdates { get; set; } = true;
+    /// <summary>Adada haber verilen son yeni sürüm.</summary>
+    public string NotifiedVersion { get; set; } = "";
+
     /// <summary>Kopyalanan metinleri adanın pano sayfasında tut (yalnızca bellekte).</summary>
     public bool ClipboardHistory { get; set; } = true;
     /// <summary>İzin kancalarının taşıdığı anahtar; web sayfaları ve başka programlar adaya sahte istek gönderemesin.</summary>

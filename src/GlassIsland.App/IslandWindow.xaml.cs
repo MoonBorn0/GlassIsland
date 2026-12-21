@@ -95,7 +95,7 @@ public partial class IslandWindow : Window
 
         _panels = new FrameworkElement[]
         {
-            IdlePanel, MediaCompact, PagesPanel, AiPanel, LevelPanel, BatteryPanel, LimitAlertPanel, PermissionPage, TimerPanel, DevicePanel
+            IdlePanel, MediaCompact, PagesPanel, AiPanel, LevelPanel, BatteryPanel, LimitAlertPanel, PermissionPage, TimerPanel, DevicePanel, UpdatePanel
         };
 
         var (initW, initH) = IslandLayout.SizeFor(_view, false, false);
@@ -458,6 +458,11 @@ public partial class IslandWindow : Window
                 panel = DevicePanel;
                 break;
 
+            case IslandViewKind.Update:
+                UpdateText.Text = $"GlassIsland {v.Update!.Version} çıktı";
+                panel = UpdatePanel;
+                break;
+
             case IslandViewKind.Permission:
                 Machine.Permissions.MarkShown(v.Permission!, now);
                 PermissionPage.Update(v.Permission!, Machine.Permissions.Count, Machine.Permissions.CanAnswer(v.Permission!, now));
@@ -488,7 +493,7 @@ public partial class IslandWindow : Window
         }
         if (v.Kind != IslandViewKind.Media) SetEqualizer(false);
         if (_panelOpen) panel = PagesPanel;
-        Island.Cursor = v.Kind == IslandViewKind.LimitAlert ? Cursors.Hand : null;
+        Island.Cursor = v.Kind is IslandViewKind.LimitAlert or IslandViewKind.Update ? Cursors.Hand : null;
 
         bool bubbleWaiting = ApplySecondary(v.Secondary, !_panelOpen);
         Bubble.Visibility = v.Secondary != null && !_panelOpen ? Visibility.Visible : Visibility.Collapsed;
@@ -763,6 +768,14 @@ public partial class IslandWindow : Window
     void Island_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         if (IsInsideButton(e.OriginalSource as DependencyObject)) return;
+        if (_view is { Kind: IslandViewKind.Update, Update: { } update })
+        {
+            Machine.DismissUpdate();
+            Services.UpdateService.Open(update);
+            Refresh();
+            e.Handled = true;
+            return;
+        }
         if (_view.Kind == IslandViewKind.LimitAlert)
         {
             Machine.DismissLimitAlert(DateTime.UtcNow);

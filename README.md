@@ -40,6 +40,8 @@ powershell -ExecutionPolicy Bypass -File packaging\Install.ps1
 
 Uygulama `%LOCALAPPDATA%\Programs\GlassIsland` klasörüne kurulur. Ayarlar bildirim alanındaki simgeye sağ tıklayarak ya da dock'taki Başlat simgesine sağ tıklayarak değiştirilir ve `%APPDATA%\GlassIsland\settings.json` dosyasında tutulur.
 
+GlassIsland günde bir kez GitHub'daki yayınlara bakar; yeni sürüm varsa adada bir kez haber verir ve bildirim alanı menüsüne indirme bağlantısı ekler. Kendiliğinden bir şey indirmez. Aynı menüdeki **Yeni sürümü haber ver** ile kapatılabilir.
+
 ## 🛠️ Teknik
 
 - **C# / .NET 8 / WPF**, ~230 birim testi, GitHub Actions ile otomatik derleme.
