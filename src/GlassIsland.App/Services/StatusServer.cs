@@ -14,7 +14,7 @@ namespace GlassIsland.App.Services;
 internal sealed class StatusServer : IDisposable
 {
     public const int Port = 47821;
-    const int MaxBody = 64 * 1024;
+    const int MaxBody = 64 * 1024, MaxPermissionBody = 1024 * 1024;
     const string Help = "GlassIsland durum adresi.\nPOST /status  {\"source\":\"Araç\",\"state\":\"running|done|error\",\"text\":\"...\",\"tokens\":123}\n";
 
     readonly IslandWindow _window;
@@ -22,7 +22,10 @@ internal sealed class StatusServer : IDisposable
 
     readonly ClaudeWatcher _claude;
 
-    public StatusServer(IslandWindow window, ClaudeWatcher claude) => (_window, _claude) = (window, claude);
+    readonly AppSettings _settings;
+
+    public StatusServer(IslandWindow window, ClaudeWatcher claude, AppSettings settings) =>
+        (_window, _claude, _settings) = (window, claude, settings);
 
     public void Start()
     {
@@ -44,32 +47,64 @@ internal sealed class StatusServer : IDisposable
             HttpListenerContext ctx;
             try { ctx = await l.GetContextAsync(); }
             catch { return; }
-            _ = Task.Run(() => Handle(ctx));
+            _ = Task.Run(() => HandleAsync(ctx));
         }
     }
 
-    void Handle(HttpListenerContext ctx)
+    /// <summary>İzin isteğini adada gösterir ve yanıtlanana kadar bekler. Boş yanıt: araç kendi sorusunu sorsun.</summary>
+    async Task AskAsync(HttpListenerContext ctx, string source)
+    {
+        var req = ctx.Request;
+        if (_settings.HookKey == "" || req.Headers[ClaudeHookInstaller.KeyHeader] != _settings.HookKey)
+        {
+            Reply(ctx, 403, "Geçersiz anahtar.\n");
+            return;
+        }
+        // Rahatsız Etmeyin açıkken kart çıkmaz; isteği bekletmek yalnızca aracı oyalardı.
+        if (_window.Machine.DoNotDisturb || ReadBody(req, MaxPermissionBody) is not { } body
+            || !PermissionRequest.TryParse(source, body, out var request))
+        {
+            Reply(ctx, 200, "");
+            return;
+        }
+        var queue = _window.Machine.Permissions;
+        var ticket = queue.Add(request, DateTime.UtcNow);
+        try { await ticket.Answered.WaitAsync(PermissionQueue.AnswerWindow); }
+        catch (TimeoutException) { queue.Dismiss(ticket); }
+        var answer = await ticket.Answered;
+        if (answer != PermissionAnswer.None && source == "Claude") _claude.PermissionAnswered(request.SessionId);
+        Reply(ctx, 200, PermissionRequest.Reply(answer), "application/json; charset=utf-8");
+    }
+
+    /// <summary>Gövde sınırı aşarsa null.</summary>
+    static string? ReadBody(HttpListenerRequest req, int max)
+    {
+        if (req.ContentLength64 > max) return null;
+        using var reader = new StreamReader(req.InputStream, Encoding.UTF8);
+        var buf = new char[max + 1];
+        int n = reader.ReadBlock(buf, 0, buf.Length);
+        return n > max ? null : new string(buf, 0, n);
+    }
+
+    async Task HandleAsync(HttpListenerContext ctx)
     {
         try
         {
             var req = ctx.Request;
             string path = req.Url?.AbsolutePath.TrimEnd('/') ?? "";
+            if (req.HttpMethod == "POST" && path is "/claude-permission" or "/codex-permission")
+            {
+                await AskAsync(ctx, path == "/claude-permission" ? "Claude" : "Codex");
+                return;
+            }
             if (req.HttpMethod == "POST" && path is "/status" or "/claude-hook" or "/claude-statusline")
             {
-                if (req.ContentLength64 > MaxBody) { Reply(ctx, 413, "Gövde çok büyük\n"); return; }
-                string body;
-                using (var reader = new StreamReader(req.InputStream, Encoding.UTF8))
-                {
-                    var buf = new char[MaxBody + 1];
-                    int n = reader.ReadBlock(buf, 0, buf.Length);
-                    if (n > MaxBody) { Reply(ctx, 413, "Gövde çok büyük\n"); return; }
-                    body = new string(buf, 0, n);
-                }
+                if (ReadBody(req, MaxBody) is not { } body) { Reply(ctx, 413, "Gövde çok büyük\n"); return; }
                 if (path == "/claude-statusline")
                 {
                     var line = ClaudeStatusLine.Parse(body, DateTime.UtcNow, out var limits);
                     if (limits != null)
-                        _window.Dispatcher.BeginInvoke(() => { _window.Machine.SetLimits(limits); _window.Refresh(); });
+                        _ = _window.Dispatcher.BeginInvoke(() => { _window.Machine.SetLimits(limits); _window.Refresh(); });
                     Reply(ctx, 200, line);
                     return;
                 }
@@ -84,7 +119,7 @@ internal sealed class StatusServer : IDisposable
                     Reply(ctx, 400, "Geçersiz gövde.\n" + Help);
                     return;
                 }
-                _window.Dispatcher.BeginInvoke(() => { _window.Machine.SetAi(status); _window.Refresh(); });
+                _ = _window.Dispatcher.BeginInvoke(() => { _window.Machine.SetAi(status); _window.Refresh(); });
                 Reply(ctx, 200, "ok\n");
             }
             else if (req.HttpMethod == "GET" && (path == "" || path == "/status"))
@@ -95,11 +130,11 @@ internal sealed class StatusServer : IDisposable
         catch { try { ctx.Response.Abort(); } catch { } }
     }
 
-    static void Reply(HttpListenerContext ctx, int code, string text)
+    static void Reply(HttpListenerContext ctx, int code, string text, string type = "text/plain; charset=utf-8")
     {
         var bytes = Encoding.UTF8.GetBytes(text);
         ctx.Response.StatusCode = code;
-        ctx.Response.ContentType = "text/plain; charset=utf-8";
+        ctx.Response.ContentType = type;
         ctx.Response.ContentLength64 = bytes.Length;
         ctx.Response.OutputStream.Write(bytes, 0, bytes.Length);
         ctx.Response.Close();

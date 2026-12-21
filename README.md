@@ -119,6 +119,18 @@ Claude Code konuşma kayıtlarını `%USERPROFILE%\.claude\projects\` altına `.
 </details>
 
 <details>
+<summary><b>İzinleri adadan onaylamak</b></summary>
+
+Kancalar kuruluyken Claude Code'un izin istekleri adada açılır: çalışacak komutun tamamı, **İzin ver**, **Reddet** ve **Terminalde yanıtla** düğmeleri görünür. Codex için bildirim alanı menüsünden **Codex izin kancasını kur** seçeneğini kullanın ve Codex'te `/hooks` yazıp kancayı bir kez onaylayın.
+
+- 90 saniye yanıt verilmezse ya da GlassIsland kapalıysa karar verilmez; araç kendi sorusunu gösterir. Hiçbir şey kendiliğinden onaylanmaz.
+- Claude'un ana oturumunda soru terminalde de görünür, ilk yanıt geçerlidir. Codex ve arka plandaki alt ajanlar önce adayı bekler; hemen terminale geçmek için **Terminalde yanıtla** deyin.
+- Kart belirdikten sonraki 0,6 saniyede tıklama sayılmaz. Uzun komutlarda **İzin ver**, metnin sonuna inilince açılır. Görünmez karakterler `\u202E` gibi yazılır.
+- Soru soran araçlar, plan onayı ve 20.000 karakterden uzun istekler terminalde kalır. Rahatsız Etmeyin açıkken kart çıkmaz.
+- Kancalar, GlassIsland'ın ürettiği bir anahtar taşır; anahtarsız istekler reddedilir.
+</details>
+
+<details>
 <summary><b>Kendi aracınızdan durum göndermek</b></summary>
 
 GlassIsland yalnızca bu bilgisayardan erişilebilen bir adres açar: `http://localhost:47821/status`

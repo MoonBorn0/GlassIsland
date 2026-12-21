@@ -20,6 +20,9 @@ public sealed record AppSettings
     /// <summary>Rahatsız etme: adada yeni olaylar kendiliğinden açılmaz, ses/parlaklık/pil çalışmaya devam eder.</summary>
     public bool DoNotDisturb { get; set; }
 
+    /// <summary>İzin kancalarının taşıdığı anahtar; web sayfaları ve başka programlar adaya sahte istek gönderemesin.</summary>
+    public string HookKey { get; set; } = "";
+
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GlassIsland", "settings.json");
 

@@ -21,7 +21,7 @@ public partial class App
         var battery = new BatteryService(window);
         var claude = new ClaudeWatcher(window);
         var cli = new CliWatcher(window);
-        var server = new StatusServer(window, claude);
+        var server = new StatusServer(window, claude, settings);
         var usage = new UsageService(window);
         var stats = new SystemStatsService(window);
         var claudeLimits = new ClaudeLimitsService(window);
@@ -32,6 +32,12 @@ public partial class App
         {
             if (status.Source != "Claude") return;
             Win32.FocusWindow(claude.FocusWindow);
+        };
+
+        window.Machine.Permissions.Changed += () => window.Dispatcher.BeginInvoke(window.Refresh);
+        window.PermissionTerminalRequested += request =>
+        {
+            if (request.Source == "Claude") Win32.FocusWindow(claude.WindowOf(request.SessionId));
         };
 
         var hotkey = new Launcher.HotkeyService(launcher.Toggle);

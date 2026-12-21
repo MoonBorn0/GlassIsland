@@ -79,19 +79,19 @@ public class SubscriptionTests
     [Fact]
     public void UpgradeAddsOnlyStatusLine()
     {
-        var settings = JsonNode.Parse(ClaudeHookInstaller.Install(null))!.AsObject();
+        var settings = JsonNode.Parse(ClaudeHookInstaller.Install(null, "k"))!.AsObject();
         settings.Remove("statusLine");
         var old = settings.ToJsonString();
-        Assert.False(ClaudeHookInstaller.IsInstalled(old));
-        var updated = ClaudeHookInstaller.Install(old, out var kept);
+        Assert.False(ClaudeHookInstaller.IsInstalled(old, "k"));
+        var updated = ClaudeHookInstaller.Install(old, "k", out var kept);
         Assert.False(kept);
-        Assert.True(ClaudeHookInstaller.IsInstalled(updated));
+        Assert.True(ClaudeHookInstaller.IsInstalled(updated, "k"));
         var root = JsonNode.Parse(updated)!;
         Assert.True(JsonNode.DeepEquals(settings["hooks"], root["hooks"]));
         Assert.True(JsonNode.DeepEquals(root["statusLine"], JsonNode.Parse("""
             {"type":"command","command":"curl -s -m 2 -X POST --data-binary @- http://localhost:47821/claude-statusline || exit 0","padding":0}
             """)));
-        Assert.Equal(updated, ClaudeHookInstaller.Install(updated, out kept));
+        Assert.Equal(updated, ClaudeHookInstaller.Install(updated, "k", out kept));
         Assert.False(kept);
         Assert.Equal("{}", ClaudeHookInstaller.Uninstall(updated));
     }
@@ -100,11 +100,11 @@ public class SubscriptionTests
     public void ForeignStatusLineSurvivesInstallAndUninstall()
     {
         const string original = """{"statusLine":{"type":"command","command":"echo iş && echo tamam","padding":2}}""";
-        var result = ClaudeHookInstaller.Install(original, out var kept);
+        var result = ClaudeHookInstaller.Install(original, "k", out var kept);
         Assert.True(kept);
         Assert.Contains("iş && echo tamam", result);
-        Assert.True(ClaudeHookInstaller.IsInstalled(result));
-        Assert.Equal(result, ClaudeHookInstaller.Install(result));
+        Assert.True(ClaudeHookInstaller.IsInstalled(result, "k"));
+        Assert.Equal(result, ClaudeHookInstaller.Install(result, "k"));
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(original), JsonNode.Parse(ClaudeHookInstaller.Uninstall(result))));
     }
 }

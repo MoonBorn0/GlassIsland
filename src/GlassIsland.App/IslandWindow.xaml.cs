@@ -57,6 +57,9 @@ public partial class IslandWindow : Window
     /// <summary>Kullanıcı adadaki yapay zeka durumuna tıkladı (ör. Claude penceresini öne getirmek için).</summary>
     public event Action<AiStatus>? AiActivated;
 
+    /// <summary>Kullanıcı izin isteğini terminalde yanıtlamak istedi.</summary>
+    public event Action<PermissionRequest>? PermissionTerminalRequested;
+
     AppSettings _settings;
     IntPtr _hwnd;
     double _curW, _curH, _targetW, _targetH;
@@ -86,7 +89,7 @@ public partial class IslandWindow : Window
 
         _panels = new FrameworkElement[]
         {
-            IdlePanel, MediaCompact, PagesPanel, AiPanel, LevelPanel, BatteryPanel, LimitAlertPanel
+            IdlePanel, MediaCompact, PagesPanel, AiPanel, LevelPanel, BatteryPanel, LimitAlertPanel, PermissionPage
         };
 
         var (initW, initH) = IslandLayout.SizeFor(_view, false, false);
@@ -104,6 +107,13 @@ public partial class IslandWindow : Window
         MediaPage.ReadTimeline = () => ReadTimeline?.Invoke();
         ControlPage.DoNotDisturbRequested += Dock.DockFlyout.SetDoNotDisturb;
         AiPage.Activated += status => AiActivated?.Invoke(status);
+
+        PermissionPage.Answered += (ticket, answer) => Machine.Permissions.Answer(ticket, answer, DateTime.UtcNow);
+        PermissionPage.TerminalRequested += ticket =>
+        {
+            Machine.Permissions.Dismiss(ticket);
+            PermissionTerminalRequested?.Invoke(ticket.Request);
+        };
 
         SourceInitialized += OnSourceInitialized;
         // Şekil boşken yapılan ilk yerleşim 0x0 kırpma bırakıyor ve boy değişene kadar çizilmiyor; bu yüzden şimdiden ver.
@@ -387,6 +397,13 @@ public partial class IslandWindow : Window
                 BatteryIcon.Foreground = new SolidColorBrush(v.Charging ? Color.FromRgb(0x6E, 0xE7, 0x9C) : pct <= 20 ? Color.FromRgb(0xFF, 0x7A, 0x7A) : (Color)((SolidColorBrush)Foreground).Color);
                 BatteryText.Text = v.Charging ? $"%{pct} · Şarj oluyor" : $"%{pct} · Şarj çıkarıldı";
                 panel = BatteryPanel;
+                break;
+
+            case IslandViewKind.Permission:
+                Machine.Permissions.MarkShown(v.Permission!, now);
+                PermissionPage.Update(v.Permission!, Machine.Permissions.Count, Machine.Permissions.CanAnswer(v.Permission!, now));
+                mainAccent = RimAccent.Orange;
+                panel = PermissionPage;
                 break;
 
             case IslandViewKind.LimitAlert:

@@ -163,6 +163,9 @@
                                FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                 </Grid>
 
+                <!-- Claude ya da Codex izin istiyor -->
+                <notch:PermissionPage x:Name="PermissionPage" Visibility="Collapsed" VerticalAlignment="Top"/>
+
                 <!-- İkinci etkinlik: kapalı çentiğin sağ ucunda -->
                 <Grid x:Name="Bubble" Visibility="Collapsed" Width="28" Height="40" HorizontalAlignment="Right" VerticalAlignment="Top">
                     <Border x:Name="BubbleMedia" Visibility="Collapsed" Width="28" Height="28" CornerRadius="14" Background="#30FFFFFF">

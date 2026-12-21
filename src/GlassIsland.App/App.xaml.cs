@@ -43,6 +43,12 @@ public partial class App : System.Windows.Application
         RegisterApplicationRestart(null, RestartNoPatch | RestartNoReboot);
 
         var settings = AppSettings.Load(AppSettings.DefaultPath);
+        if (settings.HookKey == "")
+        {
+            settings.HookKey = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
+            try { settings.Save(AppSettings.DefaultPath); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
         _window = new IslandWindow(settings);
         var catalog = new Launcher.LauncherBackend();
         _launcher = new LauncherWindow(_window, settings, catalog);

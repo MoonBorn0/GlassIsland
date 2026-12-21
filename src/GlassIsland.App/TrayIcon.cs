@@ -43,16 +43,8 @@ internal sealed class TrayIcon : IDisposable
         menu.Items.Add(Toggle("Windows ses kutusunu gizle", () => _settings.HideNativeOsd, v => _settings.HideNativeOsd = v));
         menu.Items.Add(Toggle("Windows ile başlat", () => _settings.StartWithWindows, v => _settings.StartWithWindows = v));
         menu.Items.Add(new ToolStripSeparator());
-        var hooks = new ToolStripMenuItem();
-        bool installed = false;
-        menu.Opening += (_, _) =>
-        {
-            try { installed = ClaudeHookInstaller.IsInstalled(ReadSettings(ClaudeSettings)); }
-            catch { installed = false; } // Tıklanınca okuma hatasını göster.
-            hooks.Text = installed ? "Claude Code kancalarını kaldır" : "Claude Code kancalarını kur";
-        };
-        hooks.Click += (_, _) => ChangeHooks(installed);
-        menu.Items.Add(hooks);
+        AddHooks("Claude Code kancalarını", () => ClaudeSettings, json => ClaudeHookInstaller.IsInstalled(json, _settings.HookKey), ChangeHooks);
+        AddHooks("Codex izin kancasını", () => CodexHooks, json => ClaudeHookInstaller.IsCodexInstalled(json, _settings.HookKey), ChangeCodexHook);
         menu.Items.Add("Çıkış", null, (_, _) => onExit());
 
         _icon = new NotifyIcon
@@ -75,11 +67,26 @@ internal sealed class TrayIcon : IDisposable
             };
             return item;
         }
+
+        void AddHooks(string name, Func<string> path, Func<string?, bool> isInstalled, Action<bool> change)
+        {
+            var item = new ToolStripMenuItem();
+            bool installed = false;
+            menu.Opening += (_, _) =>
+            {
+                try { installed = isInstalled(ReadSettings(path())); }
+                catch { installed = false; } // Tıklanınca okuma hatasını göster.
+                item.Text = name + (installed ? " kaldır" : " kur");
+            };
+            item.Click += (_, _) => change(installed);
+            menu.Items.Add(item);
+        }
     }
 
     internal void ShowMenu() => _icon.ContextMenuStrip?.Show(Cursor.Position, ToolStripDropDownDirection.AboveRight);
 
     static string ClaudeSettings => Path.Combine(ClaudeWatcher.ConfigDir, "settings.json");
+    static string CodexHooks => Path.Combine(Path.GetDirectoryName(CliWatcher.Sessions)!, "hooks.json");
 
     static string? ReadSettings(string path)
     {
@@ -88,15 +95,32 @@ internal sealed class TrayIcon : IDisposable
         catch (DirectoryNotFoundException) { return null; }
     }
 
-    static void ChangeHooks(bool remove)
+    void ChangeHooks(bool remove)
+    {
+        bool keptForeignStatusLine = false;
+        ChangeFile("Claude", ClaudeSettings, json => remove ? ClaudeHookInstaller.Uninstall(json)
+            : ClaudeHookInstaller.Install(json, _settings.HookKey, out keptForeignStatusLine), () =>
+        {
+            var message = remove ? "Claude Code kancaları kaldırıldı."
+                : "Claude Code kancaları kuruldu. İzin istekleri artık adada da görünür. Açık Claude Code oturumlarını yeniden başlatın.";
+            if (keptForeignStatusLine)
+                message += "\nClaude limitlerini göstermek için GlassIsland durum satırı gerekir. Mevcut durum satırınız değiştirilmedi.";
+            return message;
+        });
+    }
+
+    void ChangeCodexHook(bool remove) => ChangeFile("Codex", CodexHooks,
+        json => remove ? ClaudeHookInstaller.UninstallCodex(json) : ClaudeHookInstaller.InstallCodex(json, _settings.HookKey),
+        () => remove ? "Codex izin kancası kaldırıldı."
+            : "Codex izin kancası kuruldu. Çalışması için Codex'te /hooks yazıp kancayı bir kez onaylayın.");
+
+    static void ChangeFile(string tool, string path, Func<string?, string> change, Func<string> done)
     {
         try
         {
-            var path = ClaudeSettings;
             var original = ReadSettings(path);
-            bool keptForeignStatusLine = false;
-            var updated = remove ? ClaudeHookInstaller.Uninstall(original) : ClaudeHookInstaller.Install(original, out keptForeignStatusLine);
-            Directory.CreateDirectory(ClaudeWatcher.ConfigDir);
+            var updated = change(original);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             var backup = path + ".glassisland.bak";
             if (original != null && !File.Exists(backup)) File.Copy(path, backup);
             var temp = path + "." + Guid.NewGuid() + ".tmp";
@@ -107,14 +131,11 @@ internal sealed class TrayIcon : IDisposable
                 File.Move(temp, path, overwrite: original != null);
             }
             finally { File.Delete(temp); }
-            var message = remove ? "Claude Code kancaları kaldırıldı." : "Claude Code kancaları kuruldu.";
-            if (keptForeignStatusLine)
-                message += "\nClaude limitlerini göstermek için GlassIsland durum satırı gerekir. Mevcut durum satırınız değiştirilmedi.";
-            MessageBox.Show(message, "GlassIsland");
+            MessageBox.Show(done(), "GlassIsland");
         }
         catch (Exception e)
         {
-            MessageBox.Show("Claude ayarları güncellenemedi.\n" + e.Message, "GlassIsland", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show($"{tool} ayarları güncellenemedi.\n" + e.Message, "GlassIsland", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 

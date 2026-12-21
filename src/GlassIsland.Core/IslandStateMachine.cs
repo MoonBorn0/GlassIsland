@@ -4,7 +4,7 @@ public record MediaInfo(string Title, string Artist, bool IsPlaying);
 
 public enum LevelKind { Volume, Brightness }
 
-public enum IslandViewKind { Idle, Media, Ai, Battery, Level, LimitAlert }
+public enum IslandViewKind { Idle, Media, Ai, Battery, Level, LimitAlert, Permission }
 
 /// <summary>Ana görünümün yanında küçük baloncukta gösterilen ikinci etkinlik (müzik ya da başka bir yapay zeka).</summary>
 public record IslandSecondary(MediaInfo? Media = null, AiStatus? Ai = null);
@@ -21,9 +21,10 @@ public record IslandView(
     IReadOnlyList<SourceUsage>? Usage = null,
     SystemStats? System = null,
     bool Tucked = false,
-    LimitAlert? LimitAlert = null);
+    LimitAlert? LimitAlert = null,
+    PermissionTicket? Permission = null);
 
-/// <summary>Adada o an neyin görüneceğine karar verir. Öncelik: Level > Battery > LimitAlert > Ai > Media > Idle.</summary>
+/// <summary>Adada o an neyin görüneceğine karar verir. Öncelik: Permission > Level > Battery > LimitAlert > Ai > Media > Idle.</summary>
 public sealed class IslandStateMachine
 {
     public static readonly TimeSpan LevelDuration = TimeSpan.FromSeconds(2);
@@ -31,6 +32,9 @@ public sealed class IslandStateMachine
     public static readonly TimeSpan AiFinishedDuration = TimeSpan.FromSeconds(5);
     /// <summary>Güncelleme gelmeyen "çalışıyor" durumu bu süreden sonra düşer (gönderen kapanmış olabilir).</summary>
     public static readonly TimeSpan AiRunningTimeout = TimeSpan.FromMinutes(10);
+
+    /// <summary>Claude ve Codex'in adada yanıt bekleyen izin istekleri.</summary>
+    public PermissionQueue Permissions { get; } = new();
 
     MediaInfo? _media;
     /// <summary>Son bilinen parça (ada başka bir şey gösterirken müzik sayfası için).</summary>
@@ -158,6 +162,8 @@ public sealed class IslandStateMachine
 
     IslandView Pick(DateTime now, LimitAlert? alert)
     {
+        if (Permissions.Current is { } permission)
+            return new IslandView(IslandViewKind.Permission, Permission: permission);
         if (_level is { } l && now < l.Until)
             return new IslandView(IslandViewKind.Level, Level: l.Kind, Value: l.Value);
         if (_battery is { } b && now < b.Until)
