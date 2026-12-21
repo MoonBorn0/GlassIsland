@@ -169,7 +169,7 @@ Her `source` kendi durumunu tutar. `running`, `done`/`error` gelene ya da 10 dak
 <summary><b>Bilinen sınırlar</b></summary>
 
 - Apple'ın Liquid Glass'ındaki kırılma efekti Windows'ta yok; Windows'un akrilik bulanıklığı da yuvarlak şekilleri yok saydığı için kullanılmıyor. Cam havası yarı saydam dolgu, parlama ve kenar ışığıyla veriliyor.
-- Ada yalnızca ana ekranda görünür.
+- Ada aynı anda tek ekranda görünür. Hangi ekran olacağı bildirim alanı menüsündeki **Adanın ekranı** ile seçilir; o ekran takılı değilse ana ekrana döner.
 - Parlaklık çubuğu yalnızca dizüstü ekranlarında çalışır.
 - Rahatsız Etmeyin, uygulamaların kendi çizdiği bildirim kutularını gizleyemez; yalnızca seslerini kısar.
 </details>

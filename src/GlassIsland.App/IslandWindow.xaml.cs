@@ -65,6 +65,7 @@ public partial class IslandWindow : Window
 
     AppSettings _settings;
     IntPtr _hwnd;
+    string _screen = "";
     double _curW, _curH, _targetW, _targetH;
     bool _animating, _hovered, _panelOpen, _fullscreen;
     IslandPage _page = IslandPage.Controls;
@@ -88,6 +89,7 @@ public partial class IslandWindow : Window
     public IslandWindow(AppSettings settings)
     {
         _settings = settings;
+        _screen = settings.IslandScreen;
         Machine.DoNotDisturb = settings.DoNotDisturb;
         InitializeComponent();
 
@@ -169,14 +171,26 @@ public partial class IslandWindow : Window
 
     void PositionWindow()
     {
-        Left = (SystemParameters.PrimaryScreenWidth - Width) / 2;
-        Top = 0;
+        if (_hwnd == IntPtr.Zero) return;
+        var screen = IslandLayout.PickScreen(System.Windows.Forms.Screen.AllScreens, s => s.DeviceName, s => s.Primary, _settings.IslandScreen);
+        var b = screen.Bounds;
+        var monitor = Win32.MonitorFromPoint(new System.Drawing.Point(b.Left + b.Width / 2, b.Top + b.Height / 2), 2);
+        double scale = Win32.GetDpiForMonitor(monitor, 0, out uint dpi, out _) == 0 ? dpi / 96.0 : VisualTreeHelper.GetDpi(this).DpiScaleX;
+        var (x, y, w, h) = IslandLayout.WindowBounds((b.Left, b.Top, b.Width, b.Height), Width, Height, scale);
+        // Başka ölçekli ekrana geçerken WPF pencereyi bir kez kendisi boyutlandırır; ikinci çağrı yeri kesinleştirir.
+        for (int i = 0; i < 2; i++) Win32.SetWindowPos(_hwnd, 0, x, y, w, h, 0x14 /* NOZORDER | NOACTIVATE */);
+        ApplySize();
         UpdateRegion(force: true);
     }
 
     public void ApplySettings(AppSettings settings)
     {
         _settings = settings;
+        if (settings.IslandScreen != _screen)
+        {
+            _screen = settings.IslandScreen;
+            PositionWindow();
+        }
         Machine.DoNotDisturb = settings.DoNotDisturb;
         bool light = settings.LightGlass;
         Foreground = new SolidColorBrush(light ? Color.FromRgb(0x14, 0x16, 0x1C) : Color.FromRgb(0xF5, 0xF7, 0xFF));

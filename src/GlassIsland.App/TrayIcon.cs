@@ -29,6 +29,7 @@ internal sealed class TrayIcon : IDisposable
         menu.Items.Add("Başlatıcıyı aç (Ctrl+Space)", null, (_, _) => toggleLauncher());
         menu.Items.Add(Toggle("Cam efekti (yarı saydam)", () => _settings.Acrylic, v => _settings.Acrylic = v));
         menu.Items.Add(Toggle("Açık renk cam", () => _settings.LightGlass, v => _settings.LightGlass = v));
+        menu.Items.Add(ScreenMenu());
         menu.Items.Add(Toggle("Görev çubuğunu cam yap", () => _settings.TaskbarTint, v => _settings.TaskbarTint = v));
         menu.Items.Add(Toggle("Dock (Windows görev çubuğu otomatik gizlenir)", () => _settings.Dock, v =>
         {
@@ -67,6 +68,25 @@ internal sealed class TrayIcon : IDisposable
                 _onChanged(_settings);
             };
             return item;
+        }
+
+        ToolStripMenuItem ScreenMenu()
+        {
+            var item = new ToolStripMenuItem("Adanın ekranı");
+            menu.Opening += (_, _) =>
+            {
+                item.DropDownItems.Clear();
+                Add("Ana ekran", "");
+                foreach (var screen in Screen.AllScreens)
+                    Add($"{screen.DeviceName.TrimStart('\\', '.')} · {screen.Bounds.Width}×{screen.Bounds.Height}", screen.DeviceName);
+            };
+            return item;
+
+            void Add(string text, string name) => item.DropDownItems.Add(new ToolStripMenuItem(text, null, (_, _) =>
+            {
+                _settings.IslandScreen = name;
+                _onChanged(_settings);
+            }) { Checked = string.Equals(_settings.IslandScreen, name, StringComparison.OrdinalIgnoreCase) });
         }
 
         void AddHooks(string name, Func<string> path, Func<string?, bool> isInstalled, Action<bool> change)

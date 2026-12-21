@@ -34,6 +34,19 @@ public static class IslandLayout
         };
     }
 
+    /// <summary>Seçilen ekran; takılı değilse ana ekran.</summary>
+    public static T PickScreen<T>(IReadOnlyList<T> screens, Func<T, string> name, Func<T, bool> isPrimary, string wanted) where T : class =>
+        screens.FirstOrDefault(s => string.Equals(name(s), wanted, StringComparison.OrdinalIgnoreCase))
+        ?? screens.FirstOrDefault(isPrimary) ?? screens[0];
+
+    /// <summary>Pencerenin ekranın üst ortasındaki yeri, cihaz pikseli.</summary>
+    public static (int Left, int Top, int Width, int Height) WindowBounds(
+        (int Left, int Top, int Width, int Height) screen, double width, double height, double scale)
+    {
+        int w = (int)Math.Round(width * scale), h = (int)Math.Round(height * scale);
+        return (screen.Left + (screen.Width - w) / 2, screen.Top, w, h);
+    }
+
     /// <summary>
     /// İçerik alanının sol kenarı ve genişliği: orta noktadan iki yana aynı sayıda tam cihaz pikseli.
     /// Kesirli genişlikte kenarlar ayrı ayrı yuvarlanıyor, ortalanan içerik animasyon boyunca 1 px sağa sola titriyordu.
