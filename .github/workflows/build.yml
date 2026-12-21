@@ -1,5 +1,7 @@
 name: build
 on: { workflow_dispatch: }
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: windows-latest
@@ -14,6 +16,11 @@ jobs:
           $d = "$pwd\probe"
           Start-Process out\GlassIsland.exe -ArgumentList '--probe', $d -Wait
           Get-Content "$d\*.txt"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: probe, path: probe }
+      - if: always()
+        shell: pwsh
+        run: |
+          git config user.name probe
+          git config user.email probe@users.noreply.github.com
+          git add -f probe
+          git commit -m "Temporary: probe output"
+          git push origin HEAD:${{ github.ref_name }}
