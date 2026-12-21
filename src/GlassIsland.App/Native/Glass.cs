@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Media;
 
 namespace GlassIsland.App.Native;
@@ -162,6 +163,30 @@ internal static class Glass
     {
         var ex = Win32.GetWindowLongPtr(hwnd, Win32.GWL_EXSTYLE).ToInt64();
         Win32.SetWindowLongPtr(hwnd, Win32.GWL_EXSTYLE, new IntPtr(ex | Win32.WS_EX_TOOLWINDOW | Win32.WS_EX_NOACTIVATE));
+        EnableTransparency(hwnd);
+    }
+
+    /// <summary>
+    /// Pencerenin boyanmayan yerlerini saydam yapar. DWM yeniden başlayınca (ör. ekran sürücüsü sıfırlanınca) bu ayar
+    /// silinir ve o yerler, örneğin dock'ta büyüyen simgenin arkası, siyah görünür; bu yüzden bildirim gelince yenilenir.
+    /// </summary>
+    public static void EnableTransparency(IntPtr hwnd)
+    {
+        ExtendFrame(hwnd);
+        HwndSource.FromHwnd(hwnd)?.AddHook(s_compositionHook);
+    }
+
+    // HwndSource kancayı zayıf başvuruyla tutabildiği için temsilci statik alanda yaşar.
+    static readonly HwndSourceHook s_compositionHook = OnCompositionMessage;
+
+    static IntPtr OnCompositionMessage(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == 0x031E /* WM_DWMCOMPOSITIONCHANGED */) ExtendFrame(hwnd);
+        return IntPtr.Zero;
+    }
+
+    static void ExtendFrame(IntPtr hwnd)
+    {
         var margins = new Win32.MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
         Win32.DwmExtendFrameIntoClientArea(hwnd, ref margins);
         int pref = Win32.DWMWCP_DONOTROUND;

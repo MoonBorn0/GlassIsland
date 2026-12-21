@@ -211,10 +211,7 @@ public partial class LauncherWindow : Window
         // Adayla aynı saydam cam hazırlığı; ancak klavye odağı alabilmesi için WS_EX_NOACTIVATE eklenmez.
         var ex = Win32.GetWindowLongPtr(hwnd, Win32.GWL_EXSTYLE).ToInt64();
         Win32.SetWindowLongPtr(hwnd, Win32.GWL_EXSTYLE, new IntPtr((ex | Win32.WS_EX_TOOLWINDOW) & ~Win32.WS_EX_NOACTIVATE));
-        var margins = new Win32.MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
-        Win32.DwmExtendFrameIntoClientArea(hwnd, ref margins);
-        int pref = Win32.DWMWCP_DONOTROUND;
-        Win32.DwmSetWindowAttribute(hwnd, Win32.DWMWA_WINDOW_CORNER_PREFERENCE, ref pref, sizeof(int));
+        Glass.EnableTransparency(hwnd);
     }
 
     void PositionWindow()
