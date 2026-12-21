@@ -67,15 +67,15 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- Fare üstündeyken açılan sayfalı panel -->
-                <Grid x:Name="PagesPanel" Visibility="Collapsed" Width="444" Height="196" Background="Transparent"
+                <!-- Fare üstündeyken açılan sayfalı panel. 440: %125, %150 ve %175 ölçekte de çift piksel, ortalanırken yarım piksel kalmaz -->
+                <Grid x:Name="PagesPanel" Visibility="Collapsed" Width="440" Height="196" Background="Transparent"
                       HorizontalAlignment="Center" VerticalAlignment="Top" MouseWheel="Pages_MouseWheel">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="34"/>
                         <RowDefinition Height="128"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
-                    <Grid Margin="12,4,12,0">
+                    <Grid Margin="10,4,10,0">
                         <TextBlock x:Name="PageTitle" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                         <TextBlock x:Name="PanelDate" FontSize="12" Opacity="0.7" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         <!-- Yapay zekâ sayfasında tarihin yerine: kalan limit ya da dönemin token ve maliyeti -->

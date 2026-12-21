@@ -34,6 +34,16 @@ public static class IslandLayout
         };
     }
 
+    /// <summary>
+    /// İçerik alanının sol kenarı ve genişliği: orta noktadan iki yana aynı sayıda tam cihaz pikseli.
+    /// Kesirli genişlikte kenarlar ayrı ayrı yuvarlanıyor, ortalanan içerik animasyon boyunca 1 px sağa sola titriyordu.
+    /// </summary>
+    public static (double Left, double Width) CenteredSpan(double center, double width, double scale)
+    {
+        double middle = Math.Floor(center * scale), half = Math.Round(width * scale / 2);
+        return ((middle - half) / scale, 2 * half / scale);
+    }
+
     /// <summary>Panel açılırken hangi sayfa gelsin: çalan müzik ya da yapay zeka varsa onunki, yoksa son bakılan.</summary>
     public static IslandPage PageFor(IslandViewKind kind, IslandPage last) => kind switch
     {
