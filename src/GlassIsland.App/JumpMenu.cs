@@ -24,7 +24,12 @@ internal static class JumpMenu
             foreach (var task in category.Items)
             {
                 var entry = new MenuItem { Header = Text(task.Title), ToolTip = task.Title };
-                entry.Click += (_, _) => { beforeStart?.Invoke(); task.Start(); };
+                entry.Click += (_, _) =>
+                {
+                    // Onay penceresi (UAC) ancak pencere öndeyken istenirse öne gelir; önce gizlersek arkada kalır.
+                    if (task.RunAsAdmin) { task.Start(); beforeStart?.Invoke(); }
+                    else { beforeStart?.Invoke(); task.Start(); }
+                };
                 menu.Items.Add(entry);
             }
         }
