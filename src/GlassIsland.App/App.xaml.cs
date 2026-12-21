@@ -28,6 +28,16 @@ public partial class App : System.Windows.Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (e.Args is ["--probe", var dir])
+        {
+            Dispatcher.InvokeAsync(async () =>
+            {
+                try { await Probe.Run(dir); }
+                catch (Exception ex) { File.WriteAllText(Path.Combine(dir, "error.txt"), ex.ToString()); }
+                Shutdown();
+            });
+            return;
+        }
         if (e.Args is ["--taskbar-guard", var id, var token])
         {
             Dock.TaskbarGuard.Watch(id, token);

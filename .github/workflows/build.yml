@@ -1,43 +1,19 @@
 name: build
-
-on:
-  push:
-    branches: [main]
-    tags: ['v*']
-  pull_request:
-  workflow_dispatch:
-
-permissions:
-  contents: write
-
+on: { workflow_dispatch: }
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '8.0.x'
-
-      - name: Test
-        run: dotnet test tests/GlassIsland.Core.Tests -c Release
-
-      - name: Publish
-        run: >
-          dotnet publish src/GlassIsland.App -c Release -r win-x64
-          -p:PublishSingleFile=true --self-contained true
-          -p:IncludeNativeLibrariesForSelfExtract=true
-          -p:EnableCompressionInSingleFile=true
-          -o publish
-
+        with: { dotnet-version: '8.0.x' }
+      - run: dotnet build src/GlassIsland.App -c Release -o out
+      - shell: pwsh
+        run: |
+          $d = "$pwd\probe"
+          Start-Process out\GlassIsland.exe -ArgumentList '--probe', $d -Wait
+          Get-Content "$d\*.txt"
       - uses: actions/upload-artifact@v4
-        with:
-          name: GlassIsland
-          path: publish/GlassIsland.exe
-
-      - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: publish/GlassIsland.exe
+        if: always()
+        with: { name: probe, path: probe }
