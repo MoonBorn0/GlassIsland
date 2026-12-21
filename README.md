@@ -75,7 +75,7 @@ dotnet build src/GlassIsland.App -c Release  # Windows uygulaması
 | Şarj takıldı / çıkarıldı | 3 saniye pil yüzdesi. |
 | Limit dolmak üzere | Hangi aracın limitinin dolduğunu gösteren uyarı. |
 
-Öncelik sırası: ses/parlaklık → pil → yapay zekâ → müzik. Müzik ve çalışan yapay zekâ yeni bir olayda 5 saniye görünür, sonra ada ince bir sekmeye çekilir; fareyle üstüne gelince açılır. Tam ekran oyun, video ya da sunumda ada kendini gizler.
+Öncelik sırası: ses/parlaklık → pil → yapay zekâ → müzik. Müzik ve çalışan yapay zekâ yeni bir olayda 5 saniye görünür, sonra ada ince bir sekmeye çekilir; fareyle üstüne gelince açılır. Ada ve kenar çubuğu tam ekran uygulamalarda da üstte kalır (ekranı tek başına kullanan "exclusive" oyunlar hariç).
 </details>
 
 <details>

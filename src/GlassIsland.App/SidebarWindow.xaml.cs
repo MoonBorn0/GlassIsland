@@ -45,7 +45,6 @@ public partial class SidebarWindow : Window
     static readonly SolidColorBrush RingHoverDarkBrush = Frozen(Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF));
     static readonly SolidColorBrush RingHoverLightBrush = Frozen(Color.FromArgb(0x16, 0x14, 0x16, 0x1C));
 
-    static readonly PathGeometry EmptyGeometry = FrozenEmptyGeometry();
 
     enum LeftPanelMode { None, HoverCard, Settings }
 
@@ -64,7 +63,6 @@ public partial class SidebarWindow : Window
     readonly DispatcherTimer _cardCloseTimer;
     readonly DispatcherTimer _settingsLeaveTimer;
 
-    bool _suppressed;
     bool _expanded;
     bool _settingsOpen;
     bool _hoverZoneActive;
@@ -87,7 +85,7 @@ public partial class SidebarWindow : Window
 
     PathGeometry? _currentGeometry;
     SidebarGeometryLayout _lastLayout;
-    (bool Suppressed, double SW, double SH, double PO, double PW, double PH, double PY, bool HoverZone, double ScaleX, double ScaleY)? _lastRegionKey;
+    (double SW, double SH, double PO, double PW, double PH, double PY, bool HoverZone, double ScaleX, double ScaleY)? _lastRegionKey;
 
     /// <summary>Kullanıcı çubuktaki ayarları değiştirdi; App kaydeder, adaya ve tepsiye de uygular.</summary>
     public event Action<AppSettings>? SettingsChanged;
@@ -132,7 +130,7 @@ public partial class SidebarWindow : Window
         _collapseTimer.Tick += (_, _) =>
         {
             _collapseTimer.Stop();
-            if (_suppressed || _settings.SidebarPinned || _settingsOpen || IsPointerOverSidebarOrPanel()) return;
+            if (_settings.SidebarPinned || _settingsOpen || IsPointerOverSidebarOrPanel()) return;
             _expanded = false;
             ClearHoverCardState();
             UpdateLayoutTargets();
@@ -237,63 +235,22 @@ public partial class SidebarWindow : Window
         _systemSignature = null;
         _cardSignature = null;
 
-        if (!_suppressed)
+        if (settings.SidebarPinned)
         {
-            if (settings.SidebarPinned)
-            {
-                _collapseTimer.Stop();
-                _expanded = true;
-            }
-            else if (!_settingsOpen && !IsPointerOverSidebarOrPanel())
-            {
-                _expanded = false;
-                ClearHoverCardState();
-            }
+            _collapseTimer.Stop();
+            _expanded = true;
+        }
+        else if (!_settingsOpen && !IsPointerOverSidebarOrPanel())
+        {
+            _expanded = false;
+            ClearHoverCardState();
         }
 
         UpdateRingHoverStyles();
-        if (_hwnd != IntPtr.Zero && !_suppressed)
+        if (_hwnd != IntPtr.Zero)
         {
             PollData();
             UpdateLayoutTargets();
-        }
-    }
-
-    /// <summary>Tam ekran uygulama ön plandayken true: çubuk tamamen gizlenir (iğneli olsa bile).</summary>
-    public void SetSuppressed(bool suppressed)
-    {
-        if (suppressed == _suppressed) return;
-        _suppressed = suppressed;
-
-        if (_suppressed)
-        {
-            _collapseTimer.Stop();
-            _cardCloseTimer.Stop();
-            _settingsLeaveTimer.Stop();
-            if (_animating)
-            {
-                CompositionTarget.Rendering -= OnRendering;
-                _animating = false;
-            }
-            _settingsOpen = false;
-            ClearHoverCardState();
-            _curPanelOpen = _targetPanelOpen = 0;
-            _displayedPanelMode = LeftPanelMode.None;
-            LeftPanelHost.Visibility = Visibility.Collapsed;
-            PanelNeckHitZone.Visibility = Visibility.Collapsed;
-            RootCanvas.Visibility = Visibility.Collapsed;
-            UpdateRegion(force: true);
-        }
-        else
-        {
-            RootCanvas.Visibility = Visibility.Visible;
-            _expanded = _settings.SidebarPinned;
-            PollData();
-            _curStripW = _targetStripW = _expanded ? SidebarGeometry.ExpandedWidth : SidebarGeometry.CollapsedWidth;
-            _curStripH = _targetStripH = _expanded ? ComputeExpandedStripHeight() : SidebarGeometry.CollapsedHeight;
-            UpdateLayoutTargets();
-            ApplySize();
-            UpdateRegion(force: true);
         }
     }
 
@@ -326,8 +283,6 @@ public partial class SidebarWindow : Window
 
     void OnPollTick()
     {
-        if (_suppressed) return;
-
         PollData();
 
         if (_settingsOpen)
@@ -611,8 +566,6 @@ public partial class SidebarWindow : Window
 
     void UpdateLayoutTargets()
     {
-        if (_suppressed) return;
-
         bool shouldExpand = _expanded || _settings.SidebarPinned || _settingsOpen;
         double targetW = shouldExpand ? SidebarGeometry.ExpandedWidth : SidebarGeometry.CollapsedWidth;
         double targetH = shouldExpand ? ComputeExpandedStripHeight() : SidebarGeometry.CollapsedHeight;
@@ -709,13 +662,6 @@ public partial class SidebarWindow : Window
 
     void OnRendering(object? sender, EventArgs e)
     {
-        if (_suppressed)
-        {
-            CompositionTarget.Rendering -= OnRendering;
-            _animating = false;
-            return;
-        }
-
         var now = ((RenderingEventArgs)e).RenderingTime;
         double dt = _lastFrame == TimeSpan.Zero ? 1.0 / 60 : Math.Clamp((now - _lastFrame).TotalSeconds, 0, 0.1);
         if (now == _lastFrame) return;
@@ -847,15 +793,9 @@ public partial class SidebarWindow : Window
         double scaleX = target?.TransformToDevice.M11 ?? 1.0;
         double scaleY = target?.TransformToDevice.M22 ?? 1.0;
 
-        var key = (_suppressed, _curStripW, _curStripH, _curPanelOpen, _curPanelW, _curPanelH, _curPanelY, _hoverZoneActive, scaleX, scaleY);
+        var key = (_curStripW, _curStripH, _curPanelOpen, _curPanelW, _curPanelH, _curPanelY, _hoverZoneActive, scaleX, scaleY);
         if (!force && _lastRegionKey == key) return;
         _lastRegionKey = key;
-
-        if (_suppressed)
-        {
-            Glass.SetGeometryRegion(_hwnd, EmptyGeometry, scaleX, scaleY, new Rect(0, 0, 0, 0));
-            return;
-        }
 
         if (_currentGeometry == null) return;
 
@@ -922,7 +862,6 @@ public partial class SidebarWindow : Window
 
     void CollapsedHoverZone_MouseEnter(object sender, MouseEventArgs e)
     {
-        if (_suppressed) return;
         _collapseTimer.Stop();
         _expanded = true;
         PollData();
@@ -931,7 +870,6 @@ public partial class SidebarWindow : Window
 
     void Strip_MouseEnter(object sender, MouseEventArgs e)
     {
-        if (_suppressed) return;
         _collapseTimer.Stop();
         _settingsLeaveTimer.Stop();
         if (!_expanded)
@@ -944,8 +882,6 @@ public partial class SidebarWindow : Window
 
     void Strip_MouseLeave(object sender, MouseEventArgs e)
     {
-        if (_suppressed) return;
-
         if (_settingsOpen)
         {
             _settingsLeaveTimer.Stop();
@@ -968,7 +904,7 @@ public partial class SidebarWindow : Window
 
     void OnRingMouseEnter(string source)
     {
-        if (_suppressed || _settingsOpen) return;
+        if (_settingsOpen) return;
         _collapseTimer.Stop();
         _cardCloseTimer.Stop();
         _expanded = true;
@@ -984,14 +920,13 @@ public partial class SidebarWindow : Window
 
     void OnRingMouseLeave()
     {
-        if (_suppressed || _settingsOpen) return;
+        if (_settingsOpen) return;
         _cardCloseTimer.Stop();
         _cardCloseTimer.Start();
     }
 
     void PanelArea_MouseEnter(object sender, MouseEventArgs e)
     {
-        if (_suppressed) return;
         _collapseTimer.Stop();
         _cardCloseTimer.Stop();
         _settingsLeaveTimer.Stop();
@@ -999,8 +934,6 @@ public partial class SidebarWindow : Window
 
     void PanelArea_MouseLeave(object sender, MouseEventArgs e)
     {
-        if (_suppressed) return;
-
         if (_settingsOpen)
         {
             _settingsLeaveTimer.Stop();
@@ -1019,7 +952,6 @@ public partial class SidebarWindow : Window
 
     void PinButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_suppressed) return;
         bool nextPinned = !_settings.SidebarPinned;
         UpdateSetting(s => s.SidebarPinned = nextPinned);
         // Sabitleme kaldırıldıysa fare hâlâ çubuk üstündeyken açık kalsın; çıkınca 700 ms sonra kapanır.
@@ -1033,7 +965,6 @@ public partial class SidebarWindow : Window
 
     void GearButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_suppressed) return;
         if (_settingsOpen)
         {
             CloseSettings();
@@ -1070,12 +1001,5 @@ public partial class SidebarWindow : Window
         var b = new SolidColorBrush(c);
         b.Freeze();
         return b;
-    }
-
-    static PathGeometry FrozenEmptyGeometry()
-    {
-        var g = new PathGeometry();
-        g.Freeze();
-        return g;
     }
 }

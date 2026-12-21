@@ -26,7 +26,7 @@ public partial class App
         var stats = new SystemStatsService(window);
         var claudeLimits = new ClaudeLimitsService(window);
         var agyLimits = new AgyLimitsService(window);
-        var fullscreen = new FullscreenWatcher(sidebar);
+        var fullscreen = new FullscreenWatcher(window, sidebar);
         _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, cli, server, usage, stats, claudeLimits, agyLimits, fullscreen });
         window.AiActivated += status =>
         {

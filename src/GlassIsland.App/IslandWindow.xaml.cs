@@ -60,7 +60,7 @@ public partial class IslandWindow : Window
     IntPtr _hwnd;
     double _curW, _curH, _targetW, _targetH;
     double _curB, _targetB;
-    bool _animating, _hovered, _hiddenForFullscreen;
+    bool _animating, _hovered;
     RimAccent _rimAccent;
     TimeSpan _lastFrame;
     IslandView _view = new(IslandViewKind.Idle);
@@ -74,7 +74,6 @@ public partial class IslandWindow : Window
     readonly Brush _hairlineDark;
     readonly Brush _hairlineLight;
     readonly DispatcherTimer _tick;
-    int _tickCount;
     // Fare ayrıldı mı diye bakan kısa zamanlayıcı (bkz. Island_MouseLeave).
     readonly DispatcherTimer _leaveCheck = new() { Interval = TimeSpan.FromMilliseconds(40) };
     DateTime? _outsideSince;
@@ -198,15 +197,6 @@ public partial class IslandWindow : Window
     {
         // Süresi dolan ses/pil/yapay zeka görünümleri için yeniden değerlendir.
         Refresh();
-        if (++_tickCount % 5 == 0) CheckFullscreen();
-    }
-
-    void CheckFullscreen()
-    {
-        bool fullscreen = Win32.SHQueryUserNotificationState(out var state) == 0 && state is 2 or 3 or 4;
-        if (fullscreen == _hiddenForFullscreen) return;
-        _hiddenForFullscreen = fullscreen;
-        if (fullscreen) Hide(); else Show();
     }
 
     void ApplyView(IslandView v, DateTime now, bool kindChanged)
@@ -631,8 +621,6 @@ public partial class IslandWindow : Window
         _hovered = false;
         Refresh();
     }
-        // Fare adadan yanındaki baloncuğa geçerken ada küçülmesin.
-        if (_targetB > 0) zone.Union(new Rect(Canvas.GetLeft(Bubble), Canvas.GetTop(Bubble), Bubble.Width, Bubble.Height));
 
     bool CursorInHoverZone()
     {
@@ -643,6 +631,8 @@ public partial class IslandWindow : Window
         var target = Metaball.ComputeLayout(Width, top, _targetW, _targetH, MaxRadius,
             _targetB, IslandLayout.BubbleSize, IslandLayout.BubbleGap);
         var zone = Rect.Union(current, new Rect(target.PillX, target.PillY, target.PillWidth, target.PillHeight));
+        // Fare adadan yanındaki baloncuğa geçerken ada küçülmesin.
+        if (_targetB > 0) zone.Union(new Rect(Canvas.GetLeft(Bubble), Canvas.GetTop(Bubble), Bubble.Width, Bubble.Height));
         zone.Inflate(6, 6);
         return zone.Contains(cursor);
     }
@@ -662,9 +652,7 @@ public partial class IslandWindow : Window
         }
         if (_view.Kind == IslandViewKind.Ai && _view.Ai is { } ai)
         {
-            // Müzik öndeyse yapay zeka baloncuğu yer değiştirir; yoksa o kaynağın penceresini açar.
-            if (_view.Kind == IslandViewKind.Media) { Machine.BringAiToFront(DateTime.UtcNow); Refresh(); }
-            else AiActivated?.Invoke(ai);
+            AiActivated?.Invoke(ai);
             e.Handled = true;
         }
     }
@@ -674,7 +662,9 @@ public partial class IslandWindow : Window
         if (_view.Secondary is not { } sec) return;
         if (sec.Ai is { } ai)
         {
-            AiActivated?.Invoke(ai);
+            // Müzik öndeyse yapay zeka baloncuğu yer değiştirir; yoksa o kaynağın penceresini açar.
+            if (_view.Kind == IslandViewKind.Media) { Machine.BringAiToFront(DateTime.UtcNow); Refresh(); }
+            else AiActivated?.Invoke(ai);
             e.Handled = true;
         }
         else if (sec.Media != null)

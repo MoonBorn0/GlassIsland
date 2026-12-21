@@ -1,22 +1,23 @@
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Windows;
 using System.Windows.Threading;
 using GlassIsland.App.Native;
 using GlassIsland.Core;
 
 namespace GlassIsland.App.Services;
 
+/// <summary>Tam ekran uygulamalar kendini en üste alabilir; öyle bir pencere varken adayı ve kenar çubuğunu yeniden öne getirir.</summary>
 internal sealed class FullscreenWatcher : IDisposable
 {
-    readonly SidebarWindow _sidebar;
+    readonly Window[] _windows;
     readonly DispatcherTimer _timer;
-    bool _suppressed;
 
-    public FullscreenWatcher(SidebarWindow sidebar)
+    public FullscreenWatcher(params Window[] windows)
     {
-        _sidebar = sidebar;
-        _timer = new DispatcherTimer(DispatcherPriority.Background, sidebar.Dispatcher)
+        _windows = windows;
+        _timer = new DispatcherTimer(DispatcherPriority.Background, windows[0].Dispatcher)
         {
             Interval = TimeSpan.FromSeconds(1)
         };
@@ -33,15 +34,18 @@ internal sealed class FullscreenWatcher : IDisposable
 
     void Update()
     {
-        var own = new System.Windows.Interop.WindowInteropHelper(_sidebar).Handle;
-        bool fullscreen = IsFullscreen(own == IntPtr.Zero ? IntPtr.Zero : Win32.MonitorFromWindow(own, 2 /*MONITOR_DEFAULTTONEAREST*/));
-        if (fullscreen == _suppressed) return;
-        _sidebar.SetSuppressed(fullscreen);
-        _suppressed = fullscreen;
+        // 3: ekranı tek başına kullanan (exclusive) oyun; üstüne çizilemez, zorlamak oyunu simge durumuna düşürebilir.
+        if (Win32.SHQueryUserNotificationState(out int state) == 0 && state == 3) return;
+        foreach (var window in _windows)
+        {
+            var own = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+            if (own == IntPtr.Zero || !IsFullscreen(Win32.MonitorFromWindow(own, 2 /*MONITOR_DEFAULTTONEAREST*/))) continue;
+            Win32.SetWindowPos(own, -1 /* HWND_TOPMOST */, 0, 0, 0, 0, 0x13 /* NOSIZE | NOMOVE | NOACTIVATE */);
+        }
     }
 
-    /// <summary>Yalnızca çubuğun bulunduğu monitörde tam ekran bir pencere varsa true (ikinci ekrandaki video çubuğu gizlemesin).</summary>
-    static bool IsFullscreen(IntPtr sidebarMonitor)
+    /// <summary>Verilen monitörde önde tam ekran bir pencere varsa true.</summary>
+    static bool IsFullscreen(IntPtr ownMonitor)
     {
         var hwnd = Win32.GetForegroundWindow();
         if (hwnd == IntPtr.Zero || Win32.GetWindowThreadProcessId(hwnd, out uint pid) == 0 ||
@@ -53,7 +57,7 @@ internal sealed class FullscreenWatcher : IDisposable
 
         var monitor = Win32.MonitorFromWindow(hwnd, 0);
         var info = new Win32.MONITORINFO { cbSize = (uint)Marshal.SizeOf<Win32.MONITORINFO>() };
-        if (monitor == IntPtr.Zero || monitor != sidebarMonitor || !Win32.GetMonitorInfo(monitor, ref info) ||
+        if (monitor == IntPtr.Zero || monitor != ownMonitor || !Win32.GetMonitorInfo(monitor, ref info) ||
             !Win32.GetWindowRect(hwnd, out var window)) return false;
 
         var screen = info.rcMonitor;
