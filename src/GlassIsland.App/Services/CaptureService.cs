@@ -81,8 +81,7 @@ internal sealed class CaptureService(IslandWindow window) : IDisposable
     [ClassInterface(ClassInterfaceType.None)]
     sealed class CameraMonitor : IReportCallback, IDisposable
     {
-        readonly object _gate = new();
-        readonly Dictionary<string, List<uint>> _streaming = new();
+        volatile uint[] _streaming = [];
         IActivityMonitor? _monitor;
         bool _tried;
 
@@ -98,28 +97,23 @@ internal sealed class CaptureService(IslandWindow window) : IDisposable
             catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or COMException or InvalidCastException) { }
         }
 
-        public List<uint> Processes()
-        {
-            lock (_gate) return _streaming.Values.SelectMany(p => p).Distinct().ToList();
-        }
+        public uint[] Processes() => _streaming;
 
+        // Rapor o anki durumun tamamıdır: açık kamera kalmayınca boş gelir.
         public int OnActivitiesReport(IActivitiesReport report)
         {
             try
             {
                 if (report.GetCount(out uint cameras) < 0) return 0;
+                var users = new HashSet<uint>();
                 for (uint i = 0; i < cameras; i++)
                 {
-                    if (report.GetActivityReport(i, out var camera) < 0) continue;
-                    var link = new char[1024];
-                    uint length = 0;
-                    if (camera.GetSymbolicLink(link, (uint)link.Length, ref length) < 0 || camera.GetProcessCount(out uint count) < 0) continue;
-                    var users = new List<uint>();
+                    if (report.GetActivityReport(i, out var camera) < 0 || camera.GetProcessCount(out uint count) < 0) continue;
                     for (uint p = 0; p < count; p++)
                         if (camera.GetProcessActivity(p, out var use) >= 0 && use.GetStreamingState(out int on) >= 0 && on != 0
                             && use.GetProcessId(out uint id) >= 0) users.Add(id);
-                    lock (_gate) _streaming[new string(link).Split('\0')[0]] = users;
                 }
+                _streaming = users.ToArray();
             }
             catch (Exception e) when (e is COMException or InvalidCastException) { }
             return 0;
