@@ -30,7 +30,7 @@ public record ModelPrice(decimal Input, decimal Output, decimal CacheRead)
         (input * Input + output * Output + cacheWrite5m * CacheWrite5m + cacheWrite1h * CacheWrite1h + cacheRead * CacheRead) / 1_000_000m;
 }
 
-/// <summary>Claude API liste fiyatları (platform.claude.com/docs/en/about-claude/pricing, 2026-12-18).
+/// <summary>Claude API liste fiyatları (platform.claude.com/docs/en/about-claude/pricing, 2026-12-22).
 /// Abonelikle kullanımda gerçek ücret değildir: "API'den ödeseydin" tahminidir. Bilinmeyen model → fiyat yok.</summary>
 public static class ModelPrices
 {
@@ -43,12 +43,14 @@ public static class ModelPrices
         ("claude-mythos-5-1", new(10m, 50m, 0.25m)),
         ("claude-fable-5", new(10m, 50m, 1m)),
         ("claude-mythos-5", new(10m, 50m, 1m)),
+        ("claude-opus-5-6", new(4m, 20m, 0.20m)),
         ("claude-opus-5-5", new(4m, 20m, 0.20m)),
         ("claude-opus-5", new(5m, 25m, 0.50m)),
         ("claude-opus-4-8", new(5m, 25m, 0.50m)),
         ("claude-opus-4-7", new(5m, 25m, 0.50m)),
         ("claude-opus-4-6", new(5m, 25m, 0.50m)),
         ("claude-opus-4-5", new(5m, 25m, 0.50m)),
+        ("claude-sonnet-5-6", new(2m, 10m, 0.10m)),
         ("claude-sonnet-5-5", new(2m, 10m, 0.10m)),
         ("claude-sonnet-5", new(2m, 10m, 0.20m)),
         ("claude-sonnet-4-6", new(3m, 15m, 0.30m)),

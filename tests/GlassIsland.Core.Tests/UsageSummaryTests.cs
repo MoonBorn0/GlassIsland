@@ -8,6 +8,8 @@ public class UsageSummaryTests
 
     [Theory]
     [InlineData("claude-opus-5-5", 4, 20, 0.20)]
+    [InlineData("claude-opus-5-6", 4, 20, 0.20)]
+    [InlineData("claude-sonnet-5-6", 2, 10, 0.10)]
     [InlineData("claude-opus-5-20261201", 5, 25, 0.50)]
     [InlineData("claude-fable-5-2", 8, 40, 0.20)]
     [InlineData("claude-fable-5", 10, 50, 1)]
