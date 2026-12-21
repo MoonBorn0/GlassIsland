@@ -56,7 +56,8 @@ internal sealed class AiBadges
         return source.ToUpperInvariant() switch
         {
             "CLAUDE" => Named("Claude"),
-            "CODEX" => Named("Codex") ?? Terminal(),
+            // Codex masaüstü uygulamasının görünen adı "ChatGPT"; kimliği hâlâ OpenAI.Codex_...
+            "CODEX" => Named("Codex") ?? candidates.FirstOrDefault(i => Has(i.Id, "OpenAI.Codex")) ?? Terminal(),
             "GEMINI" => Named("Antigravity") ?? Named("Gemini") ?? Terminal(),
             _ => null
         };

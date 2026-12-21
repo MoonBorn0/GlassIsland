@@ -54,13 +54,17 @@ internal sealed class CliWatcher(IslandWindow window) : IDisposable
         catch (OverflowException) { /* bozuk token sayısı */ }
     }
 
+    // Codex uygulamasında eski bir sohbete devam edilince kayıt, sohbetin açıldığı günün klasöründe büyür.
+    const int CodexDays = 30;
+    readonly GrowthTracker _codexGrowth = new(CodexTranscript.Timeout);
+
     IEnumerable<AiStatus> CodexFiles(DateTime now)
     {
         var sessions = Sessions;
         var today = now.ToLocalTime().Date;
         var seen = new HashSet<string>();
         FileInfo? newest = null;
-        for (int i = 0; i < 7; i++)
+        for (int i = 0; i < CodexDays; i++)
         {
             var day = today.AddDays(-i);
             var dir = new DirectoryInfo(Path.Combine(sessions, day.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture)));
@@ -68,7 +72,7 @@ internal sealed class CliWatcher(IslandWindow window) : IDisposable
             foreach (var file in dir.EnumerateFiles("rollout-*.jsonl"))
             {
                 if (newest == null || file.LastWriteTimeUtc > newest.LastWriteTimeUtc) newest = file;
-                if (i > 1 || now - file.LastWriteTimeUtc > CodexTranscript.Timeout) continue;
+                if (!_codexGrowth.IsActive(file.FullName, LengthOf(file), isNew: i <= 1, now)) continue;
                 seen.Add(file.FullName);
                 var data = Read(file, _rollouts);
                 if (data?.ReadStatus(file.LastWriteTimeUtc, now) is { } status) yield return status;
@@ -146,6 +150,18 @@ internal sealed class CliWatcher(IslandWindow window) : IDisposable
             _geminiWatch = w;
         }
         catch (Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException) { }
+    }
+
+    // Klasör listesindeki boyut, dosya açık tutulurken güncellenmez; gerçek boyut dosya açılarak okunur.
+    static long LengthOf(FileInfo file)
+    {
+        try
+        {
+            using var handle = File.OpenHandle(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            return RandomAccess.GetLength(handle);
+        }
+        catch (IOException) { return 0; }
+        catch (UnauthorizedAccessException) { return 0; }
     }
 
     static T Read<T>(FileInfo file, Dictionary<string, TranscriptFile<T>> files) where T : class, ITranscript, new()
