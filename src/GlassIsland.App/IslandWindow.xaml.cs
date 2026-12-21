@@ -123,6 +123,10 @@ public partial class IslandWindow : Window
 
         ShelfPage.Shelf = Shelf;
         ClipboardPage.History = Clipboard;
+        NotesPage.Notes = new NoteList(NoteList.DefaultPath);
+        NotesPage.EditRequested += BeginEdit;
+        NotesPage.EditEnded += () => EndEdit(returnFocus: true);
+        Deactivated += (_, _) => EndEdit(returnFocus: false);
         TimerPage.Timer = Machine.Timer;
         TimerPage.Changed += Refresh;
         Machine.Timer.Finished += _ => System.Media.SystemSounds.Exclamation.Play();
@@ -229,6 +233,7 @@ public partial class IslandWindow : Window
         bool kindChanged = v.Kind != _view.Kind && !(open && _panelOpen);
         _view = v;
         _panelOpen = open;
+        if (!open) EndEdit(returnFocus: true);
 
         ApplyView(v, now, kindChanged);
         var (w, h) = IslandLayout.SizeFor(v, _hovered, _fullscreen);
@@ -245,7 +250,7 @@ public partial class IslandWindow : Window
 
     // ---------- Sayfalı panel ----------
 
-    static readonly string[] PageTitles = { "Müzik", "Kontrol merkezi", "Yapay zekâ", "Dosya rafı", "Pano", "Zamanlayıcı" };
+    static readonly string[] PageTitles = { "Müzik", "Kontrol merkezi", "Ses", "Yapay zekâ", "Dosya rafı", "Pano", "Notlar", "Zamanlayıcı" };
 
     /// <param name="direction">Kayma yönü: 1 sağdan, -1 soldan, 0 animasyonsuz.</param>
     void SetPage(IslandPage page, int direction)
@@ -253,6 +258,8 @@ public partial class IslandWindow : Window
         _page = page;
         MediaPage.Visibility = page == IslandPage.Media ? Visibility.Visible : Visibility.Collapsed;
         ControlPage.Visibility = page == IslandPage.Controls ? Visibility.Visible : Visibility.Collapsed;
+        SoundPage.Visibility = page == IslandPage.Sound ? Visibility.Visible : Visibility.Collapsed;
+        NotesPage.Visibility = page == IslandPage.Notes ? Visibility.Visible : Visibility.Collapsed;
         AiPage.Visibility = page == IslandPage.Ai ? Visibility.Visible : Visibility.Collapsed;
         ShelfPage.Visibility = page == IslandPage.Shelf ? Visibility.Visible : Visibility.Collapsed;
         ClipboardPage.Visibility = page == IslandPage.Clipboard ? Visibility.Visible : Visibility.Collapsed;
@@ -272,6 +279,7 @@ public partial class IslandWindow : Window
     void GoToPage(IslandPage page)
     {
         if (page == _page) return;
+        EndEdit(returnFocus: true);
         SetPage(page, page > _page ? 1 : -1);
         // Seçilen sayfa, fare ayrılınca çentikte hangisinin önde kalacağını da belirler.
         if (page == IslandPage.Media) Machine.BringMediaToFront(DateTime.UtcNow);
@@ -301,6 +309,8 @@ public partial class IslandWindow : Window
     {
         MediaPage.Active = _panelOpen && _page == IslandPage.Media;
         ControlPage.Active = _panelOpen && _page == IslandPage.Controls;
+        SoundPage.Active = _panelOpen && _page == IslandPage.Sound;
+        NotesPage.Active = _panelOpen && _page == IslandPage.Notes;
         ShelfPage.Active = _panelOpen && _page == IslandPage.Shelf;
         ClipboardPage.Active = _panelOpen && _page == IslandPage.Clipboard;
         if (!_panelOpen) return;
@@ -741,7 +751,8 @@ public partial class IslandWindow : Window
 
     void CheckLeave()
     {
-        if (!_hovered || Island.IsMouseOver) { _leaveCheck.Stop(); _outsideSince = null; return; }
+        // Yazarken fare adadan çıkabilir; panel yazma bitene kadar açık kalır.
+        if (!_hovered || _editing || Island.IsMouseOver) { _leaveCheck.Stop(); _outsideSince = null; return; }
         if (CursorInHoverZone()) { _outsideSince = null; return; }
         var now = DateTime.UtcNow;
         _outsideSince ??= now;
@@ -783,6 +794,38 @@ public partial class IslandWindow : Window
             e.Handled = true;
             return;
         }
+    }
+
+    // ---------- Yazı yazma ----------
+
+    // Ada normalde odağı hiç almaz (WS_EX_NOACTIVATE). Yalnızca not kutusuna tıklanınca alır, bitince önceki pencereye geri verir.
+    bool _editing;
+    IntPtr _focusBefore;
+
+    void BeginEdit()
+    {
+        if (_editing) return;
+        _editing = true;
+        _focusBefore = Win32.GetForegroundWindow();
+        SetActivatable(true);
+        Win32.FocusWindow(_hwnd);
+        Dispatcher.BeginInvoke(NotesPage.BeginEdit, DispatcherPriority.Input);
+    }
+
+    void EndEdit(bool returnFocus)
+    {
+        if (!_editing) return;
+        _editing = false;
+        Keyboard.ClearFocus();
+        SetActivatable(false);
+        if (returnFocus && Win32.GetForegroundWindow() == _hwnd) Win32.FocusWindow(_focusBefore);
+        _leaveCheck.Start();
+    }
+
+    void SetActivatable(bool on)
+    {
+        long style = Win32.GetWindowLongPtr(_hwnd, Win32.GWL_EXSTYLE).ToInt64();
+        Win32.SetWindowLongPtr(_hwnd, Win32.GWL_EXSTYLE, new IntPtr(on ? style & ~Win32.WS_EX_NOACTIVATE : style | Win32.WS_EX_NOACTIVATE));
     }
 
     // ---------- Dosya bırakma ----------

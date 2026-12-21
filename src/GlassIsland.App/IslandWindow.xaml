@@ -91,17 +91,21 @@
                         <Grid.RenderTransform><TranslateTransform x:Name="PageSlide"/></Grid.RenderTransform>
                         <notch:MediaPage x:Name="MediaPage" Visibility="Collapsed"/>
                         <notch:ControlPage x:Name="ControlPage" Visibility="Collapsed"/>
+                        <notch:SoundPage x:Name="SoundPage" Visibility="Collapsed"/>
                         <notch:AiPage x:Name="AiPage" Visibility="Collapsed"/>
                         <notch:ShelfPage x:Name="ShelfPage" Visibility="Collapsed"/>
                         <notch:ClipboardPage x:Name="ClipboardPage" Visibility="Collapsed"/>
+                        <notch:NotesPage x:Name="NotesPage" Visibility="Collapsed"/>
                         <notch:TimerPage x:Name="TimerPage" Visibility="Collapsed"/>
                     </Grid>
                     <StackPanel x:Name="PageTabs" Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE8D6;" Click="PageTab_Click" ToolTip="Müzik"/>
                         <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE9E9;" Click="PageTab_Click" ToolTip="Kontrol merkezi"/>
+                        <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE767;" Click="PageTab_Click" ToolTip="Ses"/>
                         <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE99A;" Click="PageTab_Click" ToolTip="Yapay zekâ"/>
                         <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE8B7;" Click="PageTab_Click" ToolTip="Dosya rafı"/>
                         <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE77F;" Click="PageTab_Click" ToolTip="Pano"/>
+                        <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE70B;" Click="PageTab_Click" ToolTip="Notlar"/>
                         <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE916;" Click="PageTab_Click" ToolTip="Zamanlayıcı"/>
                     </StackPanel>
                 </Grid>

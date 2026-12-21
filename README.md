@@ -81,10 +81,12 @@ dotnet build src/GlassIsland.App -c Release  # Windows uygulaması
 </details>
 
 <details>
-<summary><b>Dosya rafı, pano ve zamanlayıcı</b></summary>
+<summary><b>Ses, dosya rafı, pano, notlar ve zamanlayıcı</b></summary>
 
+- **Ses:** ses çalan her uygulamanın sesi ayrı ayrı ayarlanır ya da kapatılır; alttaki düğme çıkış cihazını değiştirir.
 - **Dosya rafı:** dosyaları adaya sürükleyip bırakın, sonra raftan başka bir uygulamaya sürükleyin. Çift tıklama dosyayı açar. Raf yalnızca yolları tutar; dosyalar taşınmaz, kopyalanmaz, raftan kaldırınca silinmez.
 - **Pano:** kopyalanan son 20 metin; tıklayınca yeniden kopyalanır, 10 taneye kadar sabitlenebilir. Yalnızca bellekte durur. Parola yöneticilerinin gizli işaretlediği metinler alınmaz. Bildirim alanı menüsünden kapatılabilir.
+- **Notlar:** kutuya tıklayıp yazın, **Enter** ekler, **Esc** bitirir. Tıklanan not yapıldı sayılıp alta iner. Notlar yalnızca bu bilgisayarda, `%APPDATA%\GlassIsland\notes.json` dosyasında durur.
 - **Zamanlayıcı:** hazır süreler, pomodoro (25 dk çalışma, 5 dk mola) ve kronometre. Kalan süre boştaki adada görünür. Süre dolunca Rahatsız Etmeyin açıkken de uyarır.
 - **Mikrofon ve kamera:** biri kullanılırken boştaki adada turuncu (mikrofon) ya da yeşil (kamera) nokta yanar.
 </details>
