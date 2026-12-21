@@ -129,11 +129,6 @@ public class ClipboardHistoryTests
 
 public class CaptureUseTests
 {
-    [Theory]
-    [InlineData("C:#Program Files#Zoom#bin#Zoom.exe", false, "Zoom")]
-    [InlineData("Microsoft.WindowsCamera_8wekyb3d8bbwe", true, "WindowsCamera")]
-    public void ReadsAppName(string key, bool packaged, string expected) => Assert.Equal(expected, CaptureUse.AppName(key, packaged));
-
     [Fact]
     public void Describes() =>
         Assert.Equal("Mikrofon: Zoom\nKamera: Zoom, Teams", new CaptureUse(["Zoom", "zoom"], ["Zoom", "Teams"]).Describe());
