@@ -93,7 +93,7 @@ public partial class IslandWindow : Window
 
         _panels = new FrameworkElement[]
         {
-            IdlePanel, MediaCompact, PagesPanel, AiPanel, LevelPanel, BatteryPanel, LimitAlertPanel, PermissionPage, TimerPanel
+            IdlePanel, MediaCompact, PagesPanel, AiPanel, LevelPanel, BatteryPanel, LimitAlertPanel, PermissionPage, TimerPanel, DevicePanel
         };
 
         var (initW, initH) = IslandLayout.SizeFor(_view, false, false);
@@ -429,6 +429,21 @@ public partial class IslandWindow : Window
                 panel = TimerPanel;
                 break;
 
+            case IslandViewKind.Device:
+                var device = v.Device!;
+                DeviceName.Text = device.Name;
+                DeviceIcon.Text = DeviceGlyph(device.Category);
+                DeviceState.Visibility = device.Battery == null ? Visibility.Visible : Visibility.Collapsed;
+                DeviceBattery.Visibility = device.Battery != null ? Visibility.Visible : Visibility.Collapsed;
+                if (device.Battery is { } charge)
+                {
+                    DeviceBatteryText.Text = $"%{charge}";
+                    DeviceBatteryArc.Data = LimitRing.BuildArcGeometry(16, 2.2, charge / 100.0);
+                    DeviceBatteryArc.Stroke = charge <= 20 ? ErrorBrush : DoneBrush;
+                }
+                panel = DevicePanel;
+                break;
+
             case IslandViewKind.Permission:
                 Machine.Permissions.MarkShown(v.Permission!, now);
                 PermissionPage.Update(v.Permission!, Machine.Permissions.Count, Machine.Permissions.CanAnswer(v.Permission!, now));
@@ -475,6 +490,18 @@ public partial class IslandWindow : Window
 
         if (panel != _shownPanel || kindChanged) ShowPanel(panel);
     }
+
+    /// <summary>Windows'un aygıt türüne göre simge.</summary>
+    static string DeviceGlyph(string category) => category switch
+    {
+        _ when category.Contains("Headset") || category.Contains("Headphone") => "\uE7F6",
+        _ when category.Contains("Audio") => "\uE7F5",
+        "Input.Mouse" => "\uE962",
+        "Input.Keyboard" => "\uE92E",
+        "Input.Gaming" => "\uE7FC",
+        _ when category.StartsWith("Communication.Phone") => "\uE8EA",
+        _ => "\uE702",
+    };
 
     bool ApplySecondary(IslandSecondary? secondary, bool visible)
     {

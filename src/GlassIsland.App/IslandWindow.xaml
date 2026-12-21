@@ -173,6 +173,21 @@
                     <TextBlock x:Name="TimerAlertText" Margin="8,0,0,0" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 </StackPanel>
 
+                <!-- Bluetooth aygıtı bağlandı -->
+                <DockPanel x:Name="DevicePanel" Visibility="Collapsed" Height="40" VerticalAlignment="Top">
+                    <TextBlock x:Name="DeviceIcon" Width="26" FontFamily="{StaticResource IconFont}" FontSize="16"
+                               TextAlignment="Center" VerticalAlignment="Center"/>
+                    <StackPanel x:Name="DeviceBattery" DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,6,0">
+                        <Grid Width="16" Height="16" VerticalAlignment="Center">
+                            <Ellipse Stroke="#40808080" StrokeThickness="2.2"/>
+                            <Path x:Name="DeviceBatteryArc" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                        </Grid>
+                        <TextBlock x:Name="DeviceBatteryText" Margin="6,0,0,0" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock x:Name="DeviceState" DockPanel.Dock="Right" Text="Bağlandı" Opacity="0.65" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="DeviceName" Margin="10,0" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                </DockPanel>
+
                 <!-- Limit uyarısı -->
                 <Grid x:Name="LimitAlertPanel" Visibility="Collapsed" Height="40" VerticalAlignment="Top">
                     <Grid.ColumnDefinitions>

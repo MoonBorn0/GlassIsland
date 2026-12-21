@@ -72,6 +72,7 @@ dotnet build src/GlassIsland.App -c Release  # Windows uygulaması
 | Başka bir araç / script | Yerel durum adresine gönderdiği metin, durum ve token sayısı (aşağıya bakın). |
 | Ses / parlaklık değişti | 2 saniyelik cam çubuk ve yüzde. |
 | Şarj takıldı / çıkarıldı | 3 saniye pil yüzdesi. |
+| Bluetooth aygıtı bağlandı | 4 saniye aygıtın adı ve bildiriyorsa pil yüzdesi. |
 | Limit dolmak üzere | Hangi aracın limitinin dolduğunu gösteren uyarı. |
 
 Öncelik sırası: ses/parlaklık → pil → yapay zekâ → müzik. Müzik ve çalışan yapay zekâ yeni bir olayda 5 saniye görünür, sonra ada pil ve saate döner. Fareyle üstüne gelince sayfalı panel açılır; sayfalar tekerlekle ya da alttaki simgelerle değişir. Ada tam ekran uygulamalarda da üstte kalır (ekranı tek başına kullanan "exclusive" oyunlar hariç); boştaki ada orada ince bir çizgiye iner.

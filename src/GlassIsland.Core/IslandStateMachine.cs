@@ -4,7 +4,7 @@ public record MediaInfo(string Title, string Artist, bool IsPlaying);
 
 public enum LevelKind { Volume, Brightness }
 
-public enum IslandViewKind { Idle, Media, Ai, Battery, Level, LimitAlert, Permission, Timer }
+public enum IslandViewKind { Idle, Media, Ai, Battery, Level, LimitAlert, Permission, Timer, Device }
 
 /// <summary>Ana görünümün yanında küçük baloncukta gösterilen ikinci etkinlik (müzik ya da başka bir yapay zeka).</summary>
 public record IslandSecondary(MediaInfo? Media = null, AiStatus? Ai = null);
@@ -25,13 +25,15 @@ public record IslandView(
     PermissionTicket? Permission = null,
     string? TimerAlert = null,
     string? TimerText = null,
-    CaptureUse? Capture = null);
+    CaptureUse? Capture = null,
+    ConnectedDevice? Device = null);
 
-/// <summary>Adada o an neyin görüneceğine karar verir. Öncelik: Permission > Level > Battery > Timer > LimitAlert > Ai > Media > Idle.</summary>
+/// <summary>Adada o an neyin görüneceğine karar verir. Öncelik: Permission > Level > Battery > Timer > Device > LimitAlert > Ai > Media > Idle.</summary>
 public sealed class IslandStateMachine
 {
     public static readonly TimeSpan LevelDuration = TimeSpan.FromSeconds(2);
     public static readonly TimeSpan BatteryDuration = TimeSpan.FromSeconds(3);
+    public static readonly TimeSpan DeviceDuration = TimeSpan.FromSeconds(4);
     public static readonly TimeSpan AiFinishedDuration = TimeSpan.FromSeconds(5);
     /// <summary>Güncelleme gelmeyen "çalışıyor" durumu bu süreden sonra düşer (gönderen kapanmış olabilir).</summary>
     public static readonly TimeSpan AiRunningTimeout = TimeSpan.FromMinutes(10);
@@ -55,6 +57,7 @@ public sealed class IslandStateMachine
     readonly Dictionary<string, AiStatus> _ai = new(StringComparer.OrdinalIgnoreCase);
     (LevelKind Kind, double Value, DateTime Until)? _level;
     (int Percent, bool Charging, DateTime Until)? _battery;
+    (ConnectedDevice Device, DateTime Until)? _device;
     readonly Dictionary<string, SourceLimits> _limits = new(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<string, SourceUsage> _usage = new(StringComparer.OrdinalIgnoreCase);
     readonly Queue<SourceLimits> _pendingLimits = new();
@@ -132,6 +135,12 @@ public sealed class IslandStateMachine
     public void ShowBattery(int percent, bool charging, DateTime now) =>
         _battery = (Math.Clamp(percent, 0, 100), charging, now + BatteryDuration);
 
+    /// <summary>Bir Bluetooth aygıtı bağlandı.</summary>
+    public void ShowDevice(ConnectedDevice device, DateTime now)
+    {
+        if (!_doNotDisturb) _device = (device, now + DeviceDuration);
+    }
+
     /// <summary>Şu an canlı olan tüm yapay zeka durumları (dock rozetleri için), öncelik sırasıyla.</summary>
     public IReadOnlyList<AiStatus> AiStatuses(DateTime now) => ActiveAi(now);
 
@@ -180,6 +189,8 @@ public sealed class IslandStateMachine
             return new IslandView(IslandViewKind.Battery, Value: b.Percent, Charging: b.Charging);
         if (Timer.Alert(now) is { } timer) // kullanıcının kendi kurduğu süre: Rahatsız Etmeyin'de de çıkar
             return new IslandView(IslandViewKind.Timer, TimerAlert: timer);
+        if (!_doNotDisturb && _device is { } d && now < d.Until)
+            return new IslandView(IslandViewKind.Device, Device: d.Device);
         if (!_doNotDisturb && alert != null)
             return new IslandView(IslandViewKind.LimitAlert, LimitAlert: alert);
         var ais = ActiveAi(now);

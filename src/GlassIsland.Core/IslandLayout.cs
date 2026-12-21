@@ -29,7 +29,7 @@ public static class IslandLayout
             IslandViewKind.Battery => (220, 40),
             IslandViewKind.LimitAlert => (340, 40),
             IslandViewKind.Permission => (PanelWidth, PanelHeight),
-            IslandViewKind.Timer => (300, 40),
+            IslandViewKind.Timer or IslandViewKind.Device => (300, 40),
             _ => fullscreen ? (56, 6) : (150 + (view.TimerText != null ? 58 : 0) + (view.Capture != null ? 26 : 0), 32),
         };
     }

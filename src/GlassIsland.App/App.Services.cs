@@ -29,7 +29,8 @@ public partial class App
         var fullscreen = new FullscreenWatcher(window);
         var clipboard = new ClipboardService(window.Clipboard, settings);
         var capture = new CaptureService(window);
-        _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, cli, server, usage, stats, claudeLimits, agyLimits, fullscreen, clipboard, capture });
+        var bluetooth = new BluetoothService(window);
+        _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, cli, server, usage, stats, claudeLimits, agyLimits, fullscreen, clipboard, capture, bluetooth });
         window.AiActivated += status =>
         {
             if (status.Source != "Claude") return;
@@ -60,6 +61,7 @@ public partial class App
         fullscreen.Start();
         clipboard.Start();
         capture.Start();
+        bluetooth.Start();
     }
 
     partial void StopServices()
