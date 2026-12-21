@@ -78,7 +78,7 @@ public sealed class IslandStateMachine
         _aiShowUntil = now + PeekDuration;
     }
 
-    /// <summary>Rahatsız etme modu: yeni müzik/AI/limit olayları adayı kendiliğinden açmaz; ses/parlaklık/pil çalışır.</summary>
+    /// <summary>Rahatsız etme modu: yeni müzik/AI/limit olayları adayı kendiliğinden açmaz; ses/parlaklık/pil/zamanlayıcı çalışır.</summary>
     public bool DoNotDisturb
     {
         get => _doNotDisturb;
@@ -155,7 +155,7 @@ public sealed class IslandStateMachine
 
     /// <summary>
     /// Müzik ve çalışan AI, ilk 5 saniyeden sonra içeri çekilir (fareyle üstüne gelince açılır).
-    /// Onay bekleyen AI, biten/hatalı AI, ses ve pil hiç çekilmez; Rahatsız Etme açıkken yalnızca ses/parlaklık/pil açılır.
+    /// Onay bekleyen AI, biten/hatalı AI, ses ve pil hiç çekilmez; Rahatsız Etme açıkken yalnızca ses/parlaklık/pil/zamanlayıcı açılır.
     /// </summary>
     bool ShouldTuck(IslandView v, DateTime now)
     {
@@ -178,7 +178,7 @@ public sealed class IslandStateMachine
             return new IslandView(IslandViewKind.Level, Level: l.Kind, Value: l.Value);
         if (_battery is { } b && now < b.Until)
             return new IslandView(IslandViewKind.Battery, Value: b.Percent, Charging: b.Charging);
-        if (!_doNotDisturb && Timer.Alert(now) is { } timer)
+        if (Timer.Alert(now) is { } timer) // kullanıcının kendi kurduğu süre: Rahatsız Etmeyin'de de çıkar
             return new IslandView(IslandViewKind.Timer, TimerAlert: timer);
         if (!_doNotDisturb && alert != null)
             return new IslandView(IslandViewKind.LimitAlert, LimitAlert: alert);

@@ -123,7 +123,7 @@ public partial class IslandWindow : Window
         ClipboardPage.History = Clipboard;
         TimerPage.Timer = Machine.Timer;
         TimerPage.Changed += Refresh;
-        Machine.Timer.Finished += _ => { if (!Machine.DoNotDisturb) System.Media.SystemSounds.Exclamation.Play(); };
+        Machine.Timer.Finished += _ => System.Media.SystemSounds.Exclamation.Play();
 
         SourceInitialized += OnSourceInitialized;
         // Şekil boşken yapılan ilk yerleşim 0x0 kırpma bırakıyor ve boy değişene kadar çizilmiyor; bu yüzden şimdiden ver.

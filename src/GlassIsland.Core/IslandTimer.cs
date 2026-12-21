@@ -17,7 +17,7 @@ public sealed class IslandTimer
     /// <summary>Pomodoroda kaçıncı odaklanma turu.</summary>
     public int Round { get; private set; }
 
-    /// <summary>Süre doldu (Rahatsız Etmeyin'de de gelir; sesi çalan taraf karar verir).</summary>
+    /// <summary>Süre doldu (Rahatsız Etmeyin'de de uyarı çıkar ve ses çalar).</summary>
     public event Action<string>? Finished;
 
     public void StartCountdown(TimeSpan length, DateTime now) => Begin(TimerMode.Countdown, length, now);

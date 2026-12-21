@@ -55,7 +55,7 @@ public class IslandTimerTests
     }
 
     [Fact]
-    public void IslandShowsTimerAndHonorsDoNotDisturb()
+    public void IslandShowsTimerEvenInDoNotDisturb()
     {
         var machine = new IslandStateMachine();
         var idle = IslandLayout.SizeFor(machine.Current(Now), false, false).Width;
@@ -64,8 +64,10 @@ public class IslandTimerTests
         Assert.Equal((IslandViewKind.Idle, "1:00"), (view.Kind, view.TimerText));
         Assert.True(IslandLayout.SizeFor(view, false, false).Width > idle);
         Assert.Equal(IslandViewKind.Timer, machine.Current(Now.AddMinutes(1)).Kind);
+        // Süreyi kullanıcı kurdu: Rahatsız Etmeyin'de de görünür.
         machine.DoNotDisturb = true;
-        Assert.Equal(IslandViewKind.Idle, machine.Current(Now.AddMinutes(1)).Kind);
+        var alert = machine.Current(Now.AddMinutes(1));
+        Assert.Equal((IslandViewKind.Timer, false), (alert.Kind, alert.Tucked));
     }
 }
 
