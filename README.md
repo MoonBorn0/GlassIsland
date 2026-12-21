@@ -14,10 +14,8 @@ Windows'un görev çubuğunun yerini alan, koyu cam görünümlü, akıcı anima
 
 </div>
 
-<!--
-Ekran görüntüleri: docs/images/ klasörüne eklenip aşağıdaki satırın yorumu kaldırılınca görünür.
-<p align="center"><img src="docs/images/cover.png" width="900" alt="GlassIsland masaüstü"></p>
--->
+<p align="center"><img src="docs/images/dock.jpg" width="900" alt="GlassIsland dock"></p>
+<p align="center"><img src="docs/images/kenar-cubugu.jpg" width="320" alt="Yapay zekâ limitleri kenar çubuğu"></p>
 
 ## ✨ Öne çıkanlar
 

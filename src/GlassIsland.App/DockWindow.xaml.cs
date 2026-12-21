@@ -932,6 +932,7 @@ public partial class DockWindow : Window
                     Content = new TextBlock
                     {
                         Text = task.Title, FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis,
+                        Foreground = TextElement.GetForeground(ContextMenuBorder),
                         VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(22, 0, 0, 0)
                     }
                 };
