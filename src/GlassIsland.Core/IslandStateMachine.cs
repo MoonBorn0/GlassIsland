@@ -4,7 +4,7 @@ public record MediaInfo(string Title, string Artist, bool IsPlaying);
 
 public enum LevelKind { Volume, Brightness }
 
-public enum IslandViewKind { Idle, Media, Ai, Battery, Level, LimitAlert, Permission, Timer, Reminder, Device, Update }
+public enum IslandViewKind { Idle, Media, Ai, Battery, Level, LimitAlert, Permission, Timer, Reminder, Device, Notice, Update }
 
 /// <summary>Ana görünümün yanında küçük baloncukta gösterilen ikinci etkinlik (müzik ya da başka bir yapay zeka).</summary>
 public record IslandSecondary(MediaInfo? Media = null, AiStatus? Ai = null);
@@ -28,14 +28,17 @@ public record IslandView(
     CaptureUse? Capture = null,
     ConnectedDevice? Device = null,
     AppUpdate? Update = null,
-    string? Reminder = null);
+    string? Reminder = null,
+    AppNotice? Notice = null);
 
-/// <summary>Adada o an neyin görüneceğine karar verir. Öncelik: Permission > Level > Battery > Timer > Reminder > Device > LimitAlert > Update > Ai > Media > Idle.</summary>
+/// <summary>Adada o an neyin görüneceğine karar verir. Öncelik: Permission > Level > Battery > Timer > Reminder > Device > Notice > LimitAlert > Update > Ai > Media > Idle.</summary>
 public sealed class IslandStateMachine
 {
     public static readonly TimeSpan LevelDuration = TimeSpan.FromSeconds(2);
     public static readonly TimeSpan BatteryDuration = TimeSpan.FromSeconds(3);
     public static readonly TimeSpan ReminderDuration = TimeSpan.FromSeconds(60);
+    public static readonly TimeSpan NoticeDuration = TimeSpan.FromSeconds(6);
+    public const int MaxNotices = 5;
     public static readonly TimeSpan DeviceDuration = TimeSpan.FromSeconds(4);
     public static readonly TimeSpan UpdateDuration = TimeSpan.FromSeconds(10);
     public static readonly TimeSpan AiFinishedDuration = TimeSpan.FromSeconds(5);
@@ -93,7 +96,10 @@ public sealed class IslandStateMachine
         set
         {
             _doNotDisturb = value;
-            if (value) _limitAlerts.Clear();
+            if (!value) return;
+            _limitAlerts.Clear();
+            _notices.Clear();
+            _noticeUntil = null;
         }
     }
 
@@ -168,6 +174,26 @@ public sealed class IslandStateMachine
         _reminderUntil = null;
     }
 
+    readonly Queue<AppNotice> _notices = new();
+    DateTime? _noticeUntil;
+
+    /// <summary>Başka bir uygulamanın bildirimi. Art arda gelenler sırayla görünür, çok birikirse eskiler düşer.</summary>
+    public void ShowNotice(AppNotice notice)
+    {
+        if (_doNotDisturb) return;
+        _notices.Enqueue(notice);
+        if (_notices.Count <= MaxNotices) return;
+        _notices.Dequeue();
+        _noticeUntil = null;
+    }
+
+    public void DismissNotice()
+    {
+        if (_noticeUntil == null) return;
+        _notices.Dequeue();
+        _noticeUntil = null;
+    }
+
     public void DismissUpdate() => _update = null;
 
     /// <summary>Şu an canlı olan tüm yapay zeka durumları (dock rozetleri için), öncelik sırasıyla.</summary>
@@ -226,6 +252,12 @@ public sealed class IslandStateMachine
         }
         if (!_doNotDisturb && _device is { } d && now < d.Until)
             return new IslandView(IslandViewKind.Device, Device: d.Device);
+        if (now >= _noticeUntil) DismissNotice();
+        if (_notices.TryPeek(out var notice))
+        {
+            _noticeUntil ??= now + NoticeDuration;
+            return new IslandView(IslandViewKind.Notice, Notice: notice);
+        }
         if (!_doNotDisturb && alert != null)
             return new IslandView(IslandViewKind.LimitAlert, LimitAlert: alert);
         if (!_doNotDisturb && _update is { } u && now < u.Until)

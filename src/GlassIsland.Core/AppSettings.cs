@@ -28,6 +28,9 @@ public sealed record AppSettings
     /// <summary>Adada haber verilen son yeni sürüm.</summary>
     public string NotifiedVersion { get; set; } = "";
 
+    /// <summary>Diğer uygulamaların Windows bildirimlerini adada göster.</summary>
+    public bool IslandNotifications { get; set; }
+
     /// <summary>Kopyalanan metinleri adanın pano sayfasında tut (yalnızca bellekte).</summary>
     public bool ClipboardHistory { get; set; } = true;
     /// <summary>İzin kancalarının taşıdığı anahtar; web sayfaları ve başka programlar adaya sahte istek gönderemesin.</summary>

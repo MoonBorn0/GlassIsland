@@ -14,8 +14,8 @@ public static class IslandLayout
     /// <summary>Kapalı görünümde ikinci etkinliğin (müzik ya da başka bir yapay zeka) sağda kapladığı yer.</summary>
     public const double SecondaryWidth = 34;
 
-    /// <summary>Fare üstündeyken panel açılır; limit uyarısı, hatırlatma, yeni sürüm ve izin isteği kapatılana kadar kendi görünümünde kalır.</summary>
-    public static bool IsPanelOpen(IslandViewKind kind, bool hovered) => hovered && kind is not (IslandViewKind.LimitAlert or IslandViewKind.Reminder or IslandViewKind.Update or IslandViewKind.Permission);
+    /// <summary>Fare üstündeyken panel açılır; limit uyarısı, hatırlatma, bildirim, yeni sürüm ve izin isteği kapatılana kadar kendi görünümünde kalır.</summary>
+    public static bool IsPanelOpen(IslandViewKind kind, bool hovered) => hovered && kind is not (IslandViewKind.LimitAlert or IslandViewKind.Reminder or IslandViewKind.Notice or IslandViewKind.Update or IslandViewKind.Permission);
 
     /// <summary>Çentiğin boyu. Tam ekran bir uygulama öndeyken boştaki çentik ince bir çizgiye iner (film ve oyunu kapatmasın).</summary>
     public static (double Width, double Height) SizeFor(IslandView view, bool hovered, bool fullscreen)
@@ -28,7 +28,7 @@ public static class IslandLayout
             IslandViewKind.Level => (300, 40),
             IslandViewKind.Battery => (220, 40),
             IslandViewKind.LimitAlert => (340, 40),
-            IslandViewKind.Reminder => (400, 56),
+            IslandViewKind.Reminder or IslandViewKind.Notice => (400, 56),
             IslandViewKind.Permission => (PanelWidth, PanelHeight),
             IslandViewKind.Timer or IslandViewKind.Device or IslandViewKind.Update => (300, 40),
             _ => fullscreen ? (56, 6) : (150 + (view.TimerText != null ? 58 : 0) + (view.Capture != null ? 26 : 0), 32),

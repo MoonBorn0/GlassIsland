@@ -31,7 +31,8 @@ public partial class App
         var capture = new CaptureService(window);
         var bluetooth = new BluetoothService(window);
         var update = new UpdateService(window, settings);
-        _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, cli, server, usage, stats, claudeLimits, agyLimits, fullscreen, clipboard, capture, bluetooth, update });
+        var notifications = new NotificationService(window, settings);
+        _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, cli, server, usage, stats, claudeLimits, agyLimits, fullscreen, clipboard, capture, bluetooth, update, notifications });
         window.AiActivated += status =>
         {
             if (status.Source != "Claude") return;
@@ -64,6 +65,7 @@ public partial class App
         capture.Start();
         bluetooth.Start();
         update.Start();
+        notifications.Start();
     }
 
     partial void StopServices()

@@ -184,6 +184,12 @@
                                TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                 </DockPanel>
 
+                <!-- Başka bir uygulamanın bildirimi -->
+                <StackPanel x:Name="NoticePanel" Visibility="Collapsed" Height="56" VerticalAlignment="Top" Margin="6,0">
+                    <TextBlock x:Name="NoticeApp" Margin="0,9,0,2" FontSize="12" Opacity="0.65" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="NoticeBody" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+
                 <!-- Bluetooth aygıtı bağlandı -->
                 <DockPanel x:Name="DevicePanel" Visibility="Collapsed" Height="40" VerticalAlignment="Top">
                     <TextBlock x:Name="DeviceIcon" Width="26" FontFamily="{StaticResource IconFont}" FontSize="16"

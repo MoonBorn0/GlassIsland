@@ -96,7 +96,7 @@ public partial class IslandWindow : Window
 
         _panels = new FrameworkElement[]
         {
-            IdlePanel, MediaCompact, PagesPanel, AiPanel, LevelPanel, BatteryPanel, LimitAlertPanel, PermissionPage, TimerPanel, ReminderPanel, DevicePanel, UpdatePanel
+            IdlePanel, MediaCompact, PagesPanel, AiPanel, LevelPanel, BatteryPanel, LimitAlertPanel, PermissionPage, TimerPanel, ReminderPanel, NoticePanel, DevicePanel, UpdatePanel
         };
 
         var (initW, initH) = IslandLayout.SizeFor(_view, false, false);
@@ -464,6 +464,13 @@ public partial class IslandWindow : Window
                 panel = ReminderPanel;
                 break;
 
+            case IslandViewKind.Notice:
+                NoticeApp.Text = v.Notice!.App;
+                NoticeBody.Text = v.Notice.Body.ReplaceLineEndings(" ");
+                NoticePanel.ToolTip = v.Notice.Body + "\nUygulamayı açmak için tıkla";
+                panel = NoticePanel;
+                break;
+
             case IslandViewKind.Device:
                 var device = v.Device!;
                 DeviceName.Text = device.Name;
@@ -514,7 +521,7 @@ public partial class IslandWindow : Window
         }
         if (v.Kind != IslandViewKind.Media) SetEqualizer(false);
         if (_panelOpen) panel = PagesPanel;
-        Island.Cursor = v.Kind is IslandViewKind.LimitAlert or IslandViewKind.Reminder or IslandViewKind.Update ? Cursors.Hand : null;
+        Island.Cursor = v.Kind is IslandViewKind.LimitAlert or IslandViewKind.Reminder or IslandViewKind.Notice or IslandViewKind.Update ? Cursors.Hand : null;
 
         bool bubbleWaiting = ApplySecondary(v.Secondary, !_panelOpen);
         Bubble.Visibility = v.Secondary != null && !_panelOpen ? Visibility.Visible : Visibility.Collapsed;
@@ -794,6 +801,14 @@ public partial class IslandWindow : Window
         {
             Machine.DismissUpdate();
             Services.UpdateService.Open(update);
+            Refresh();
+            e.Handled = true;
+            return;
+        }
+        if (_view is { Kind: IslandViewKind.Notice, Notice: { } notice })
+        {
+            Machine.DismissNotice();
+            Services.NotificationService.Open(notice);
             Refresh();
             e.Handled = true;
             return;
