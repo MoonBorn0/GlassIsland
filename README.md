@@ -10,6 +10,7 @@ Windows'un görev çubuğunun yerini alan, koyu cam görünümlü, akıcı anima
 ![.NET 8](https://img.shields.io/badge/.NET-8-512BD4?logo=dotnet&logoColor=white)
 ![WPF](https://img.shields.io/badge/UI-WPF-0C54C2)
 ![Windows 11](https://img.shields.io/badge/Windows-11-0078D4?logo=windows11&logoColor=white)
+[![MIT](https://img.shields.io/badge/lisans-MIT-green)](LICENSE)
 
 </div>
 
@@ -153,3 +154,7 @@ Her `source` kendi durumunu tutar. `running`, `done`/`error` gelene ya da 10 dak
 - Parlaklık çubuğu yalnızca dizüstü ekranlarında çalışır.
 - Rahatsız Etmeyin, uygulamaların kendi çizdiği bildirim kutularını gizleyemez; yalnızca seslerini kısar.
 </details>
+
+## 📄 Lisans
+
+[MIT](LICENSE) — özgürce kullanabilir, değiştirebilir ve dağıtabilirsiniz.
