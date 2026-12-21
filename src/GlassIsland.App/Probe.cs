@@ -21,8 +21,16 @@ static class Probe
     {
         Directory.CreateDirectory(dir);
         var log = new StringBuilder();
+        foreach (var s in new[] { 1.0, 1.25, 1.5, 1.75 }) await One(dir, log, s);
+        File.WriteAllText(Path.Combine(dir, "log.txt"), log.ToString());
+    }
+
+    static async System.Threading.Tasks.Task One(string dir, StringBuilder log, double scale)
+    {
         var w = new IslandWindow(new AppSettings());
         w.Show();
+        if (scale != 1) { VisualTreeHelper.SetRootDpi(w, new DpiScale(scale, scale)); w.InvalidateMeasure(); }
+        log.AppendLine($"#### scale {VisualTreeHelper.GetDpi(w).DpiScaleX}");
         await System.Threading.Tasks.Task.Delay(1500);
         var root = (Canvas)w.FindName("RootCanvas");
         async System.Threading.Tasks.Task Record(string name, Action act, bool shots)
@@ -36,7 +44,7 @@ static class Probe
                 if (t0 == TimeSpan.MinValue) t0 = t;
                 var p = Get<FrameworkElement?>(w, "_shownPanel");
                 double x = p == null || !p.IsVisible ? double.NaN : p.TransformToAncestor(root).Transform(new Point(p.ActualWidth / 2, 0)).X;
-                log.AppendLine(FormattableString.Invariant($"{(t - t0).TotalMilliseconds,6:0} w={Get<double>(w, "_curW"),7:0.00} h={Get<double>(w, "_curH"),7:0.00} {p?.Name} op={p?.Opacity:0.000} cx={x:0.00}"));
+                log.AppendLine(FormattableString.Invariant($"{(t - t0).TotalMilliseconds,6:0} w={Get<double>(w, "_curW"),7:0.00} h={Get<double>(w, "_curH"),7:0.00} {p?.Name} op={p?.Opacity:0.000} cx={x * scale:0.00}"));
                 if (shots && n < 14)
                 {
                     var b = new RenderTargetBitmap(500, 200, 96, 96, PixelFormats.Pbgra32);
@@ -55,12 +63,12 @@ static class Probe
         void Enter() => Call(w, "Island_MouseEnter");
         await Record("idle-open", Enter, false);
         await Record("close", Leave, false);
-        await Record("idle-open-shots", Enter, true);
+        await Record("idle-open-shots", Enter, scale == 1);
         await Record("close2", Leave, false);
         w.Machine.SetMedia(new MediaInfo("Deneme parca", "Sanatci", true)); 
         await Record("media-peek", w.Refresh, false);
         await Record("media-open", Enter, false);
         await Record("media-close", Leave, false);
-        File.WriteAllText(Path.Combine(dir, "log.txt"), log.ToString());
+        w.Close();
     }
 }

@@ -30,6 +30,7 @@ public partial class App : System.Windows.Application
         base.OnStartup(e);
         if (e.Args is ["--probe", var dir])
         {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
             Dispatcher.InvokeAsync(async () =>
             {
                 try { await Probe.Run(dir); }
