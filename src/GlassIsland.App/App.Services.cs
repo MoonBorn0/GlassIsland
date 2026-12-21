@@ -27,7 +27,9 @@ public partial class App
         var claudeLimits = new ClaudeLimitsService(window);
         var agyLimits = new AgyLimitsService(window);
         var fullscreen = new FullscreenWatcher(window);
-        _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, cli, server, usage, stats, claudeLimits, agyLimits, fullscreen });
+        var clipboard = new ClipboardService(window.Clipboard, settings);
+        var capture = new CaptureService(window);
+        _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, cli, server, usage, stats, claudeLimits, agyLimits, fullscreen, clipboard, capture });
         window.AiActivated += status =>
         {
             if (status.Source != "Claude") return;
@@ -56,6 +58,8 @@ public partial class App
         claudeLimits.Start();
         agyLimits.Start();
         fullscreen.Start();
+        clipboard.Start();
+        capture.Start();
     }
 
     partial void StopServices()

@@ -39,7 +39,7 @@ internal partial class PermissionPage : UserControl
         CountText.Text = count > 1 ? $"{count} istek bekliyor" : "";
         DenyButton.IsEnabled = TerminalButton.IsEnabled = canAnswer;
         AllowButton.IsEnabled = canAnswer && _readToEnd;
-        AllowButton.Content = _readToEnd || !canAnswer ? "İzin ver" : "Sonuna kadar kaydır";
+        AllowButton.Content = _readToEnd || !canAnswer ? "İzin ver" : "Sonuna kaydır";
     }
 
     void Allow_Click(object sender, RoutedEventArgs e) => Answer(PermissionAnswer.Allow);

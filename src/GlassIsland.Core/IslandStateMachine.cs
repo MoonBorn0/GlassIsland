@@ -4,7 +4,7 @@ public record MediaInfo(string Title, string Artist, bool IsPlaying);
 
 public enum LevelKind { Volume, Brightness }
 
-public enum IslandViewKind { Idle, Media, Ai, Battery, Level, LimitAlert, Permission }
+public enum IslandViewKind { Idle, Media, Ai, Battery, Level, LimitAlert, Permission, Timer }
 
 /// <summary>Ana görünümün yanında küçük baloncukta gösterilen ikinci etkinlik (müzik ya da başka bir yapay zeka).</summary>
 public record IslandSecondary(MediaInfo? Media = null, AiStatus? Ai = null);
@@ -22,9 +22,12 @@ public record IslandView(
     SystemStats? System = null,
     bool Tucked = false,
     LimitAlert? LimitAlert = null,
-    PermissionTicket? Permission = null);
+    PermissionTicket? Permission = null,
+    string? TimerAlert = null,
+    string? TimerText = null,
+    CaptureUse? Capture = null);
 
-/// <summary>Adada o an neyin görüneceğine karar verir. Öncelik: Permission > Level > Battery > LimitAlert > Ai > Media > Idle.</summary>
+/// <summary>Adada o an neyin görüneceğine karar verir. Öncelik: Permission > Level > Battery > Timer > LimitAlert > Ai > Media > Idle.</summary>
 public sealed class IslandStateMachine
 {
     public static readonly TimeSpan LevelDuration = TimeSpan.FromSeconds(2);
@@ -35,6 +38,12 @@ public sealed class IslandStateMachine
 
     /// <summary>Claude ve Codex'in adada yanıt bekleyen izin istekleri.</summary>
     public PermissionQueue Permissions { get; } = new();
+
+    /// <summary>Zamanlayıcı, pomodoro ve kronometre.</summary>
+    public IslandTimer Timer { get; } = new();
+
+    CaptureUse _capture = CaptureUse.None;
+    public void SetCapture(CaptureUse capture) => _capture = capture;
 
     MediaInfo? _media;
     /// <summary>Son bilinen parça (ada başka bir şey gösterirken müzik sayfası için).</summary>
@@ -129,11 +138,12 @@ public sealed class IslandStateMachine
     public IslandView Current(DateTime now)
     {
         DrainPendingLimits(now);
+        Timer.Update(now);
         var alert = _limitAlerts.Current(now, suppress: _doNotDisturb);
         var limits = _limits.Values.Select(l => l.Live(now)).OfType<SourceLimits>()
                                    .OrderBy(l => l.Source, StringComparer.OrdinalIgnoreCase).ToList();
         var usage = _usage.Values.OrderBy(u => u.Source, StringComparer.OrdinalIgnoreCase).ToList();
-        var view = Pick(now, alert) with { Limits = limits, Usage = usage, System = _system };
+        var view = Pick(now, alert) with { Limits = limits, Usage = usage, System = _system, TimerText = Timer.Display(now), Capture = _capture.Any ? _capture : null };
         return view with { Tucked = ShouldTuck(view, now) };
     }
 
@@ -168,6 +178,8 @@ public sealed class IslandStateMachine
             return new IslandView(IslandViewKind.Level, Level: l.Kind, Value: l.Value);
         if (_battery is { } b && now < b.Until)
             return new IslandView(IslandViewKind.Battery, Value: b.Percent, Charging: b.Charging);
+        if (!_doNotDisturb && Timer.Alert(now) is { } timer)
+            return new IslandView(IslandViewKind.Timer, TimerAlert: timer);
         if (!_doNotDisturb && alert != null)
             return new IslandView(IslandViewKind.LimitAlert, LimitAlert: alert);
         var ais = ActiveAi(now);

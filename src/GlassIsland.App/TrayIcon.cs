@@ -41,6 +41,7 @@ internal sealed class TrayIcon : IDisposable
             if (v) _settings.Dock = true;
         }));
         menu.Items.Add(Toggle("Windows ses kutusunu gizle", () => _settings.HideNativeOsd, v => _settings.HideNativeOsd = v));
+        menu.Items.Add(Toggle("Pano geçmişi (yalnızca bellekte)", () => _settings.ClipboardHistory, v => _settings.ClipboardHistory = v));
         menu.Items.Add(Toggle("Windows ile başlat", () => _settings.StartWithWindows, v => _settings.StartWithWindows = v));
         menu.Items.Add(new ToolStripSeparator());
         AddHooks("Claude Code kancalarını", () => ClaudeSettings, json => ClaudeHookInstaller.IsInstalled(json, _settings.HookKey), ChangeHooks);

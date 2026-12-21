@@ -29,7 +29,8 @@ public static class IslandLayout
             IslandViewKind.Battery => (220, 40),
             IslandViewKind.LimitAlert => (340, 40),
             IslandViewKind.Permission => (PanelWidth, PanelHeight),
-            _ => fullscreen ? (56, 6) : (150, 32),
+            IslandViewKind.Timer => (300, 40),
+            _ => fullscreen ? (56, 6) : (150 + (view.TimerText != null ? 58 : 0) + (view.Capture != null ? 26 : 0), 32),
         };
     }
 
@@ -38,8 +39,9 @@ public static class IslandLayout
     {
         IslandViewKind.Media => IslandPage.Media,
         IslandViewKind.Ai => IslandPage.Ai,
+        IslandViewKind.Timer => IslandPage.Timer,
         _ => last,
     };
 }
 
-public enum IslandPage { Media, Controls, Ai }
+public enum IslandPage { Media, Controls, Ai, Shelf, Clipboard, Timer }

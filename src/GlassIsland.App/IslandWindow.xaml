@@ -13,7 +13,8 @@
         <Path x:Name="ShapeFill" Fill="#D80E0F14" IsHitTestVisible="False"/>
         <Path x:Name="ShapeRim" Stroke="{StaticResource GlassRimBrush}" StrokeThickness="2" IsHitTestVisible="False"/>
 
-        <Grid x:Name="Island" Canvas.Left="175" Canvas.Top="0"
+        <Grid x:Name="Island" Canvas.Left="175" Canvas.Top="0" AllowDrop="True"
+              DragEnter="Island_DragEnter" DragOver="Island_DragOver" DragLeave="Island_DragLeave" Drop="Island_Drop"
               Width="150" Height="32" Background="Transparent"
               MouseEnter="Island_MouseEnter" MouseLeave="Island_MouseLeave"
               MouseLeftButtonUp="Island_MouseLeftButtonUp">
@@ -30,6 +31,14 @@
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Grid>
                         <TextBlock x:Name="IdleBatteryText" Margin="6,0,0,0" FontSize="12" Opacity="0.8" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <StackPanel x:Name="IdleExtras" DockPanel.Dock="Left" Orientation="Horizontal" Margin="12,0,0,0">
+                        <!-- Windows'un renkleri: mikrofon turuncu, kamera yeşil -->
+                        <StackPanel x:Name="IdleCapture" Orientation="Horizontal" Background="Transparent" Margin="0,0,8,0">
+                            <Ellipse x:Name="MicDot" Width="7" Height="7" Margin="0,0,3,0" Fill="#FF9F0A"/>
+                            <Ellipse x:Name="CameraDot" Width="7" Height="7" Fill="#30D158"/>
+                        </StackPanel>
+                        <TextBlock x:Name="IdleTimer" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFB547" VerticalAlignment="Center"/>
                     </StackPanel>
                     <TextBlock x:Name="IdleClock" DockPanel.Dock="Right" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 </DockPanel>
@@ -83,11 +92,17 @@
                         <notch:MediaPage x:Name="MediaPage" Visibility="Collapsed"/>
                         <notch:ControlPage x:Name="ControlPage" Visibility="Collapsed"/>
                         <notch:AiPage x:Name="AiPage" Visibility="Collapsed"/>
+                        <notch:ShelfPage x:Name="ShelfPage" Visibility="Collapsed"/>
+                        <notch:ClipboardPage x:Name="ClipboardPage" Visibility="Collapsed"/>
+                        <notch:TimerPage x:Name="TimerPage" Visibility="Collapsed"/>
                     </Grid>
                     <StackPanel x:Name="PageTabs" Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE8D6;" Click="PageTab_Click" ToolTip="Müzik"/>
                         <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE9E9;" Click="PageTab_Click" ToolTip="Kontrol merkezi"/>
                         <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE99A;" Click="PageTab_Click" ToolTip="Yapay zekâ"/>
+                        <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE8B7;" Click="PageTab_Click" ToolTip="Dosya rafı"/>
+                        <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE77F;" Click="PageTab_Click" ToolTip="Pano"/>
+                        <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE916;" Click="PageTab_Click" ToolTip="Zamanlayıcı"/>
                     </StackPanel>
                 </Grid>
 
@@ -150,6 +165,13 @@
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     <TextBlock x:Name="BatteryText" Grid.Column="1" Margin="10,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
                 </Grid>
+
+                <!-- Süre doldu -->
+                <StackPanel x:Name="TimerPanel" Visibility="Collapsed" Orientation="Horizontal" Height="40"
+                            HorizontalAlignment="Center" VerticalAlignment="Top">
+                    <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE916;" FontSize="15" Foreground="#FFB547" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="TimerAlertText" Margin="8,0,0,0" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </StackPanel>
 
                 <!-- Limit uyarısı -->
                 <Grid x:Name="LimitAlertPanel" Visibility="Collapsed" Height="40" VerticalAlignment="Top">

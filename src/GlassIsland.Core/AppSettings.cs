@@ -20,6 +20,8 @@ public sealed record AppSettings
     /// <summary>Rahatsız etme: adada yeni olaylar kendiliğinden açılmaz, ses/parlaklık/pil çalışmaya devam eder.</summary>
     public bool DoNotDisturb { get; set; }
 
+    /// <summary>Kopyalanan metinleri adanın pano sayfasında tut (yalnızca bellekte).</summary>
+    public bool ClipboardHistory { get; set; } = true;
     /// <summary>İzin kancalarının taşıdığı anahtar; web sayfaları ve başka programlar adaya sahte istek gönderemesin.</summary>
     public string HookKey { get; set; } = "";
 

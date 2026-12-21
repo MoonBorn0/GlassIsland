@@ -31,6 +31,26 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- İnce, cam görünümüne uyan kaydırma çubuğu -->
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="6"/>
+            <Setter Property="MinWidth" Value="6"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                            <Track.Thumb>
+                                <Thumb>
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb"><Border CornerRadius="3" Background="#80A0A0A0"/></ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
     <DockPanel Margin="8,8,8,12">
         <DockPanel DockPanel.Dock="Top" Height="24" Margin="4,0">

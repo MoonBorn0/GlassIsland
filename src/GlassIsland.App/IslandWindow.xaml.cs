@@ -60,12 +60,16 @@ public partial class IslandWindow : Window
     /// <summary>Kullanıcı izin isteğini terminalde yanıtlamak istedi.</summary>
     public event Action<PermissionRequest>? PermissionTerminalRequested;
 
+    internal FileShelf Shelf { get; } = new(FileShelf.DefaultPath);
+    internal ClipboardHistory Clipboard { get; } = new();
+
     AppSettings _settings;
     IntPtr _hwnd;
     double _curW, _curH, _targetW, _targetH;
     bool _animating, _hovered, _panelOpen, _fullscreen;
     IslandPage _page = IslandPage.Controls;
     DateTime _batteryReadAt;
+    bool _idleExtras;
     RimAccent _rimAccent;
     TimeSpan _lastFrame;
     IslandView _view = new(IslandViewKind.Idle);
@@ -89,7 +93,7 @@ public partial class IslandWindow : Window
 
         _panels = new FrameworkElement[]
         {
-            IdlePanel, MediaCompact, PagesPanel, AiPanel, LevelPanel, BatteryPanel, LimitAlertPanel, PermissionPage
+            IdlePanel, MediaCompact, PagesPanel, AiPanel, LevelPanel, BatteryPanel, LimitAlertPanel, PermissionPage, TimerPanel
         };
 
         var (initW, initH) = IslandLayout.SizeFor(_view, false, false);
@@ -114,6 +118,12 @@ public partial class IslandWindow : Window
             Machine.Permissions.Dismiss(ticket);
             PermissionTerminalRequested?.Invoke(ticket.Request);
         };
+
+        ShelfPage.Shelf = Shelf;
+        ClipboardPage.History = Clipboard;
+        TimerPage.Timer = Machine.Timer;
+        TimerPage.Changed += Refresh;
+        Machine.Timer.Finished += _ => { if (!Machine.DoNotDisturb) System.Media.SystemSounds.Exclamation.Play(); };
 
         SourceInitialized += OnSourceInitialized;
         // Şekil boşken yapılan ilk yerleşim 0x0 kırpma bırakıyor ve boy değişene kadar çizilmiyor; bu yüzden şimdiden ver.
@@ -177,6 +187,7 @@ public partial class IslandWindow : Window
             : (light ? Color.FromArgb(0xF2, 0xF4, 0xF6, 0xFA) : Color.FromArgb(0xFF, 0x0A, 0x0B, 0x0F)));
         ShapeFill.Fill = fill;
         ApplyRims();
+        if (!settings.ClipboardHistory) Clipboard.Clear(keepPinned: false);
         if (_hwnd != IntPtr.Zero) Refresh();
     }
 
@@ -220,7 +231,7 @@ public partial class IslandWindow : Window
 
     // ---------- Sayfalı panel ----------
 
-    static readonly string[] PageTitles = { "Müzik", "Kontrol merkezi", "Yapay zekâ" };
+    static readonly string[] PageTitles = { "Müzik", "Kontrol merkezi", "Yapay zekâ", "Dosya rafı", "Pano", "Zamanlayıcı" };
 
     /// <param name="direction">Kayma yönü: 1 sağdan, -1 soldan, 0 animasyonsuz.</param>
     void SetPage(IslandPage page, int direction)
@@ -229,6 +240,9 @@ public partial class IslandWindow : Window
         MediaPage.Visibility = page == IslandPage.Media ? Visibility.Visible : Visibility.Collapsed;
         ControlPage.Visibility = page == IslandPage.Controls ? Visibility.Visible : Visibility.Collapsed;
         AiPage.Visibility = page == IslandPage.Ai ? Visibility.Visible : Visibility.Collapsed;
+        ShelfPage.Visibility = page == IslandPage.Shelf ? Visibility.Visible : Visibility.Collapsed;
+        ClipboardPage.Visibility = page == IslandPage.Clipboard ? Visibility.Visible : Visibility.Collapsed;
+        TimerPage.Visibility = page == IslandPage.Timer ? Visibility.Visible : Visibility.Collapsed;
         PageTitle.Text = PageTitles[(int)page];
         PeriodTabs.Visibility = AiPage.Visibility;
         PanelDate.Visibility = page == IslandPage.Ai ? Visibility.Collapsed : Visibility.Visible;
@@ -273,7 +287,10 @@ public partial class IslandWindow : Window
     {
         MediaPage.Active = _panelOpen && _page == IslandPage.Media;
         ControlPage.Active = _panelOpen && _page == IslandPage.Controls;
+        ShelfPage.Active = _panelOpen && _page == IslandPage.Shelf;
+        ClipboardPage.Active = _panelOpen && _page == IslandPage.Clipboard;
         if (!_panelOpen) return;
+        if (_page == IslandPage.Timer) TimerPage.Update(now);
         var local = now.ToLocalTime();
         PanelClock.Text = local.ToString("HH:mm");
         PanelDate.Text = local.ToString("d MMMM dddd", Turkish);
@@ -286,18 +303,26 @@ public partial class IslandWindow : Window
 
     static readonly System.Globalization.CultureInfo Turkish = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
 
-    void UpdateIdle(DateTime now)
+    void UpdateIdle(IslandView v, DateTime now)
     {
+        IdleTimer.Text = v.TimerText ?? "";
+        IdleTimer.Opacity = Machine.Timer.Paused ? 0.5 : 1;
+        IdleCapture.Visibility = v.Capture != null ? Visibility.Visible : Visibility.Collapsed;
+        MicDot.Visibility = v.Capture?.Microphone.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        CameraDot.Visibility = v.Capture?.Camera.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        bool extras = v.TimerText != null || v.Capture != null;
+        IdleExtras.Visibility = extras ? Visibility.Visible : Visibility.Collapsed;
         IdleClock.Text = now.ToLocalTime().ToString("HH:mm");
-        if (now - _batteryReadAt < TimeSpan.FromSeconds(5)) return;
+        if (now - _batteryReadAt < TimeSpan.FromSeconds(5) && extras == _idleExtras) return;
         _batteryReadAt = now;
+        _idleExtras = extras;
         var power = System.Windows.Forms.SystemInformation.PowerStatus;
         bool hasBattery = !power.BatteryChargeStatus.HasFlag(System.Windows.Forms.BatteryChargeStatus.NoSystemBattery)
                           && power.BatteryLifePercent <= 1;
         IdleBattery.Visibility = hasBattery ? Visibility.Visible : Visibility.Collapsed;
-        DockPanel.SetDock(IdleClock, hasBattery ? System.Windows.Controls.Dock.Right : System.Windows.Controls.Dock.Top);
-        IdleClock.HorizontalAlignment = hasBattery ? HorizontalAlignment.Right : HorizontalAlignment.Center;
-        IdleClock.Height = hasBattery ? double.NaN : 24;
+        DockPanel.SetDock(IdleClock, hasBattery || extras ? System.Windows.Controls.Dock.Right : System.Windows.Controls.Dock.Top);
+        IdleClock.HorizontalAlignment = hasBattery || extras ? HorizontalAlignment.Right : HorizontalAlignment.Center;
+        IdleClock.Height = hasBattery || extras ? double.NaN : 24;
         if (!hasBattery) return;
         bool charging = power.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Online;
         double level = power.BatteryLifePercent;
@@ -322,7 +347,7 @@ public partial class IslandWindow : Window
         switch (v.Kind)
         {
             case IslandViewKind.Idle:
-                UpdateIdle(now);
+                UpdateIdle(v, now);
                 panel = _fullscreen ? null : IdlePanel;
                 break;
 
@@ -397,6 +422,11 @@ public partial class IslandWindow : Window
                 BatteryIcon.Foreground = new SolidColorBrush(v.Charging ? Color.FromRgb(0x6E, 0xE7, 0x9C) : pct <= 20 ? Color.FromRgb(0xFF, 0x7A, 0x7A) : (Color)((SolidColorBrush)Foreground).Color);
                 BatteryText.Text = v.Charging ? $"%{pct} · Şarj oluyor" : $"%{pct} · Şarj çıkarıldı";
                 panel = BatteryPanel;
+                break;
+
+            case IslandViewKind.Timer:
+                TimerAlertText.Text = v.TimerAlert;
+                panel = TimerPanel;
                 break;
 
             case IslandViewKind.Permission:
@@ -696,6 +726,42 @@ public partial class IslandWindow : Window
             e.Handled = true;
             return;
         }
+    }
+
+    // ---------- Dosya bırakma ----------
+
+    static bool AcceptsDrop(DragEventArgs e) => !Notch.ShelfPage.Dragging && e.Data.GetDataPresent(DataFormats.FileDrop);
+
+    void Island_DragEnter(object sender, DragEventArgs e)
+    {
+        Island_DragOver(sender, e);
+        if (e.Effects == DragDropEffects.None) return;
+        _leaveCheck.Stop();
+        _outsideSince = null;
+        if (!_hovered)
+        {
+            _hovered = true;
+            Refresh();
+        }
+        if (_panelOpen) GoToPage(IslandPage.Shelf);
+    }
+
+    void Island_DragOver(object sender, DragEventArgs e)
+    {
+        // Raf yalnızca yolu tutar. Kaynak "taşı" sanıp dosyayı silmesin diye taşıma hiç kabul edilmez.
+        e.Effects = !AcceptsDrop(e) ? DragDropEffects.None
+            : e.AllowedEffects & DragDropEffects.Link | (e.AllowedEffects.HasFlag(DragDropEffects.Link) ? 0 : e.AllowedEffects & DragDropEffects.Copy);
+        e.Handled = true;
+    }
+
+    // Sürüklerken fare olayları gelmez; ayrılmayı imleç konumuna bakan zamanlayıcı anlar.
+    void Island_DragLeave(object sender, DragEventArgs e) => _leaveCheck.Start();
+
+    void Island_Drop(object sender, DragEventArgs e)
+    {
+        Island_DragOver(sender, e);
+        if (e.Effects != DragDropEffects.None && e.Data.GetData(DataFormats.FileDrop) is string[] paths) Shelf.Add(paths);
+        _leaveCheck.Start();
     }
 
     static bool IsInsideButton(DependencyObject? source)

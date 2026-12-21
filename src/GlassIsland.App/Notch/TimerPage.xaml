@@ -1,0 +1,30 @@
+<UserControl x:Class="GlassIsland.App.Notch.TimerPage" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Width="428" Height="128">
+    <Grid Margin="6,4">
+        <!-- Kapalı: süre seçimi -->
+        <UniformGrid x:Name="Choices" Rows="2" Columns="4">
+            <Button Style="{StaticResource PanelButton}" Tag="1" Content="1 dk" Click="Preset_Click"/>
+            <Button Style="{StaticResource PanelButton}" Tag="5" Content="5 dk" Click="Preset_Click"/>
+            <Button Style="{StaticResource PanelButton}" Tag="10" Content="10 dk" Click="Preset_Click"/>
+            <Button Style="{StaticResource PanelButton}" Tag="15" Content="15 dk" Click="Preset_Click"/>
+            <Button Style="{StaticResource PanelButton}" Tag="30" Content="30 dk" Click="Preset_Click"/>
+            <Button Style="{StaticResource PanelButton}" Tag="60" Content="1 saat" Click="Preset_Click"/>
+            <Button Style="{StaticResource PanelButton}" Content="Pomodoro" ToolTip="25 dk çalışma, 5 dk mola" Click="Pomodoro_Click"/>
+            <Button Style="{StaticResource PanelButton}" Content="Kronometre" Click="Stopwatch_Click"/>
+        </UniformGrid>
+        <!-- Çalışıyor -->
+        <DockPanel x:Name="Running" Visibility="Collapsed">
+            <UniformGrid DockPanel.Dock="Bottom" Rows="1" Height="42">
+                <Button x:Name="PauseButton" Style="{StaticResource PanelButton}" Click="Pause_Click"/>
+                <Button x:Name="ExtendButton" Style="{StaticResource PanelButton}" Content="+1 dk" Click="Extend_Click"/>
+                <Button Style="{StaticResource PanelButton}" Content="Bitir" Click="Stop_Click"/>
+            </UniformGrid>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="TimeText" FontSize="38" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                <TextBlock x:Name="ModeText" FontSize="12" Opacity="0.65" HorizontalAlignment="Center"/>
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</UserControl>
