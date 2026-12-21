@@ -8,16 +8,16 @@ using GlassIsland.Core;
 
 namespace GlassIsland.App.Services;
 
-/// <summary>Tam ekran uygulamalar kendini en üste alabilir; öyle bir pencere varken adayı ve kenar çubuğunu yeniden öne getirir.</summary>
+/// <summary>Tam ekran uygulamalar kendini en üste alabilir; öyle bir pencere varken adayı yeniden öne getirir.</summary>
 internal sealed class FullscreenWatcher : IDisposable
 {
-    readonly Window[] _windows;
+    readonly IslandWindow _window;
     readonly DispatcherTimer _timer;
 
-    public FullscreenWatcher(params Window[] windows)
+    public FullscreenWatcher(IslandWindow window)
     {
-        _windows = windows;
-        _timer = new DispatcherTimer(DispatcherPriority.Background, windows[0].Dispatcher)
+        _window = window;
+        _timer = new DispatcherTimer(DispatcherPriority.Background, window.Dispatcher)
         {
             Interval = TimeSpan.FromSeconds(1)
         };
@@ -36,12 +36,12 @@ internal sealed class FullscreenWatcher : IDisposable
     {
         // 3: ekranı tek başına kullanan (exclusive) oyun; üstüne çizilemez, zorlamak oyunu simge durumuna düşürebilir.
         if (Win32.SHQueryUserNotificationState(out int state) == 0 && state == 3) return;
-        foreach (var window in _windows)
-        {
-            var own = new System.Windows.Interop.WindowInteropHelper(window).Handle;
-            if (own == IntPtr.Zero || !IsFullscreen(Win32.MonitorFromWindow(own, 2 /*MONITOR_DEFAULTTONEAREST*/))) continue;
+        var own = new System.Windows.Interop.WindowInteropHelper(_window).Handle;
+        if (own == IntPtr.Zero) return;
+        bool fullscreen = IsFullscreen(Win32.MonitorFromWindow(own, 2 /*MONITOR_DEFAULTTONEAREST*/));
+        _window.SetFullscreen(fullscreen);
+        if (fullscreen)
             Win32.SetWindowPos(own, -1 /* HWND_TOPMOST */, 0, 0, 0, 0, 0x13 /* NOSIZE | NOMOVE | NOACTIVATE */);
-        }
     }
 
     /// <summary>Verilen monitörde önde tam ekran bir pencere varsa true.</summary>

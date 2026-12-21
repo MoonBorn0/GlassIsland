@@ -1,6 +1,6 @@
 namespace GlassIsland.Core;
 
-/// <summary>Kenar çubuğundaki bir kaynak: halka ve "Token maliyetleri" tablosu satırı.</summary>
+/// <summary>Başlatıcıdaki bir yapay zeka kaynağı: limit halkası ya da token sayısı.</summary>
 /// <param name="Limit">Canlı limit (yoksa null: halkada token gösterilir).</param>
 /// <param name="Tokens">Seçili dönemdeki token.</param>
 /// <param name="CostUsd">Seçili dönemdeki tahmini API maliyeti (yalnız fiyatı bilinen kaynaklar).</param>

@@ -19,8 +19,8 @@ namespace GlassIsland.App;
 
 public partial class IslandWindow : Window
 {
-    const double TopMargin = 4;
-    const double MaxRadius = 22;
+    const double MaxRadius = 24;
+    const double MaxEar = 10;
 
     static readonly SolidColorBrush DoneBrush = Frozen(Color.FromRgb(0x6E, 0xE7, 0x9C));
     static readonly SolidColorBrush ErrorBrush = Frozen(Color.FromRgb(0xFF, 0x7A, 0x7A));
@@ -35,8 +35,6 @@ public partial class IslandWindow : Window
         Color.FromArgb(0xE6, 0x1A, 0x8C, 0x49),
         Color.FromArgb(0x88, 0x1A, 0x8C, 0x49),
         Color.FromArgb(0xB8, 0x1A, 0x8C, 0x49));
-    static readonly SolidColorBrush FallbackHairlineDark = Frozen(Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF));
-    static readonly SolidColorBrush FallbackHairlineLight = Frozen(Color.FromArgb(0xE6, 0x1C, 0x1E, 0x24));
 
     enum RimAccent { Normal, Orange, Green }
 
@@ -45,6 +43,9 @@ public partial class IslandWindow : Window
     public event Action? PlayPauseRequested;
     public event Action? NextRequested;
     public event Action? PreviousRequested;
+    public event Action<TimeSpan>? SeekRequested;
+    /// <summary>Çalan parçanın konumu ve süresi (MediaService bağlar).</summary>
+    internal Func<Notch.MediaTimeline?>? ReadTimeline { get; set; }
 
     // Başlatıcının medya düğmeleri aynı olayları kullanır.
     public void RequestPlayPause() => PlayPauseRequested?.Invoke();
@@ -59,20 +60,19 @@ public partial class IslandWindow : Window
     AppSettings _settings;
     IntPtr _hwnd;
     double _curW, _curH, _targetW, _targetH;
-    double _curB, _targetB;
-    bool _animating, _hovered;
+    bool _animating, _hovered, _panelOpen, _fullscreen;
+    IslandPage _page = IslandPage.Controls;
+    DateTime _batteryReadAt;
     RimAccent _rimAccent;
     TimeSpan _lastFrame;
     IslandView _view = new(IslandViewKind.Idle);
     FrameworkElement? _shownPanel;
     readonly FrameworkElement[] _panels;
     PathGeometry? _currentGeometry;
-    (double W, double H, double B, double ScaleX, double ScaleY)? _lastRegionKey;
+    (double W, double H, double ScaleX, double ScaleY)? _lastRegionKey;
     readonly Brush? _normalRimBrush;
     readonly Brush _waitingRimDark;
     readonly Brush _waitingRimLight;
-    readonly Brush _hairlineDark;
-    readonly Brush _hairlineLight;
     readonly DispatcherTimer _tick;
     // Fare ayrıldı mı diye bakan kısa zamanlayıcı (bkz. Island_MouseLeave).
     readonly DispatcherTimer _leaveCheck = new() { Interval = TimeSpan.FromMilliseconds(40) };
@@ -86,20 +86,28 @@ public partial class IslandWindow : Window
 
         _panels = new FrameworkElement[]
         {
-            MediaCompact, MediaExpanded, AiPanel, LevelPanel, BatteryPanel, LimitAlertPanel
+            IdlePanel, MediaCompact, PagesPanel, AiPanel, LevelPanel, BatteryPanel, LimitAlertPanel
         };
 
-        var (initW, initH) = IslandLayout.SizeFor(IslandViewKind.Idle, false);
+        var (initW, initH) = IslandLayout.SizeFor(_view, false, false);
         _curW = _targetW = initW;
         _curH = _targetH = initH;
 
         _normalRimBrush = ShapeRim.Stroke;
         _waitingRimDark = TryFindResource("WaitingRimBrush") as Brush ?? WaitingBrush;
         _waitingRimLight = TryFindResource("WaitingRimBrushLight") as Brush ?? WaitingBrush;
-        _hairlineDark = TryFindResource("HairlineDarkBrush") as Brush ?? FallbackHairlineDark;
-        _hairlineLight = TryFindResource("HairlineLightBrush") as Brush ?? FallbackHairlineLight;
+
+        MediaPage.PlayPauseRequested += () => PlayPauseRequested?.Invoke();
+        MediaPage.NextRequested += () => NextRequested?.Invoke();
+        MediaPage.PreviousRequested += () => PreviousRequested?.Invoke();
+        MediaPage.SeekRequested += position => SeekRequested?.Invoke(position);
+        MediaPage.ReadTimeline = () => ReadTimeline?.Invoke();
+        ControlPage.DoNotDisturbRequested += Dock.DockFlyout.SetDoNotDisturb;
+        AiPage.Activated += status => AiActivated?.Invoke(status);
 
         SourceInitialized += OnSourceInitialized;
+        // Şekil boşken yapılan ilk yerleşim 0x0 kırpma bırakıyor ve boy değişene kadar çizilmiyor; bu yüzden şimdiden ver.
+        ApplySize();
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => Dispatcher.BeginInvoke(PositionWindow);
 
         _leaveCheck.Tick += (_, _) => CheckLeave();
@@ -155,10 +163,9 @@ public partial class IslandWindow : Window
         // Windows'un akrilik bulanıklığı pencere bölgesini yok sayıp tüm pencereyi kare boyuyor; bu yüzden kullanılmıyor.
         // Cam efekti açıksa yarı saydam dolgu (arkası soluk görünür), kapalıysa neredeyse opak.
         var fill = new SolidColorBrush(settings.Acrylic
-            ? (light ? Color.FromArgb(0xD0, 0xF4, 0xF6, 0xFA) : Color.FromArgb(0xD8, 0x0E, 0x0F, 0x14))
-            : (light ? Color.FromArgb(0xF2, 0xF4, 0xF6, 0xFA) : Color.FromArgb(0xF5, 0x0E, 0x0F, 0x14)));
+            ? (light ? Color.FromArgb(0xD0, 0xF4, 0xF6, 0xFA) : Color.FromArgb(0xEB, 0x0A, 0x0B, 0x0F))
+            : (light ? Color.FromArgb(0xF2, 0xF4, 0xF6, 0xFA) : Color.FromArgb(0xFF, 0x0A, 0x0B, 0x0F)));
         ShapeFill.Fill = fill;
-        HairlineFill.Fill = light ? _hairlineLight : _hairlineDark;
         ApplyRims();
         if (_hwnd != IntPtr.Zero) Refresh();
     }
@@ -180,17 +187,115 @@ public partial class IslandWindow : Window
     {
         var now = DateTime.UtcNow;
         var v = Machine.Current(now);
-        // İçeri çekilmiş görünüm: fare üstünde değilse ince çizgi olarak çiz, üstüne gelince asıl görünüm açılır.
+        bool open = IslandLayout.IsPanelOpen(v.Kind, _hovered);
+        if (open && !_panelOpen) SetPage(IslandLayout.PageFor(v.Kind, _page), 0);
+        // İçeri çekilmiş görünüm: fare üstünde değilse yalnızca pil ve saat görünür.
         if (v.Tucked && !_hovered) v = v with { Kind = IslandViewKind.Idle, Secondary = null };
-        bool kindChanged = v.Kind != _view.Kind;
+        bool kindChanged = v.Kind != _view.Kind && !(open && _panelOpen);
         _view = v;
+        _panelOpen = open;
 
         ApplyView(v, now, kindChanged);
-        var (w, h) = v.Kind == IslandViewKind.LimitAlert
-            ? (340.0, 40.0)
-            : IslandLayout.SizeFor(v.Kind, _hovered);
-        double b = IslandLayout.BubbleWidthFor(v.Secondary);
-        SetTarget(w, h, b);
+        var (w, h) = IslandLayout.SizeFor(v, _hovered, _fullscreen);
+        SetTarget(w, h);
+    }
+
+    /// <summary>Bu ekranda önde tam ekran bir uygulama var: boştaki çentik ince çizgiye iner.</summary>
+    internal void SetFullscreen(bool fullscreen)
+    {
+        if (fullscreen == _fullscreen) return;
+        _fullscreen = fullscreen;
+        Refresh();
+    }
+
+    // ---------- Sayfalı panel ----------
+
+    static readonly string[] PageTitles = { "Müzik", "Kontrol merkezi", "Yapay zekâ" };
+
+    /// <param name="direction">Kayma yönü: 1 sağdan, -1 soldan, 0 animasyonsuz.</param>
+    void SetPage(IslandPage page, int direction)
+    {
+        _page = page;
+        MediaPage.Visibility = page == IslandPage.Media ? Visibility.Visible : Visibility.Collapsed;
+        ControlPage.Visibility = page == IslandPage.Controls ? Visibility.Visible : Visibility.Collapsed;
+        AiPage.Visibility = page == IslandPage.Ai ? Visibility.Visible : Visibility.Collapsed;
+        PageTitle.Text = PageTitles[(int)page];
+        PeriodTabs.Visibility = AiPage.Visibility;
+        PanelDate.Visibility = page == IslandPage.Ai ? Visibility.Collapsed : Visibility.Visible;
+        for (int i = 0; i < PageTabs.Children.Count; i++)
+            PageTabs.Children[i].Opacity = i == (int)page ? 1 : 0.4;
+        if (direction == 0) return;
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var time = TimeSpan.FromMilliseconds(220);
+        PageSlide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(36 * direction, 0, time) { EasingFunction = ease });
+        PageHost.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, time) { EasingFunction = ease });
+    }
+
+    void GoToPage(IslandPage page)
+    {
+        if (page == _page) return;
+        SetPage(page, page > _page ? 1 : -1);
+        // Seçilen sayfa, fare ayrılınca çentikte hangisinin önde kalacağını da belirler.
+        if (page == IslandPage.Media) Machine.BringMediaToFront(DateTime.UtcNow);
+        else if (page == IslandPage.Ai) Machine.BringAiToFront(DateTime.UtcNow);
+        Refresh();
+    }
+
+    void PageTab_Click(object sender, RoutedEventArgs e) => GoToPage((IslandPage)PageTabs.Children.IndexOf((UIElement)sender));
+
+    /// <summary>Yapay zekâ sayfasında gösterilen dönem; null ise kalan limitler.</summary>
+    UsagePeriod? _aiPeriod;
+
+    void PeriodTab_Click(object sender, RoutedEventArgs e)
+    {
+        int index = PeriodTabs.Children.IndexOf((UIElement)sender);
+        _aiPeriod = index == 0 ? null : (UsagePeriod)(index - 1);
+        Refresh();
+    }
+
+    void Pages_MouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        e.Handled = true;
+        GoToPage((IslandPage)Math.Clamp((int)_page - Math.Sign(e.Delta), 0, PageTabs.Children.Count - 1));
+    }
+
+    void UpdatePages(IslandView v, DateTime now)
+    {
+        MediaPage.Active = _panelOpen && _page == IslandPage.Media;
+        ControlPage.Active = _panelOpen && _page == IslandPage.Controls;
+        if (!_panelOpen) return;
+        var local = now.ToLocalTime();
+        PanelClock.Text = local.ToString("HH:mm");
+        PanelDate.Text = local.ToString("d MMMM dddd", Turkish);
+        MediaPage.Update(Machine.Media);
+        int selected = _aiPeriod is { } p ? (int)p + 1 : 0;
+        for (int i = 0; i < PeriodTabs.Children.Count; i++) PeriodTabs.Children[i].Opacity = i == selected ? 1 : 0.45;
+        AiPage.Update(Machine.AiStatuses(now), v.Limits ?? Array.Empty<SourceLimits>(), v.Usage ?? Array.Empty<SourceUsage>(),
+            _aiPeriod, _settings.LightGlass, now);
+    }
+
+    static readonly System.Globalization.CultureInfo Turkish = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+
+    void UpdateIdle(DateTime now)
+    {
+        IdleClock.Text = now.ToLocalTime().ToString("HH:mm");
+        if (now - _batteryReadAt < TimeSpan.FromSeconds(5)) return;
+        _batteryReadAt = now;
+        var power = System.Windows.Forms.SystemInformation.PowerStatus;
+        bool hasBattery = !power.BatteryChargeStatus.HasFlag(System.Windows.Forms.BatteryChargeStatus.NoSystemBattery)
+                          && power.BatteryLifePercent <= 1;
+        IdleBattery.Visibility = hasBattery ? Visibility.Visible : Visibility.Collapsed;
+        DockPanel.SetDock(IdleClock, hasBattery ? System.Windows.Controls.Dock.Right : System.Windows.Controls.Dock.Top);
+        IdleClock.HorizontalAlignment = hasBattery ? HorizontalAlignment.Right : HorizontalAlignment.Center;
+        IdleClock.Height = hasBattery ? double.NaN : 24;
+        if (!hasBattery) return;
+        bool charging = power.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Online;
+        double level = power.BatteryLifePercent;
+        IdleBatteryText.Text = $"%{Math.Round(level * 100)}";
+        IdleBatteryArc.Data = LimitRing.BuildArcGeometry(14, 2, level);
+        IdleBatteryArc.Stroke = charging ? DoneBrush : level <= 0.2 ? ErrorBrush : Foreground;
+        IdleBolt.Foreground = DoneBrush;
+        IdleBolt.Visibility = charging ? Visibility.Visible : Visibility.Collapsed;
     }
 
     void OnTick()
@@ -202,25 +307,26 @@ public partial class IslandWindow : Window
     void ApplyView(IslandView v, DateTime now, bool kindChanged)
     {
         FrameworkElement? panel = null;
-        bool mainWaiting = false;
         RimAccent mainAccent = RimAccent.Normal;
+        UpdatePages(v, now);
         switch (v.Kind)
         {
+            case IslandViewKind.Idle:
+                UpdateIdle(now);
+                panel = _fullscreen ? null : IdlePanel;
+                break;
+
             case IslandViewKind.Media:
                 var m = v.Media!;
                 MediaTitleSmall.Text = string.IsNullOrWhiteSpace(m.Title) ? "Bilinmeyen parça" : m.Title;
-                MediaTitleLarge.Text = MediaTitleSmall.Text;
-                MediaArtist.Text = m.Artist;
-                PlayPauseButton.Content = m.IsPlaying ? "\uE769" : "\uE768";
                 SetEqualizer(m.IsPlaying && !_hovered);
-                panel = _hovered ? MediaExpanded : MediaCompact;
+                panel = MediaCompact;
                 break;
 
             case IslandViewKind.Ai:
                 var ai = v.Ai!;
                 bool running = ai.State == AiState.Running;
                 bool waiting = ai.State == AiState.Waiting;
-                mainWaiting = waiting;
                 if (waiting) mainAccent = RimAccent.Orange;
                 AiText.Text = !string.IsNullOrWhiteSpace(ai.Text) ? ai.Text : ai.State switch
                 {
@@ -240,30 +346,11 @@ public partial class IslandWindow : Window
                     AiLimitRing.ToolTip = summary;
                     AiLimitRing.Margin = new Thickness(0, 0, string.IsNullOrEmpty(AiTokens.Text) ? 0 : 6, 0);
                     AiLimitRing.Visibility = Visibility.Visible;
-
-                    // 80 px yüksekliğe sığması için "Son güncelleme" yerine limit özeti alt satırda gösterilir.
-                    AiDetails.FontSize = 12;
-                    AiDetails.TextWrapping = TextWrapping.NoWrap;
-                    AiDetails.TextTrimming = TextTrimming.CharacterEllipsis;
-                    AiDetails.Text = $"Kaynak: {ai.Source}"
-                                     + (ai.Tokens is long tt ? $" · {tt:N0} token" : "")
-                                     + (waiting ? " · Tıkla: pencereye git" : "");
-                    AiLimitSummary.Text = summary;
-                    AiLimitSummary.Visibility = Visibility.Visible;
                 }
                 else
                 {
                     AiLimitRing.Visibility = Visibility.Collapsed;
                     AiLimitRing.ToolTip = null;
-                    AiLimitSummary.Visibility = Visibility.Collapsed;
-
-                    var ago = now - ai.UpdatedAt;
-                    AiDetails.FontSize = 13;
-                    AiDetails.TextWrapping = TextWrapping.Wrap;
-                    AiDetails.TextTrimming = TextTrimming.None;
-                    AiDetails.Text = $"Kaynak: {ai.Source} · Son güncelleme: {(ago.TotalSeconds < 60 ? $"{Math.Max(0, (int)ago.TotalSeconds)} sn" : $"{(int)ago.TotalMinutes} dk")} önce"
-                                     + (ai.Tokens is long tt ? $" · Toplam {tt:N0} token" : "")
-                                     + (waiting ? " · Tıkla: pencereye git" : "");
                 }
 
                 AiSpinner.Stroke = SourceIcons.BrushFor(ai.Source);
@@ -281,7 +368,7 @@ public partial class IslandWindow : Window
                     AiState.Done => DoneBrush,
                     _ => ErrorBrush,
                 };
-                SetSpinner(running);
+                SetSpinner(running && !_panelOpen);
                 SetAiPulse(waiting);
                 panel = AiPanel;
                 break;
@@ -289,7 +376,7 @@ public partial class IslandWindow : Window
             case IslandViewKind.Level:
                 LevelIcon.Text = v.Level == LevelKind.Brightness ? "\uE706" : v.Value <= 0 ? "\uE74F" : "\uE767";
                 LevelText.Text = $"%{Math.Round(v.Value * 100)}";
-                double trackWidth = Math.Max(0, IslandLayout.SizeFor(IslandViewKind.Level, false).Width - 16 - 26 - 44 - 20);
+                double trackWidth = 300 - 16 - 26 - 44 - 20;
                 LevelFill.Width = trackWidth * v.Value;
                 panel = LevelPanel;
                 break;
@@ -324,9 +411,12 @@ public partial class IslandWindow : Window
             SetAiPulse(false);
         }
         if (v.Kind != IslandViewKind.Media) SetEqualizer(false);
-        Island.Cursor = (mainWaiting || v.Kind == IslandViewKind.LimitAlert) ? Cursors.Hand : null;
+        if (_panelOpen) panel = PagesPanel;
+        Island.Cursor = v.Kind == IslandViewKind.LimitAlert ? Cursors.Hand : null;
 
-        bool bubbleWaiting = ApplySecondary(v.Secondary, true);
+        bool bubbleWaiting = ApplySecondary(v.Secondary, !_panelOpen);
+        Bubble.Visibility = v.Secondary != null && !_panelOpen ? Visibility.Visible : Visibility.Collapsed;
+        MediaCompact.Margin = AiPanel.Margin = new Thickness(0, 0, v.Secondary != null ? IslandLayout.SecondaryWidth : 0, 0);
         RimAccent effectiveRim = mainAccent != RimAccent.Normal
             ? mainAccent
             : bubbleWaiting ? RimAccent.Orange : RimAccent.Normal;
@@ -345,8 +435,6 @@ public partial class IslandWindow : Window
         {
             SetBubbleSpinner(false);
             SetBubblePulse(false);
-            Bubble.ToolTip = null;
-            Bubble.Cursor = null;
             return false;
         }
 
@@ -356,29 +444,18 @@ public partial class IslandWindow : Window
             bool waiting = ai.State == AiState.Waiting;
             BubbleMedia.Visibility = Visibility.Collapsed;
             BubbleAi.Visibility = Visibility.Visible;
-            Bubble.Cursor = Cursors.Hand;
             BubbleAiSpinner.Stroke = SourceIcons.BrushFor(ai.Source);
             BubbleAiSpinner.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
             BubbleAiIcon.Visibility = waiting ? Visibility.Visible : Visibility.Collapsed;
-            string text = !string.IsNullOrWhiteSpace(ai.Text) ? ai.Text : ai.State switch
-            {
-                AiState.Running => "çalışıyor",
-                AiState.Waiting => "onay bekliyor",
-                AiState.Done => "bitti",
-                _ => "hata",
-            };
-            Bubble.ToolTip = $"{ai.Source}: {text}";
             SetBubbleSpinner(running);
             SetBubblePulse(waiting);
             return waiting;
         }
 
-        if (secondary.Media is { } media)
+        if (secondary.Media != null)
         {
             BubbleAi.Visibility = Visibility.Collapsed;
             BubbleMedia.Visibility = Visibility.Visible;
-            Bubble.Cursor = Cursors.Hand;
-            Bubble.ToolTip = string.IsNullOrWhiteSpace(media.Title) ? "Oynat / Duraklat" : media.Title;
             SetBubbleSpinner(false);
             SetBubblePulse(false);
             return false;
@@ -411,8 +488,8 @@ public partial class IslandWindow : Window
         Artwork = image;
         Brush? brush = image == null ? null : new ImageBrush(image) { Stretch = Stretch.UniformToFill };
         ArtSmall.Background = brush;
-        ArtLarge.Background = brush;
         ArtBubble.Background = brush;
+        MediaPage.SetArtwork(image);
     }
 
     // ---------- Küçük animasyonlar (yalnızca görünürken çalışır) ----------
@@ -471,15 +548,14 @@ public partial class IslandWindow : Window
         }
     }
 
-    // ---------- Boyut animasyonu, metaball geometrisi ve pencere bölgesi ----------
+    // ---------- Boyut animasyonu, çentik geometrisi ve pencere bölgesi ----------
 
-    void SetTarget(double w, double h, double b)
+    void SetTarget(double w, double h)
     {
-        if (w == _targetW && h == _targetH && b == _targetB) return;
+        if (w == _targetW && h == _targetH) return;
 
         _targetW = w;
         _targetH = h;
-        _targetB = b;
         if (!_animating)
         {
             _animating = true;
@@ -499,16 +575,13 @@ public partial class IslandWindow : Window
         double k = 1 - Math.Pow(1 - 0.22, dt * 60);
         _curW += (_targetW - _curW) * k;
         _curH += (_targetH - _curH) * k;
-        _curB += (_targetB - _curB) * k;
 
         bool done = Math.Abs(_targetW - _curW) < 0.5
-                 && Math.Abs(_targetH - _curH) < 0.5
-                 && Math.Abs(_targetB - _curB) < 0.5;
+                 && Math.Abs(_targetH - _curH) < 0.5;
         if (done)
         {
             _curW = _targetW;
             _curH = _targetH;
-            _curB = _targetB;
         }
 
         ApplySize();
@@ -521,55 +594,16 @@ public partial class IslandWindow : Window
 
     void ApplySize()
     {
-        // Küçülürken üst kenara yapışır: boşta, kenar çubuğunun kapalı sekmesi gibi ekrandan çıkan koyu cam bir sekme.
-        double top = TopMargin * Math.Clamp((_curH - 6.0) / 10.0, 0.0, 1.0);
-        var layout = Metaball.ComputeLayout(
-            Width, top, _curW, _curH, MaxRadius,
-            _curB, IslandLayout.BubbleSize, IslandLayout.BubbleGap);
-        var geo = Metaball.BuildGeometry(layout);
-        _currentGeometry = geo;
-
-        ShapeFill.Data = geo;
-        ShapeSheen.Data = geo;
-        ShapeRim.Data = geo;
+        double center = Width / 2;
+        _currentGeometry = NotchGeometry.Build(center, _curW, _curH, MaxRadius, MaxEar, outline: false);
+        ShapeFill.Data = _currentGeometry;
+        ShapeRim.Data = NotchGeometry.Build(center, _curW, _curH, MaxRadius, MaxEar, outline: true);
         // 2 px çizgiyi şekle kırpmak tam 1 px iç kenar ışığı verir (pencere bölgesi tarafından kesilmez).
-        ShapeRim.Clip = geo;
-        HairlineFill.Data = geo;
+        ShapeRim.Clip = _currentGeometry;
 
-        // Boşta da cam katmanları kullanılır (beyaz çizgi yerine koyu cam sekme).
-        double hairlineT = 0.0;
-        double glassT = 1.0;
-        var glassVis = glassT > 0.001 ? Visibility.Visible : Visibility.Collapsed;
-        ShapeFill.Opacity = glassT;
-        ShapeSheen.Opacity = glassT;
-        ShapeRim.Opacity = glassT;
-        ShapeFill.Visibility = glassVis;
-        ShapeSheen.Visibility = glassVis;
-        ShapeRim.Visibility = glassVis;
-
-        HairlineFill.Opacity = hairlineT;
-        HairlineFill.Visibility = hairlineT > 0.001 ? Visibility.Visible : Visibility.Collapsed;
-
-        Canvas.SetLeft(Island, layout.PillX);
-        Canvas.SetTop(Island, layout.PillY);
-        Island.Width = layout.PillWidth;
-        Island.Height = layout.PillHeight;
-
-        if (_curB >= 1)
-        {
-            Canvas.SetLeft(Bubble, layout.BubbleX);
-            Canvas.SetTop(Bubble, layout.BubbleY);
-            Bubble.Width = layout.BubbleWidth;
-            Bubble.Height = layout.BubbleHeight;
-            BubbleBody.Opacity = Math.Clamp((_curB - 18) / 16.0, 0, 1);
-            Bubble.IsHitTestVisible = _curB >= 20;
-            Bubble.Visibility = Visibility.Visible;
-        }
-        else
-        {
-            Bubble.Visibility = Visibility.Collapsed;
-            Bubble.IsHitTestVisible = false;
-        }
+        Canvas.SetLeft(Island, center - _curW / 2);
+        Island.Width = _curW;
+        Island.Height = _curH;
 
         UpdateRegion();
     }
@@ -581,7 +615,7 @@ public partial class IslandWindow : Window
         double scaleX = target?.TransformToDevice.M11 ?? 1.0;
         double scaleY = target?.TransformToDevice.M22 ?? 1.0;
 
-        var key = (_curW, _curH, _curB, scaleX, scaleY);
+        var key = (_curW, _curH, scaleX, scaleY);
         if (!force && _lastRegionKey == key) return;
         _lastRegionKey = key;
 
@@ -599,7 +633,7 @@ public partial class IslandWindow : Window
         Refresh();
     }
 
-    // Büyürken ada yer değiştirir (yanındaki baloncuk kalkar, ada ortalanır) ve pencere bölgesi fareyi bir an dışarıda
+    // Büyürken pencere bölgesi fareyi bir an dışarıda
     // bırakabilir; hemen küçülmek kenara yakın noktalarda büyü-küçül döngüsüne yol açıyordu. Ayrılmak için fare
     // adanın şimdiki ve hedef alanından (biraz payla) 120 ms boyunca dışarıda kalmalı.
     void Island_MouseLeave(object sender, MouseEventArgs e)
@@ -611,7 +645,7 @@ public partial class IslandWindow : Window
 
     void CheckLeave()
     {
-        if (!_hovered || Island.IsMouseOver || Bubble.IsMouseOver) { _leaveCheck.Stop(); _outsideSince = null; return; }
+        if (!_hovered || Island.IsMouseOver) { _leaveCheck.Stop(); _outsideSince = null; return; }
         if (CursorInHoverZone()) { _outsideSince = null; return; }
         var now = DateTime.UtcNow;
         _outsideSince ??= now;
@@ -626,13 +660,8 @@ public partial class IslandWindow : Window
     {
         if (_hwnd == IntPtr.Zero || !GetCursorPos(out var p)) return false;
         var cursor = PointFromScreen(new Point(p.X, p.Y));
-        var current = new Rect(Canvas.GetLeft(Island), Canvas.GetTop(Island), Island.Width, Island.Height);
-        double top = TopMargin * Math.Clamp((_targetH - 6.0) / 10.0, 0.0, 1.0);
-        var target = Metaball.ComputeLayout(Width, top, _targetW, _targetH, MaxRadius,
-            _targetB, IslandLayout.BubbleSize, IslandLayout.BubbleGap);
-        var zone = Rect.Union(current, new Rect(target.PillX, target.PillY, target.PillWidth, target.PillHeight));
-        // Fare adadan yanındaki baloncuğa geçerken ada küçülmesin.
-        if (_targetB > 0) zone.Union(new Rect(Canvas.GetLeft(Bubble), Canvas.GetTop(Bubble), Bubble.Width, Bubble.Height));
+        double w = Math.Max(_curW, _targetW), h = Math.Max(_curH, _targetH);
+        var zone = new Rect((Width - w) / 2, 0, w, h);
         zone.Inflate(6, 6);
         return zone.Contains(cursor);
     }
@@ -650,29 +679,6 @@ public partial class IslandWindow : Window
             e.Handled = true;
             return;
         }
-        if (_view.Kind == IslandViewKind.Ai && _view.Ai is { } ai)
-        {
-            AiActivated?.Invoke(ai);
-            e.Handled = true;
-        }
-    }
-
-    void Bubble_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
-    {
-        if (_view.Secondary is not { } sec) return;
-        if (sec.Ai is { } ai)
-        {
-            // Müzik öndeyse yapay zeka baloncuğu yer değiştirir; yoksa o kaynağın penceresini açar.
-            if (_view.Kind == IslandViewKind.Media) { Machine.BringAiToFront(DateTime.UtcNow); Refresh(); }
-            else AiActivated?.Invoke(ai);
-            e.Handled = true;
-        }
-        else if (sec.Media != null)
-        {
-            Machine.BringMediaToFront(DateTime.UtcNow);
-            Refresh();
-            e.Handled = true;
-        }
     }
 
     static bool IsInsideButton(DependencyObject? source)
@@ -687,7 +693,4 @@ public partial class IslandWindow : Window
         return false;
     }
 
-    void PlayPause_Click(object sender, RoutedEventArgs e) => PlayPauseRequested?.Invoke();
-    void Next_Click(object sender, RoutedEventArgs e) => NextRequested?.Invoke();
-    void Previous_Click(object sender, RoutedEventArgs e) => PreviousRequested?.Invoke();
 }

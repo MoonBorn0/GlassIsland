@@ -15,16 +15,15 @@ Windows'un görev çubuğunun yerini alan, koyu cam görünümlü, akıcı anima
 </div>
 
 <p align="center"><img src="docs/images/dock.jpg" width="900" alt="GlassIsland dock"></p>
-<p align="center"><img src="docs/images/kenar-cubugu.jpg" width="320" alt="Yapay zekâ limitleri kenar çubuğu"></p>
 
 ## ✨ Öne çıkanlar
 
 | | |
 |---|---|
-| 🏝️ **Dinamik Ada** | Ekranın üst ortasında; çalan müziği (kapak, kontroller), ses/parlaklık, pil ve yapay zekâ asistanlarının durumunu gösterir. Fareyle üstüne gelince büyür. |
+| 🏝️ **Dinamik Ada** | Ekranın üst kenarına yapışık bir çentik: boştayken pil ve saat, bir şey olunca müzik, ses/parlaklık ya da yapay zekâ durumu. Fareyle üstüne gelince müzik, kontrol merkezi ve yapay zekâ sayfaları açılır. |
 | 🧊 **Cam Dock** | Windows görev çubuğunun yerini alır. Her monitörde ayrı çalışır, alta gelince ince bir tutamaçtan açılır, pencere önizlemesi ve sürükle-bırak sıralama vardır. |
 | 🖱️ **Uygulamaların kendi menüleri** | Sağ tıkta uygulamanın atlama listesi: Chrome → *Yeni Gizli pencere*, son kapatılanlar; Not Defteri → son dosyalar; Terminal → profiller. |
-| 🤖 **Yapay zekâ kontrol merkezi** | Claude Code, Codex ve Gemini (Antigravity) çalışırken / onay beklerken / bitince adada görünür. Kenar çubuğunda kullanım limitleri halkalarla izlenir, limit dolmadan uyarı gelir. |
+| 🤖 **Yapay zekâ kontrol merkezi** | Claude Code, Codex ve Gemini (Antigravity) çalışırken / onay beklerken / bitince adada görünür. Adanın yapay zekâ sayfasında kalan kullanım limitleri halkalarla izlenir, limit dolmadan uyarı gelir. |
 | ⚡ **Başlatıcı (Ctrl+Space)** | Uygulama ve pencere arama, sık kullanılanlar, canlı CPU/RAM ve medya kartları. |
 | 🔕 **Rahatsız Etmeyin** | Windows'un kendi modunu açıp kapatır; bu modun susturamadığı uygulamaların (Claude, Codex) sesini de kısar. |
 | 🛎️ **Hızlı ayarlar ve tepsi** | Ses, ağ, pil, sistem tepsisi uygulamaları, takvim ve bildirimler dock'tan. |
@@ -75,7 +74,7 @@ dotnet build src/GlassIsland.App -c Release  # Windows uygulaması
 | Şarj takıldı / çıkarıldı | 3 saniye pil yüzdesi. |
 | Limit dolmak üzere | Hangi aracın limitinin dolduğunu gösteren uyarı. |
 
-Öncelik sırası: ses/parlaklık → pil → yapay zekâ → müzik. Müzik ve çalışan yapay zekâ yeni bir olayda 5 saniye görünür, sonra ada ince bir sekmeye çekilir; fareyle üstüne gelince açılır. Ada ve kenar çubuğu tam ekran uygulamalarda da üstte kalır (ekranı tek başına kullanan "exclusive" oyunlar hariç).
+Öncelik sırası: ses/parlaklık → pil → yapay zekâ → müzik. Müzik ve çalışan yapay zekâ yeni bir olayda 5 saniye görünür, sonra ada pil ve saate döner. Fareyle üstüne gelince sayfalı panel açılır; sayfalar tekerlekle ya da alttaki simgelerle değişir. Ada tam ekran uygulamalarda da üstte kalır (ekranı tek başına kullanan "exclusive" oyunlar hariç); boştaki ada orada ince bir çizgiye iner.
 </details>
 
 <details>
@@ -92,9 +91,9 @@ dotnet build src/GlassIsland.App -c Release  # Windows uygulaması
 </details>
 
 <details>
-<summary><b>Kenar çubuğu ve limitler</b></summary>
+<summary><b>Yapay zekâ limitleri</b></summary>
 
-Fareyi ekranın sağ kenarına götürünce kenar çubuğu açılır; yapay zekâ araçlarının limitleri ve token kullanımı burada görünür. Sabitleme düğmesiyle açık tutulabilir. **Token maliyetleri** tablosundaki tutarlar API fiyatlarıyla hesaplanan tahminlerdir.
+Fareyle adanın üstüne gelip yapay zekâ sayfasını açınca her aracın durumu, 5 saatlik ve haftalık limitinden kalan yüzde ve sıfırlanmasına kalan süre görünür. Üstteki **Bugün / 7 gün / 30 gün** seçenekleri token sayısını ve Claude için API fiyatlarıyla hesaplanan tahmini maliyeti gösterir.
 
 - **Gemini (Antigravity):** 5 dakikada bir `agy usage --output-format json` (5 saatlik ve haftalık kota).
 - **Codex:** oturum kayıtlarından otomatik.

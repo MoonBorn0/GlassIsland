@@ -1,0 +1,140 @@
+<UserControl x:Class="GlassIsland.App.Notch.MediaPage" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Width="428" Height="128"
+             Background="Transparent"
+             UseLayoutRounding="True">
+    <Grid>
+        <!-- Müzik yokken gösterilen metin -->
+        <TextBlock x:Name="EmptyText"
+                   Text="Çalan bir şey yok"
+                   FontSize="13.5"
+                   Opacity="0.6"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"/>
+
+        <!-- Çalan medya görünümü -->
+        <Grid x:Name="PlayerGrid" Margin="10,4,12,4" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="112"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Solda dönen plak (112 px) -->
+            <Grid Grid.Column="0" Width="112" Height="112" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <!-- Dönen katman: plak, oluk halkaları ve ortadaki albüm kapağı -->
+                <Grid x:Name="VinylDisc" Width="112" Height="112" RenderTransformOrigin="0.5,0.5">
+                    <Grid.RenderTransform>
+                        <RotateTransform x:Name="DiscRotate" Angle="0"/>
+                    </Grid.RenderTransform>
+
+                    <!-- Koyu plak gövdesi -->
+                    <Ellipse Width="112" Height="112" Stroke="#2A808080" StrokeThickness="1">
+                        <Ellipse.Fill>
+                            <RadialGradientBrush>
+                                <GradientStop Color="#FF22242B" Offset="0.0"/>
+                                <GradientStop Color="#FF16171C" Offset="0.65"/>
+                                <GradientStop Color="#FF111216" Offset="1.0"/>
+                            </RadialGradientBrush>
+                        </Ellipse.Fill>
+                    </Ellipse>
+
+                    <!-- İnce plak oluk halkaları -->
+                    <Ellipse Width="104" Height="104" Stroke="#16FFFFFF" StrokeThickness="0.7" IsHitTestVisible="False"/>
+                    <Ellipse Width="96" Height="96" Stroke="#12FFFFFF" StrokeThickness="0.7" IsHitTestVisible="False"/>
+                    <Ellipse Width="88" Height="88" Stroke="#16FFFFFF" StrokeThickness="0.7" IsHitTestVisible="False"/>
+                    <Ellipse Width="80" Height="80" Stroke="#12FFFFFF" StrokeThickness="0.7" IsHitTestVisible="False"/>
+                    <Ellipse Width="72" Height="72" Stroke="#16FFFFFF" StrokeThickness="0.7" IsHitTestVisible="False"/>
+
+                    <!-- Ortada yuvarlak albüm kapağı -->
+                    <Grid Width="58" Height="58" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Ellipse Fill="#22808080" Stroke="#28FFFFFF" StrokeThickness="1"/>
+                        <TextBlock x:Name="ArtFallbackIcon"
+                                   FontFamily="{StaticResource IconFont}"
+                                   Text="&#xE8D6;"
+                                   FontSize="20"
+                                   Foreground="#99A0A8B8"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"/>
+                        <Ellipse x:Name="ArtEllipse"/>
+                    </Grid>
+                </Grid>
+
+                <!-- Sabit ince yansıma yayları ve orta delik -->
+                <Path Data="M 78.9,23.2 A 40,40 0 0 1 94.6,45.6 M 33.1,88.8 A 40,40 0 0 1 17.4,66.4"
+                      Stroke="#1EFFFFFF" StrokeThickness="1" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      IsHitTestVisible="False"/>
+                <Path Data="M 79.0,16.2 A 46,46 0 0 1 97.7,36.6 M 33.0,95.8 A 46,46 0 0 1 14.3,75.4"
+                      Stroke="#14FFFFFF" StrokeThickness="0.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      IsHitTestVisible="False"/>
+                <Ellipse Width="10" Height="10" Fill="#FF101115" Stroke="#38FFFFFF" StrokeThickness="0.8"
+                         HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+            </Grid>
+
+            <!-- Sağda bilgi, ilerleme çizgisi ve oynatma düğmeleri -->
+            <Grid Grid.Column="1" Margin="14,6,0,2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <TextBlock x:Name="TitleText" Grid.Row="0"
+                           FontSize="15" FontWeight="SemiBold"
+                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+
+                <TextBlock x:Name="ArtistText" Grid.Row="1" Margin="0,1,0,0"
+                           FontSize="12.5" Opacity="0.6"
+                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+
+                <!-- Geçen süre - ilerleme çizgisi - kalan süre -->
+                <Grid x:Name="TimelineRow" Grid.Row="2" Margin="0,8,0,0" Height="20" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock x:Name="ElapsedText" Grid.Column="0"
+                               FontSize="11" Opacity="0.6" VerticalAlignment="Center" MinWidth="28"/>
+
+                    <Grid x:Name="SeekTrack" Grid.Column="1" Margin="8,0" Height="20"
+                          Background="Transparent" Cursor="Hand"
+                          MouseLeftButtonDown="SeekTrack_MouseLeftButtonDown"
+                          SizeChanged="SeekTrack_SizeChanged">
+                        <Border Height="3.5" CornerRadius="1.75" Background="#33808080"
+                                VerticalAlignment="Center" IsHitTestVisible="False"/>
+                        <Border x:Name="ProgressFill" Height="3.5" CornerRadius="1.75"
+                                HorizontalAlignment="Left" Width="0" VerticalAlignment="Center"
+                                Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                IsHitTestVisible="False"/>
+                        <Ellipse x:Name="ProgressThumb" Width="9" Height="9"
+                                 HorizontalAlignment="Left" VerticalAlignment="Center"
+                                 Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                 IsHitTestVisible="False">
+                            <Ellipse.RenderTransform>
+                                <TranslateTransform x:Name="ThumbOffset"/>
+                            </Ellipse.RenderTransform>
+                        </Ellipse>
+                    </Grid>
+
+                    <TextBlock x:Name="RemainingText" Grid.Column="2"
+                               FontSize="11" Opacity="0.6" VerticalAlignment="Center"
+                               HorizontalAlignment="Right" MinWidth="34"/>
+                </Grid>
+
+                <!-- Önceki / oynat-duraklat / sonraki -->
+                <StackPanel Grid.Row="3" Orientation="Horizontal"
+                            HorizontalAlignment="Center" VerticalAlignment="Bottom">
+                    <Button Style="{StaticResource GlyphButton}" Content="&#xE892;"
+                            Focusable="False" Click="Previous_Click" ToolTip="Önceki"/>
+                    <Button x:Name="PlayPauseButton" Style="{StaticResource GlyphButton}" Content="&#xE768;"
+                            FontSize="19" Margin="8,0" Focusable="False" Click="PlayPause_Click" ToolTip="Oynat / Duraklat"/>
+                    <Button Style="{StaticResource GlyphButton}" Content="&#xE893;"
+                            Focusable="False" Click="Next_Click" ToolTip="Sonraki"/>
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

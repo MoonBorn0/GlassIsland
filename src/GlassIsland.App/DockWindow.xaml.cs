@@ -39,7 +39,7 @@ public partial class DockWindow : Window
     DispatcherTimer? _hoverBandOff;
 
     // Otomatik gizleme: 0 = ekranın altına kaymış (tıklanmaz), 1 = görünür.
-    // Gizliyken alt kenarda ortada duran ince cam tutamak (kenar çubuğunun kapalı sekmesi gibi); açılırken dock'a dönüşür.
+    // Gizliyken alt kenarda ortada duran ince cam tutamak; açılırken dock'a dönüşür.
     const double HandleWidth = 56.0, HandleHeight = 6.0;
     double _sheenBase = 1.0;
     static readonly TimeSpan HideDelay = TimeSpan.FromMilliseconds(650);
@@ -50,7 +50,7 @@ public partial class DockWindow : Window
     static readonly Duration PressAnimDuration = new(TimeSpan.FromMilliseconds(70));
     static readonly CubicEase EaseOut = FrozenEase();
 
-    // Kenar çubuğu ve başlatıcı ile aynı koyu / açık cam paleti
+    // Başlatıcı ile aynı koyu / açık cam paleti
     static readonly SolidColorBrush DarkAcrylicFill = Frozen(Color.FromArgb(0xD8, 0x0E, 0x0F, 0x14));
     static readonly SolidColorBrush DarkOpaqueFill = Frozen(Color.FromArgb(0xFF, 0x0E, 0x0F, 0x14));
     static readonly SolidColorBrush LightAcrylicFill = Frozen(Color.FromArgb(0xD0, 0xF4, 0xF6, 0xFA));
@@ -1147,7 +1147,7 @@ public partial class DockWindow : Window
         if (now == _lastFrame) return;
         _lastFrame = now;
 
-        // Kenar çubuğu ve ada ile aynı kare hızından bağımsız kritik sönümlü yay yumuşatması.
+        // Ada ile aynı kare hızından bağımsız kritik sönümlü yay yumuşatması.
         double k = 1 - Math.Pow(1 - 0.22, dt * 60);
         _curWidth += (_targetWidth - _curWidth) * k;
 
@@ -1177,7 +1177,7 @@ public partial class DockWindow : Window
         var layout = DockGeometry.ComputeLayout(canvasW, canvasH, _curWidth);
         _dockBounds = new Rect(layout.DockX, layout.DockY, layout.DockWidth, layout.DockHeight);
 
-        // Kenar çubuğuyla aynı açılma: tutamak hem genişler hem uzar, cam koyulaşır, içerik sonradan belirir.
+        // Açılma: tutamak hem genişler hem uzar, cam koyulaşır, içerik sonradan belirir.
         double t = _reveal;
         double shapeW = HandleWidth + (layout.DockWidth - HandleWidth) * t;
         double shapeH = HandleHeight + (layout.DockHeight - HandleHeight) * t;

@@ -29,7 +29,6 @@ internal sealed class TrayIcon : IDisposable
         menu.Items.Add("Başlatıcıyı aç (Ctrl+Space)", null, (_, _) => toggleLauncher());
         menu.Items.Add(Toggle("Cam efekti (yarı saydam)", () => _settings.Acrylic, v => _settings.Acrylic = v));
         menu.Items.Add(Toggle("Açık renk cam", () => _settings.LightGlass, v => _settings.LightGlass = v));
-        menu.Items.Add(Toggle("Token çubuğunu sabitle", () => _settings.SidebarPinned, v => _settings.SidebarPinned = v));
         menu.Items.Add(Toggle("Görev çubuğunu cam yap", () => _settings.TaskbarTint, v => _settings.TaskbarTint = v));
         menu.Items.Add(Toggle("Dock (Windows görev çubuğu otomatik gizlenir)", () => _settings.Dock, v =>
         {

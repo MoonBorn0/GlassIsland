@@ -2,24 +2,37 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:GlassIsland.App"
-        Title="GlassIsland" Width="400" Height="128"
+        xmlns:notch="clr-namespace:GlassIsland.App.Notch"
+        Title="GlassIsland" Width="500" Height="200"
         WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="False"
         Background="Transparent" Topmost="True" ShowInTaskbar="False" ShowActivated="False"
         Foreground="#F5F7FF" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
     <Canvas x:Name="RootCanvas">
-        <!-- Tekleşik ada + baloncuk (metaball) cam katmanları: dolgu, üst parlama, kenar ışığı ve boş ince çizgi -->
+        <!-- Çentik cam katmanları: dolgu ve kenar ışığı -->
         <Path x:Name="ShapeFill" Fill="#D80E0F14" IsHitTestVisible="False"/>
-        <Path x:Name="ShapeSheen" Fill="{StaticResource GlassSheenBrush}" IsHitTestVisible="False"/>
         <Path x:Name="ShapeRim" Stroke="{StaticResource GlassRimBrush}" StrokeThickness="2" IsHitTestVisible="False"/>
-        <Path x:Name="HairlineFill" Fill="{StaticResource HairlineDarkBrush}" IsHitTestVisible="False" Visibility="Collapsed"/>
 
-        <Grid x:Name="Island" Canvas.Left="162" Canvas.Top="4"
-              Width="36" Height="6" Background="Transparent"
+        <Grid x:Name="Island" Canvas.Left="175" Canvas.Top="0"
+              Width="150" Height="32" Background="Transparent"
               MouseEnter="Island_MouseEnter" MouseLeave="Island_MouseLeave"
               MouseLeftButtonUp="Island_MouseLeftButtonUp">
 
             <Grid x:Name="Body" Margin="8,0" ClipToBounds="True">
+
+                <!-- Boşta: pil ve saat -->
+                <DockPanel x:Name="IdlePanel" Visibility="Collapsed" Height="32" VerticalAlignment="Top" LastChildFill="False" Margin="6,0">
+                    <StackPanel x:Name="IdleBattery" DockPanel.Dock="Left" Orientation="Horizontal">
+                        <Grid Width="14" Height="14" VerticalAlignment="Center">
+                            <Ellipse Stroke="#40808080" StrokeThickness="2"/>
+                            <Path x:Name="IdleBatteryArc" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                            <TextBlock x:Name="IdleBolt" FontFamily="{StaticResource IconFont}" Text="&#xE945;" FontSize="7"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                        <TextBlock x:Name="IdleBatteryText" Margin="6,0,0,0" FontSize="12" Opacity="0.8" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock x:Name="IdleClock" DockPanel.Dock="Right" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                </DockPanel>
 
                 <!-- Müzik: küçük -->
                 <Grid x:Name="MediaCompact" Visibility="Collapsed" Height="40" VerticalAlignment="Top">
@@ -45,41 +58,41 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- Müzik: genişletilmiş (fare üstündeyken) -->
-                <Grid x:Name="MediaExpanded" Visibility="Collapsed" Margin="4,12,4,8">
+                <!-- Fare üstündeyken açılan sayfalı panel -->
+                <Grid x:Name="PagesPanel" Visibility="Collapsed" Width="444" Height="196" Background="Transparent"
+                      HorizontalAlignment="Center" VerticalAlignment="Top" MouseWheel="Pages_MouseWheel">
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="34"/>
+                        <RowDefinition Height="128"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <Border Width="52" Height="52" CornerRadius="12" Background="#30FFFFFF">
-                        <Grid>
-                            <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE8D6;" FontSize="20"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.8"/>
-                            <Border x:Name="ArtLarge" CornerRadius="12"/>
-                        </Grid>
-                    </Border>
-                    <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                        <TextBlock x:Name="MediaTitleLarge" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock x:Name="MediaArtist" Opacity="0.7" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
-                    </StackPanel>
-                    <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Bottom">
-                        <Button Style="{StaticResource GlyphButton}" Content="&#xE892;" Click="Previous_Click" ToolTip="Önceki"/>
-                        <Button x:Name="PlayPauseButton" Style="{StaticResource GlyphButton}" Content="&#xE768;" FontSize="20" Click="PlayPause_Click" ToolTip="Oynat / Duraklat"/>
-                        <Button Style="{StaticResource GlyphButton}" Content="&#xE893;" Click="Next_Click" ToolTip="Sonraki"/>
+                    <Grid Margin="12,4,12,0">
+                        <TextBlock x:Name="PageTitle" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="PanelDate" FontSize="12" Opacity="0.7" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <!-- Yapay zekâ sayfasında tarihin yerine: kalan limit ya da dönemin token ve maliyeti -->
+                        <StackPanel x:Name="PeriodTabs" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                            <Button Style="{StaticResource GlyphButton}" FontFamily="Segoe UI" FontSize="11.5" Height="22" Width="44" Content="Limit" Click="PeriodTab_Click"/>
+                            <Button Style="{StaticResource GlyphButton}" FontFamily="Segoe UI" FontSize="11.5" Height="22" Width="50" Content="Bugün" Click="PeriodTab_Click"/>
+                            <Button Style="{StaticResource GlyphButton}" FontFamily="Segoe UI" FontSize="11.5" Height="22" Width="48" Content="7 gün" Click="PeriodTab_Click"/>
+                            <Button Style="{StaticResource GlyphButton}" FontFamily="Segoe UI" FontSize="11.5" Height="22" Width="54" Content="30 gün" Click="PeriodTab_Click"/>
+                        </StackPanel>
+                        <TextBlock x:Name="PanelClock" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    </Grid>
+                    <Grid x:Name="PageHost" Grid.Row="1" Width="428" ClipToBounds="True">
+                        <Grid.RenderTransform><TranslateTransform x:Name="PageSlide"/></Grid.RenderTransform>
+                        <notch:MediaPage x:Name="MediaPage" Visibility="Collapsed"/>
+                        <notch:ControlPage x:Name="ControlPage" Visibility="Collapsed"/>
+                        <notch:AiPage x:Name="AiPage" Visibility="Collapsed"/>
+                    </Grid>
+                    <StackPanel x:Name="PageTabs" Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE8D6;" Click="PageTab_Click" ToolTip="Müzik"/>
+                        <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE9E9;" Click="PageTab_Click" ToolTip="Kontrol merkezi"/>
+                        <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE99A;" Click="PageTab_Click" ToolTip="Yapay zekâ"/>
                     </StackPanel>
                 </Grid>
 
                 <!-- Yapay zeka durumu -->
-                <Grid x:Name="AiPanel" Visibility="Collapsed">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="40"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
-                    <Grid>
+                <Grid x:Name="AiPanel" Visibility="Collapsed" Height="40" VerticalAlignment="Top">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
@@ -101,12 +114,6 @@
                             <TextBlock x:Name="AiTokens" VerticalAlignment="Center"
                                        Foreground="#C9B5FF" FontWeight="SemiBold"/>
                         </StackPanel>
-                    </Grid>
-                    <StackPanel Grid.Row="1" Margin="36,0,6,6">
-                        <TextBlock x:Name="AiDetails" Opacity="0.7" TextWrapping="Wrap"/>
-                        <TextBlock x:Name="AiLimitSummary" Opacity="0.6" FontSize="11.5" Margin="0,2,0,0"
-                                   TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
-                    </StackPanel>
                 </Grid>
 
                 <!-- Ses / parlaklık -->
@@ -155,28 +162,24 @@
                     <TextBlock x:Name="LimitAlertText" Grid.Column="1" Margin="8,0,6,0" VerticalAlignment="Center"
                                FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                 </Grid>
-            </Grid>
-        </Grid>
 
-        <!-- İkinci etkinlik baloncuğunun içeriği (arka planı yukarıdaki birleşik şekilden gelir) -->
-        <Grid x:Name="Bubble" Canvas.Left="250" Canvas.Top="4"
-              Width="0" Height="0" Background="Transparent" Visibility="Collapsed"
-              MouseLeftButtonUp="Bubble_MouseLeftButtonUp">
-            <Grid x:Name="BubbleBody" ClipToBounds="True">
-                <Border x:Name="BubbleMedia" Visibility="Collapsed" Width="28" Height="28" CornerRadius="14" Background="#30FFFFFF">
-                    <Grid>
-                        <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE8D6;" FontSize="13"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.8"/>
-                        <Border x:Name="ArtBubble" CornerRadius="14"/>
+                <!-- İkinci etkinlik: kapalı çentiğin sağ ucunda -->
+                <Grid x:Name="Bubble" Visibility="Collapsed" Width="28" Height="40" HorizontalAlignment="Right" VerticalAlignment="Top">
+                    <Border x:Name="BubbleMedia" Visibility="Collapsed" Width="28" Height="28" CornerRadius="14" Background="#30FFFFFF">
+                        <Grid>
+                            <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE8D6;" FontSize="13"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.8"/>
+                            <Border x:Name="ArtBubble" CornerRadius="14"/>
+                        </Grid>
+                    </Border>
+                    <Grid x:Name="BubbleAi" Visibility="Collapsed" Width="26" Height="26">
+                        <Ellipse x:Name="BubbleAiSpinner" Width="16" Height="16" Stroke="#B48CFF" StrokeThickness="2.2"
+                                 StrokeDashArray="5 3" StrokeDashCap="Round" RenderTransformOrigin="0.5,0.5">
+                            <Ellipse.RenderTransform><RotateTransform x:Name="BubbleSpinnerRotate"/></Ellipse.RenderTransform>
+                        </Ellipse>
+                        <TextBlock x:Name="BubbleAiIcon" FontFamily="{StaticResource IconFont}" Text="&#xE7BA;" FontSize="15"
+                                   Foreground="#FFB547" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
                     </Grid>
-                </Border>
-                <Grid x:Name="BubbleAi" Visibility="Collapsed" Width="26" Height="26">
-                    <Ellipse x:Name="BubbleAiSpinner" Width="16" Height="16" Stroke="#B48CFF" StrokeThickness="2.2"
-                             StrokeDashArray="5 3" StrokeDashCap="Round" RenderTransformOrigin="0.5,0.5">
-                        <Ellipse.RenderTransform><RotateTransform x:Name="BubbleSpinnerRotate"/></Ellipse.RenderTransform>
-                    </Ellipse>
-                    <TextBlock x:Name="BubbleAiIcon" FontFamily="{StaticResource IconFont}" Text="&#xE7BA;" FontSize="15"
-                               Foreground="#FFB547" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
                 </Grid>
             </Grid>
         </Grid>

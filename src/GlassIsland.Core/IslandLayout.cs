@@ -2,9 +2,6 @@ namespace GlassIsland.Core;
 
 public static class IslandLayout
 {
-    public const double BubbleSize = 40;
-    public const double BubbleGap = 8;
-
     public static bool CoversMonitor(
         (int Left, int Top, int Right, int Bottom) window,
         (int Left, int Top, int Right, int Bottom) monitor) =>
@@ -12,15 +9,36 @@ public static class IslandLayout
         window.Left <= monitor.Left && window.Top <= monitor.Top &&
         window.Right >= monitor.Right && window.Bottom >= monitor.Bottom;
 
-    public static double BubbleWidthFor(IslandSecondary? secondary) =>
-        secondary?.Ai != null || secondary?.Media != null ? BubbleSize : 0;
+    /// <summary>Üstüne gelince açılan sayfalı panel.</summary>
+    public const double PanelWidth = 460, PanelHeight = 196;
+    /// <summary>Kapalı görünümde ikinci etkinliğin (müzik ya da başka bir yapay zeka) sağda kapladığı yer.</summary>
+    public const double SecondaryWidth = 34;
 
-    public static (double Width, double Height) SizeFor(IslandViewKind kind, bool hovered) => kind switch
+    /// <summary>Fare üstündeyken panel açılır; limit uyarısı tıklanıp kapatılana kadar kendi görünümünde kalır.</summary>
+    public static bool IsPanelOpen(IslandViewKind kind, bool hovered) => hovered && kind != IslandViewKind.LimitAlert;
+
+    /// <summary>Çentiğin boyu. Tam ekran bir uygulama öndeyken boştaki çentik ince bir çizgiye iner (film ve oyunu kapatmasın).</summary>
+    public static (double Width, double Height) SizeFor(IslandView view, bool hovered, bool fullscreen)
     {
-        IslandViewKind.Media => hovered ? (340, 120) : (300, 40),
-        IslandViewKind.Ai => hovered ? (340, 80) : (300, 40),
-        IslandViewKind.Level => (300, 40),
-        IslandViewKind.Battery => (220, 40),
-        _ => (56, 6),
+        if (IsPanelOpen(view.Kind, hovered)) return (PanelWidth, PanelHeight);
+        double extra = view.Secondary != null ? SecondaryWidth : 0;
+        return view.Kind switch
+        {
+            IslandViewKind.Media or IslandViewKind.Ai => (300 + extra, 40),
+            IslandViewKind.Level => (300, 40),
+            IslandViewKind.Battery => (220, 40),
+            IslandViewKind.LimitAlert => (340, 40),
+            _ => fullscreen ? (56, 6) : (150, 32),
+        };
+    }
+
+    /// <summary>Panel açılırken hangi sayfa gelsin: çalan müzik ya da yapay zeka varsa onunki, yoksa son bakılan.</summary>
+    public static IslandPage PageFor(IslandViewKind kind, IslandPage last) => kind switch
+    {
+        IslandViewKind.Media => IslandPage.Media,
+        IslandViewKind.Ai => IslandPage.Ai,
+        _ => last,
     };
 }
+
+public enum IslandPage { Media, Controls, Ai }

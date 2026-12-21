@@ -31,10 +31,6 @@ internal static class Glass
     [return: MarshalAs(UnmanagedType.Bool)]
     static extern bool DeleteObject(IntPtr hObject);
 
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    static extern bool GetCursorPos(out POINT lpPoint);
-
     // Yalnızca UI iş parçacığından çağrılır; animasyon karelerinde gereksiz dizi tahsisini önler.
     static POINT[] s_points = new POINT[256];
 
@@ -119,19 +115,6 @@ internal static class Glass
         if (count == s_points.Length)
             Array.Resize(ref s_points, s_points.Length * 2);
         s_points[count++] = new POINT { X = x, Y = y };
-    }
-
-    /// <summary>Farenin ekran koordinatlarını (fiziksel piksel) döndürür.</summary>
-    public static bool TryGetCursorPos(out int x, out int y)
-    {
-        if (GetCursorPos(out var pt))
-        {
-            x = pt.X;
-            y = pt.Y;
-            return true;
-        }
-        x = y = 0;
-        return false;
     }
 
     /// <summary>Pencereyi yuvarlak köşeli bir dikdörtgene kırpar (piksel cinsinden). Dışarısı tıklamayı geçirir.</summary>

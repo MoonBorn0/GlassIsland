@@ -76,24 +76,33 @@ public class IslandStateMachineTests
     }
 
     [Theory]
-    [InlineData(IslandViewKind.Idle, false, 56, 6)]
-    [InlineData(IslandViewKind.Idle, true, 56, 6)]
-    [InlineData(IslandViewKind.Media, false, 300, 40)]
-    [InlineData(IslandViewKind.Media, true, 340, 120)]
-    [InlineData(IslandViewKind.Ai, false, 300, 40)]
-    [InlineData(IslandViewKind.Ai, true, 340, 80)]
-    [InlineData(IslandViewKind.Level, true, 300, 40)]
-    [InlineData(IslandViewKind.Battery, false, 220, 40)]
-    public void Layout_SizeTable(IslandViewKind kind, bool hovered, double w, double h) =>
-        Assert.Equal((w, h), IslandLayout.SizeFor(kind, hovered));
+    [InlineData(IslandViewKind.Idle, false, false, 150, 32)]
+    [InlineData(IslandViewKind.Idle, false, true, 56, 6)]
+    [InlineData(IslandViewKind.Idle, true, true, 460, 196)]
+    [InlineData(IslandViewKind.Media, false, false, 300, 40)]
+    [InlineData(IslandViewKind.Media, false, true, 300, 40)]
+    [InlineData(IslandViewKind.Ai, true, false, 460, 196)]
+    [InlineData(IslandViewKind.Level, false, false, 300, 40)]
+    [InlineData(IslandViewKind.Level, true, false, 460, 196)]
+    [InlineData(IslandViewKind.Battery, false, false, 220, 40)]
+    [InlineData(IslandViewKind.LimitAlert, true, false, 340, 40)]
+    public void Layout_SizeTable(IslandViewKind kind, bool hovered, bool fullscreen, double w, double h) =>
+        Assert.Equal((w, h), IslandLayout.SizeFor(new IslandView(kind), hovered, fullscreen));
 
     [Fact]
-    public void Layout_BubbleWidthFor_MatchesSecondaryKind()
+    public void Layout_SecondaryWidensOnlyClosedNotch()
     {
-        Assert.Equal(0, IslandLayout.BubbleWidthFor(null));
-        Assert.Equal(40, IslandLayout.BubbleWidthFor(new IslandSecondary(Media: new MediaInfo("a", "b", true))));
-        Assert.Equal(40, IslandLayout.BubbleWidthFor(new IslandSecondary(Ai: Ai(AiState.Running, T0))));
+        var view = new IslandView(IslandViewKind.Ai, Secondary: new IslandSecondary(Media: new MediaInfo("a", "b", true)));
+        Assert.Equal((334.0, 40.0), IslandLayout.SizeFor(view, false, false));
+        Assert.Equal((460.0, 196.0), IslandLayout.SizeFor(view, true, false));
     }
+
+    [Theory]
+    [InlineData(IslandViewKind.Media, IslandPage.Ai, IslandPage.Media)]
+    [InlineData(IslandViewKind.Ai, IslandPage.Media, IslandPage.Ai)]
+    [InlineData(IslandViewKind.Idle, IslandPage.Controls, IslandPage.Controls)]
+    public void Layout_PanelOpensOnRelevantPage(IslandViewKind kind, IslandPage last, IslandPage expected) =>
+        Assert.Equal(expected, IslandLayout.PageFor(kind, last));
 
     [Theory]
     [InlineData(0, 0, 1920, 1080, true)]
@@ -117,7 +126,7 @@ public class IslandStateMachineTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void Media_KeepsSidebarDataWithoutSecondary(bool playing)
+    public void Media_KeepsLimitsAndUsageWithoutSecondary(bool playing)
     {
         var m = new IslandStateMachine();
         m.SetMedia(new MediaInfo("Video", "Kanal", playing));

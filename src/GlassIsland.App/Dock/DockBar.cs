@@ -208,7 +208,7 @@ internal sealed class DockBar : IDisposable
         return 0;
     }
 
-    // The sidebar may be on another monitor. Check the dock's own monitor.
+    // The island may be on another monitor. Check the dock's own monitor.
     void UpdateFullscreen()
     {
         var foreground = Win32.GetForegroundWindow();

@@ -111,8 +111,14 @@ internal partial class DockFlyout : Popup
     void ToggleDnd(object sender, RoutedEventArgs e)
     {
         bool next = Dnd.IsChecked == true;
-        WindowsFocusAssist.TrySetEnabled(next);
         SetDndVisual(next);
+        SetDoNotDisturb(next);
+    }
+
+    /// <summary>Windows'un ve adanın Rahatsız Etmeyin modunu birlikte değiştirir.</summary>
+    internal static void SetDoNotDisturb(bool next)
+    {
+        WindowsFocusAssist.TrySetEnabled(next);
         if (GetSettings?.Invoke() is { } settings)
         {
             settings.DoNotDisturb = next;

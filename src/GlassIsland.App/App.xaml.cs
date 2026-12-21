@@ -15,7 +15,6 @@ public partial class App : System.Windows.Application
     Mutex? _single;
     TrayIcon? _tray;
     IslandWindow? _window;
-    SidebarWindow? _sidebar;
     LauncherWindow? _launcher;
     DockWindow? _dock;
     Dock.StartPanel? _start;
@@ -45,7 +44,6 @@ public partial class App : System.Windows.Application
 
         var settings = AppSettings.Load(AppSettings.DefaultPath);
         _window = new IslandWindow(settings);
-        _sidebar = new SidebarWindow(_window.Machine, settings);
         var catalog = new Launcher.LauncherBackend();
         _launcher = new LauncherWindow(_window, settings, catalog);
         _dockBackend = new Dock.DockBackend();
@@ -66,7 +64,6 @@ public partial class App : System.Windows.Application
                 // Dosya yazılamasa da ayarlar bu oturumda geçerli.
             }
             _window.ApplySettings(s);
-            _sidebar.ApplySettings(s);
             _launcher.ApplySettings(s);
             _dock.ApplySettings(s);
             // Tepsi sunucusu açıkken görev çubuğu mesajları bize gelir: Windows çubuğunun otomatik gizleme
@@ -80,10 +77,8 @@ public partial class App : System.Windows.Application
             _displays?.Apply(s);
             _taskbarTint.ApplySettings(s);
         }
-        _sidebar.SettingsChanged += Apply;
         Dock.DockFlyout.SettingsChanged += Apply;
         _window.Show();
-        _sidebar.Show();
         _dock.Show();
         _taskbarTint.Start();
         _tray = new TrayIcon(settings, Apply, () => Shutdown(), _launcher.Toggle);
@@ -133,8 +128,8 @@ public partial class App : System.Windows.Application
         _badgeTimer.Start();
     }
 
-    partial void StartServicesCore(AppSettings settings, IslandWindow window, SidebarWindow sidebar, LauncherWindow launcher, DockWindow dock);
-    void StartServices(AppSettings settings) => StartServicesCore(settings, _window!, _sidebar!, _launcher!, _dock!);
+    partial void StartServicesCore(AppSettings settings, IslandWindow window, LauncherWindow launcher, DockWindow dock);
+    void StartServices(AppSettings settings) => StartServicesCore(settings, _window!, _launcher!, _dock!);
     partial void StopServices();
 
     protected override void OnExit(ExitEventArgs e)

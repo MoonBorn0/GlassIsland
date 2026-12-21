@@ -17,6 +17,9 @@ internal sealed class MediaService : IDisposable
     Session? _session;
     string? _lastArtKey;
     int _updateSeq;
+    bool _playing;
+    volatile bool _timelineDirty = true;
+    (TimeSpan Position, TimeSpan Duration, DateTimeOffset At) _timeline;
 
     public MediaService(IslandWindow window)
     {
@@ -24,6 +27,28 @@ internal sealed class MediaService : IDisposable
         window.PlayPauseRequested += () => Run(s => s.TryTogglePlayPauseAsync().AsTask());
         window.NextRequested += () => Run(s => s.TrySkipNextAsync().AsTask());
         window.PreviousRequested += () => Run(s => s.TrySkipPreviousAsync().AsTask());
+        window.SeekRequested += position => Run(s => s.TryChangePlaybackPositionAsync(position.Ticks).AsTask());
+        window.ReadTimeline = ReadTimeline;
+    }
+
+    /// <summary>Oynatıcı konumu yalnızca arada bir bildirir; aradaki süre saatle tamamlanır. Süre bilinmiyorsa null.</summary>
+    Notch.MediaTimeline? ReadTimeline()
+    {
+        if (_session is not { } session) return null;
+        try
+        {
+            if (_timelineDirty)
+            {
+                _timelineDirty = false;
+                var t = session.GetTimelineProperties();
+                _timeline = (t.Position - t.StartTime, t.EndTime - t.StartTime, t.LastUpdatedTime);
+            }
+        }
+        catch { return null; /* oturum kapanmış olabilir */ }
+        if (_timeline.Duration <= TimeSpan.Zero) return null;
+        var position = _playing ? _timeline.Position + (DateTimeOffset.UtcNow - _timeline.At) : _timeline.Position;
+        if (position < TimeSpan.Zero) position = TimeSpan.Zero;
+        return new(position > _timeline.Duration ? _timeline.Duration : position, _timeline.Duration);
     }
 
     public async void Start()
@@ -43,6 +68,7 @@ internal sealed class MediaService : IDisposable
         {
             _session.MediaPropertiesChanged -= OnChanged;
             _session.PlaybackInfoChanged -= OnChanged;
+            _session.TimelinePropertiesChanged -= OnTimeline;
         }
         _session = _manager?.GetCurrentSession();
         if (_session == null)
@@ -55,8 +81,12 @@ internal sealed class MediaService : IDisposable
         }
         _session.MediaPropertiesChanged += OnChanged;
         _session.PlaybackInfoChanged += OnChanged;
+        _session.TimelinePropertiesChanged += OnTimeline;
+        _timelineDirty = true;
         _ = UpdateAsync();
     }
+
+    void OnTimeline(Session sender, object args) => _timelineDirty = true;
 
     void OnChanged(Session sender, object args) => _ = UpdateAsync();
 
@@ -92,6 +122,8 @@ internal sealed class MediaService : IDisposable
             {
                 // Parça atlarken birden çok olay gelir; yalnızca en yeni sonucu uygula.
                 if (session != _session || seq != _updateSeq) return;
+                _playing = playing;
+                _timelineDirty = true;
                 _window.Machine.SetMedia(info);
                 if (info == null) { _window.SetArtwork(null); _lastArtKey = null; }
                 else if (artChanged) { _window.SetArtwork(art); _lastArtKey = artKey; }
@@ -145,6 +177,7 @@ internal sealed class MediaService : IDisposable
         {
             _session.MediaPropertiesChanged -= OnChanged;
             _session.PlaybackInfoChanged -= OnChanged;
+            _session.TimelinePropertiesChanged -= OnTimeline;
         }
     }
 }

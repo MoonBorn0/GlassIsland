@@ -286,7 +286,7 @@
             </Grid>
         </Grid>
 
-        <!-- Sağ tık cam bağlam menüsü (kenar çubuğu ayar paneliyle aynı cam dili) -->
+        <!-- Sağ tık cam bağlam menüsü -->
         <Popup x:Name="ItemContextPopup"
                AllowsTransparency="True"
                StaysOpen="False"

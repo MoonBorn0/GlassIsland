@@ -59,18 +59,4 @@ public class UsageSummaryTests
         Assert.Equal("$123", UsageFormatter.Cost(123.4m));
         Assert.Equal("7 gün", UsageFormatter.PeriodName(UsagePeriod.Week));
     }
-
-    [Fact]
-    public void Settings_RoundTripNewFields()
-    {
-        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
-        try
-        {
-            new AppSettings { RingDisplay = RingDisplay.Cost, Period = UsagePeriod.Month }.Save(path);
-            var s = AppSettings.Load(path);
-            Assert.Equal(RingDisplay.Cost, s.RingDisplay);
-            Assert.Equal(UsagePeriod.Month, s.Period);
-        }
-        finally { File.Delete(path); }
-    }
 }

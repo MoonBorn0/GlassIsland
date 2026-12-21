@@ -1,0 +1,118 @@
+<UserControl x:Class="GlassIsland.App.Notch.ControlPage" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Width="428" Height="128">
+    <UserControl.Resources>
+        <Style x:Key="Tile" TargetType="Button">
+            <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}"/>
+            <Setter Property="Background" Value="#22808080"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Margin" Value="3"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border CornerRadius="14" Background="{TemplateBinding Background}">
+                            <Border x:Name="Hover" CornerRadius="14" Background="Transparent">
+                                <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+                            </Border>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Hover" Property="Background" Value="#22808080"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="IconTile" TargetType="Button" BasedOn="{StaticResource Tile}">
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
+            <Setter Property="FontSize" Value="15"/>
+        </Style>
+        <Style x:Key="Glyph" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
+            <Setter Property="FontSize" Value="17"/>
+            <Setter Property="Margin" Value="12,0,10,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="State" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Opacity" Value="0.65"/>
+        </Style>
+        <Style x:Key="SliderTrack" TargetType="Border">
+            <Setter Property="Width" Value="36"/>
+            <Setter Property="Height" Value="118"/>
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="Background" Value="#33808080"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <EventSetter Event="MouseLeftButtonDown" Handler="Slider_Down"/>
+            <EventSetter Event="MouseMove" Handler="Slider_Move"/>
+            <EventSetter Event="MouseLeftButtonUp" Handler="Slider_Up"/>
+        </Style>
+    </UserControl.Resources>
+    <DockPanel Margin="4,5">
+        <Border x:Name="Brightness" Style="{StaticResource SliderTrack}" ToolTip="Parlaklık">
+            <Grid>
+                <Border x:Name="BrightnessFill" CornerRadius="16" Background="#F2FFFFFF" VerticalAlignment="Bottom" Height="0"/>
+                <TextBlock x:Name="BrightnessGlyph" Style="{StaticResource Glyph}" Text="&#xE706;" FontSize="15" Margin="0,0,0,9"
+                           HorizontalAlignment="Center" VerticalAlignment="Bottom"/>
+            </Grid>
+        </Border>
+        <Border x:Name="Volume" Style="{StaticResource SliderTrack}" Margin="8,0,10,0" ToolTip="Ses">
+            <Grid>
+                <Border x:Name="VolumeFill" CornerRadius="16" Background="#F2FFFFFF" VerticalAlignment="Bottom" Height="0"/>
+                <TextBlock x:Name="VolumeGlyph" Style="{StaticResource Glyph}" Text="&#xE767;" FontSize="15" Margin="0,0,0,9"
+                           HorizontalAlignment="Center" VerticalAlignment="Bottom"/>
+            </Grid>
+        </Border>
+        <Grid>
+            <Grid x:Name="Tiles">
+                <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <Button x:Name="Wifi" Style="{StaticResource Tile}" HorizontalContentAlignment="Left" Click="Wifi_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE701;"/>
+                        <StackPanel>
+                            <TextBlock Text="Wi-Fi" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="WifiState" Style="{StaticResource State}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+                <Button x:Name="Bluetooth" Grid.Column="1" Style="{StaticResource Tile}" HorizontalContentAlignment="Left" Click="Bluetooth_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE702;"/>
+                        <StackPanel>
+                            <TextBlock Text="Bluetooth" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="BluetoothState" Style="{StaticResource State}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+                <Button x:Name="Dnd" Grid.Row="1" Style="{StaticResource Tile}" HorizontalContentAlignment="Left" Click="Dnd_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE708;"/>
+                        <StackPanel>
+                            <TextBlock Text="Rahatsız etme" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="DndState" Style="{StaticResource State}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+                <UniformGrid Grid.Row="1" Grid.Column="1" Rows="1">
+                    <Button Style="{StaticResource IconTile}" Content="&#xE7A8;" ToolTip="Ekran alıntısı" Click="Clip_Click"/>
+                    <Button Style="{StaticResource IconTile}" Content="&#xE72E;" ToolTip="Kilitle" Click="Lock_Click"/>
+                    <Button Style="{StaticResource IconTile}" Content="&#xE7E8;" ToolTip="Güç" Click="Power_Click"/>
+                </UniformGrid>
+            </Grid>
+            <!-- Güç düğmesi doğrudan kapatmaz: önce burada seçilir. -->
+            <UniformGrid x:Name="PowerChoices" Rows="2" Columns="2" Visibility="Collapsed">
+                <Button Style="{StaticResource Tile}" Content="Uyku" Click="Sleep_Click"/>
+                <Button Style="{StaticResource Tile}" Content="Yeniden başlat" Click="Restart_Click"/>
+                <Button Style="{StaticResource Tile}" Content="Bilgisayarı kapat" Click="Shutdown_Click"/>
+                <Button Style="{StaticResource Tile}" Content="Vazgeç" Click="CancelPower_Click"/>
+            </UniformGrid>
+        </Grid>
+    </DockPanel>
+</UserControl>

@@ -205,7 +205,7 @@ public sealed class LimitRing : Grid
     }
 
     /// <summary>
-    /// Kenar çubuğu halkası: merkezde kaynak simgesi; limit varsa kalan yüzde yayı (≤%10 kırmızı),
+    /// Merkezde kaynak simgesi; limit varsa kalan yüzde yayı (≤%10 kırmızı),
     /// limit yoksa kaynak renginde soluk iz (yay yok).
     /// </summary>
     public void UpdateRemainingWithIcon(string source, double? remainingPercent, bool lightGlass)

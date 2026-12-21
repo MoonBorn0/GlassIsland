@@ -31,7 +31,7 @@ public partial class LauncherWindow : Window
 
     static readonly CultureInfo TrCulture = CultureInfo.GetCultureInfo("tr-TR");
 
-    // Koyu / açık cam paleti (kenar çubuğu ve ada ile uyumlu)
+    // Koyu / açık cam paleti (ada ile uyumlu)
     static readonly SolidColorBrush DarkAcrylicFill = Frozen(Color.FromArgb(0xE6, 0x0E, 0x0F, 0x14));
     static readonly SolidColorBrush DarkOpaqueFill = Frozen(Color.FromArgb(0xFA, 0x0E, 0x0F, 0x14));
     static readonly SolidColorBrush LightAcrylicFill = Frozen(Color.FromArgb(0xE0, 0xF4, 0xF6, 0xFA));
@@ -736,7 +736,7 @@ public partial class LauncherWindow : Window
 
     bool RefreshLimits(IslandView view, DateTime now)
     {
-        var table = CostTable.Build(view.Limits, view.Usage, _settings.Period);
+        var table = CostTable.Build(view.Limits, view.Usage, UsagePeriod.Today);
         int count = Math.Min(table.Rows.Count, MaxLimitRings);
         if (count == 0)
         {
@@ -820,7 +820,7 @@ public partial class LauncherWindow : Window
     {
         string head = row.RemainingPercent is double rem
             ? $"{row.Source} · Kalan {LimitFormatter.Percent(rem)}"
-            : $"{row.Source} · {UsageFormatter.PeriodName(_settings.Period)} {TokenFormatter.Compact(row.Tokens)} token";
+            : $"{row.Source} · {UsageFormatter.PeriodName(UsagePeriod.Today)} {TokenFormatter.Compact(row.Tokens)} token";
         if (row.Limit != null)
         {
             string summary = LimitFormatter.Summary(row.Limit, now);
@@ -1302,7 +1302,7 @@ public partial class LauncherWindow : Window
         if (now == _lastFrame) return;
         _lastFrame = now;
 
-        // Ada ve kenar çubuğuyla aynı kare hızından bağımsız kritik sönümlü yay yumuşatması.
+        // Adayla aynı kare hızından bağımsız kritik sönümlü yay yumuşatması.
         double k = 1 - Math.Pow(1 - 0.24, dt * 60);
         _curH += (_targetH - _curH) * k;
 

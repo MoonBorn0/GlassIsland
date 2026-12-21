@@ -33,6 +33,8 @@ public sealed class IslandStateMachine
     public static readonly TimeSpan AiRunningTimeout = TimeSpan.FromMinutes(10);
 
     MediaInfo? _media;
+    /// <summary>Son bilinen parça (ada başka bir şey gösterirken müzik sayfası için).</summary>
+    public MediaInfo? Media => _media;
     DateTime _mediaShowUntil, _aiShowUntil;
 
     /// <summary>Yeni bir olay (müzik başladı, şarkı değişti, AI durumu değişti) bu kadar görünür, sonra ada içeri çekilir.</summary>

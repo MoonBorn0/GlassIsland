@@ -10,7 +10,7 @@ public partial class App
 {
     readonly List<IDisposable> _services = new();
 
-    partial void StartServicesCore(AppSettings settings, IslandWindow window, SidebarWindow sidebar, LauncherWindow launcher, DockWindow dock)
+    partial void StartServicesCore(AppSettings settings, IslandWindow window, LauncherWindow launcher, DockWindow dock)
     {
         Dock.DockFlyout.GetSettings = () => settings;
         _dockBackend!.Start(dock, settings);
@@ -26,7 +26,7 @@ public partial class App
         var stats = new SystemStatsService(window);
         var claudeLimits = new ClaudeLimitsService(window);
         var agyLimits = new AgyLimitsService(window);
-        var fullscreen = new FullscreenWatcher(window, sidebar);
+        var fullscreen = new FullscreenWatcher(window);
         _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, cli, server, usage, stats, claudeLimits, agyLimits, fullscreen });
         window.AiActivated += status =>
         {
