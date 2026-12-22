@@ -46,6 +46,18 @@ public sealed record AppSettings
 
     /// <summary>Kopyalanan metinleri adanın pano sayfasında tut (yalnızca bellekte).</summary>
     public bool ClipboardHistory { get; set; } = true;
+    /// <summary>Başlatıcı dosyaları da bulsun (Windows arama dizini; dışarı bir şey gönderilmez).</summary>
+    public bool FileSearch { get; set; } = true;
+    /// <summary>Başlatıcıda döviz çevirmek için TCMB'nin günlük kurları indirilsin.</summary>
+    public bool Currency { get; set; } = true;
+    /// <summary>Ctrl+PrtScn GlassIsland'ın ekran görüntüsü aracını açar.</summary>
+    public bool SnipHotkey { get; set; } = true;
+
+    /// <summary>Oyun öndeyken ada gizlenir ve Rahatsız Etmeyin açılır.</summary>
+    public bool GameMode { get; set; } = true;
+    /// <summary>Rahatsız Etmeyin'i oyun modu açtı; uygulama oyun sırasında kapanırsa sonraki açılışta geri alınır.</summary>
+    public bool GameModeDnd { get; set; }
+
     /// <summary>İzin kancalarının taşıdığı anahtar; web sayfaları ve başka programlar adaya sahte istek gönderemesin.</summary>
     public string HookKey { get; set; } = "";
 

@@ -3,11 +3,12 @@ using System.Text;
 
 namespace GlassIsland.Core;
 
-public enum LauncherItemKind { App, Window }
+public enum LauncherItemKind { App, Window, Workspace, Command, File, Answer }
 
-/// <summary>Başlatıcıda bir sonuç: Start menüsü uygulaması ya da açık pencere.</summary>
-/// <param name="Id">Uygulama için kalıcı kimlik (AUMID ya da kısayol/exe yolu); pencere için "hwnd:1234".</param>
-/// <param name="Detail">İkinci satır: pencere için uygulama adı, uygulama için boş ya da yol.</param>
+/// <summary>Başlatıcıda bir sonuç: uygulama, açık pencere, çalışma düzeni, GlassIsland komutu, dosya ya da hesap sonucu.</summary>
+/// <param name="Id">Uygulama için kalıcı kimlik (AUMID ya da kısayol/exe yolu); pencere için "hwnd:1234", dosya için yol,
+/// düzen için ad, hesap sonucu için panoya kopyalanacak metin.</param>
+/// <param name="Detail">İkinci satır: pencere için uygulama adı, dosya için klasör, uygulama için boş ya da yol.</param>
 public record LauncherItem(string Id, string Name, LauncherItemKind Kind, string? Detail = null);
 
 /// <summary>Türkçe karakterlere duyarsız arama ve sıralama.</summary>
@@ -23,7 +24,7 @@ public static class LauncherSearch
         if (max <= 0 || string.IsNullOrWhiteSpace(query)) return [];
         var needle = Fold(query.Trim());
         if (needle.Length == 0) return [];
-        return items.Select(item => (item, score: Score(Fold(item.Name), needle)))
+        return items.Select(item => (item, score: Match(Fold(item.Name), needle)))
             .Where(hit => hit.score > 0)
             .OrderByDescending(hit => hit.score)
             .ThenByDescending(hit => launchCounts?.GetValueOrDefault(hit.item.Id) ?? 0)
@@ -33,7 +34,22 @@ public static class LauncherSearch
             .Select(hit => hit.item).ToArray();
     }
 
-    static string Fold(string text)
+    /// <summary>
+    /// Sonradan gelen sonuçları listeye ekler: hesap sonucu en üste, dosyalar en alta. Dosya varsa öbürlerinden
+    /// en az dördü kalır, gerisi yer açar.
+    /// </summary>
+    public static IReadOnlyList<LauncherItem> Combine(IReadOnlyList<LauncherItem> main, IReadOnlyList<LauncherItem> late, int max)
+    {
+        var top = late.Where(i => i.Kind == LauncherItemKind.Answer).Concat(main).ToArray();
+        var files = late.Where(i => i.Kind != LauncherItemKind.Answer).ToArray();
+        int keep = Math.Min(top.Length, Math.Max(Math.Min(4, max), max - files.Length));
+        return top.Take(keep).Concat(files.Take(max - keep)).ToArray();
+    }
+
+    /// <summary>0 (eşleşmiyor) ile 6 (aynı) arası.</summary>
+    public static int Score(string name, string query) => Match(Fold(name), Fold(query.Trim()));
+
+    internal static string Fold(string text)
     {
         var result = new StringBuilder(text.Length);
         foreach (char c in text.Normalize(NormalizationForm.FormD))
@@ -42,7 +58,7 @@ public static class LauncherSearch
         return result.ToString();
     }
 
-    static int Score(string name, string query)
+    static int Match(string name, string query)
     {
         if (name == query) return 6;
         if (name.StartsWith(query, StringComparison.Ordinal)) return 5;
