@@ -881,6 +881,7 @@ public partial class DockWindow : Window
             tile.Chip = new Border
             {
                 Height = 44, CornerRadius = new CornerRadius(14),
+                VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 0, 0), // simgeyle aynı eksende
                 Padding = new Thickness(6 + IconSize + 10, 0, 14, 0),
                 Child = new StackPanel
                 {
@@ -1190,6 +1191,8 @@ public partial class DockWindow : Window
 
     double ComputeTargetWidth()
     {
+        // Grubun derinindeki bir değişiklik (gizlenen pil) ancak yerleşim turunda gruba ulaşır; yoksa eski genişlik ölçülür.
+        UpdateLayout();
         var measureSize = new Size(double.PositiveInfinity, Metrics.Height);
         LeftGroupPanel.Measure(measureSize);
         RightGroupPanel.Measure(measureSize);
