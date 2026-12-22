@@ -5,7 +5,16 @@ namespace GlassIsland.Core;
 
 public static class SafeFileName
 {
+    // Klasör açılınca Windows bunların gösterdiği (ağdaki olabilen) simgeyi kendiliğinden okur; tarayıcılar da böyle yeniden adlandırır.
+    static readonly string[] Shortcuts = { ".lnk", ".url", ".scf", ".pif", ".library-ms", ".searchconnector-ms", ".search-ms", ".theme", ".themepack", ".website" };
+
     public static string Clean(string name)
+    {
+        name = CleanName(name);
+        return Shortcuts.Contains(Path.GetExtension(name), StringComparer.OrdinalIgnoreCase) ? name + ".download" : name;
+    }
+
+    static string CleanName(string name)
     {
         var result = new StringBuilder();
         foreach (var rune in name.AsSpan(name.LastIndexOfAny(['/', '\\']) + 1).EnumerateRunes())
@@ -27,7 +36,7 @@ public static class SafeFileName
         if (stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$"
             || (stem.Length == 4 && stem[..3] is "COM" or "LPT" && "0123456789⁰¹²³⁴⁵⁶⁷⁸⁹".Contains(stem[3]))
             || name.Equals("desktop.ini", StringComparison.OrdinalIgnoreCase))
-            return name.Length == 120 ? Clean("_" + name) : "_" + name;
+            return name.Length == 120 ? CleanName("_" + name) : "_" + name;
         return name;
     }
 

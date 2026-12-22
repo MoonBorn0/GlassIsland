@@ -63,6 +63,7 @@ public sealed class PhoneDrop : IDisposable
         {
             if (_listener != null) return;
             Directory.CreateDirectory(_folder);
+            DeleteLeftovers();
             var listener = new TcpListener(_address, 0);
             try
             {
@@ -130,6 +131,17 @@ public sealed class PhoneDrop : IDisposable
             if (file != null) DeletePartial(file);
         }
         _clients.Clear();
+    }
+
+    // Uygulama aktarım sırasında çöktüyse kendi yarım dosyaları kalmıştır.
+    void DeleteLeftovers()
+    {
+        foreach (var file in Directory.EnumerateFiles(_folder, "*.glassisland-part"))
+        {
+            if (!Guid.TryParseExact(Path.GetFileNameWithoutExtension(file), "N", out _)) continue;
+            try { File.Delete(file); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
     }
 
     static void DeletePartial(FileStream file)
