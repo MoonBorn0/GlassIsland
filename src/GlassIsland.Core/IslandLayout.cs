@@ -66,6 +66,13 @@ public static class IslandLayout
         IslandViewKind.Timer => IslandPage.Timer,
         _ => last,
     };
+
+    /// <summary>Altta her zaman görünen simge sayısı: müzik, yapay zekâ ve kontrol merkezi. Kalanlar okla açılır.</summary>
+    public const int MainPages = 3;
+
+    /// <summary>Tekerlekle gidilecek sayfa. Simgeler kapalıyken yalnızca ilk üç sayfa arasında gezilir.</summary>
+    public static IslandPage StepPage(IslandPage page, int step, bool expanded) =>
+        (IslandPage)Math.Clamp((int)page + step, 0, (expanded ? Enum.GetValues<IslandPage>().Length : MainPages) - 1);
 }
 
-public enum IslandPage { Media, Controls, Sound, Ai, Shelf, Clipboard, Notes, Calendar, World, Timer }
+public enum IslandPage { Media, Ai, Controls, Sound, Shelf, Clipboard, Notes, Calendar, World, Timer }

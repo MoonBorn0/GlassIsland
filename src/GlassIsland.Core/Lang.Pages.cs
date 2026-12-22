@@ -105,6 +105,8 @@ public static partial class Lang
         ["Pomodoro, {0}. tur"] = "Pomodoro, round {0}",
         ["Mola"] = "Break",
         ["Zamanlayıcı"] = "Timer",
+        ["Diğer sayfalar"] = "More pages",
+        ["Daha az göster"] = "Show less",
         ["Devam et"] = "Resume",
         ["Duraklat"] = "Pause",
         ["Şehir yaz"] = "Enter city",
