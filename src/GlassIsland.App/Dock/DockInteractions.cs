@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using GlassIsland.App.Dock;
+using GlassIsland.Core;
 
 namespace GlassIsland.App;
 
@@ -25,7 +26,11 @@ public partial class DockWindow
         if (_monitor == monitor) return;
         _monitor = monitor;
         CancelInteractions();
-        if (IsEffectivelyVisible) RefreshItems(false);
+        if (IsEffectivelyVisible)
+        {
+            RefreshStatus(false, false);
+            RefreshItems(false);
+        }
     }
 
     void AttachInteractions(DockTileVisual tile)
@@ -76,10 +81,10 @@ public partial class DockWindow
             offset.Y = Math.Clamp(delta.Y, -HoverOverflow + 6, 3);
             ShowHoverBand(button);
             int from = _orderedTiles.IndexOf(tile);
-            int pins = _orderedTiles.Count(t => t.Item.Pinned);
-            int to = from + (int)Math.Round(delta.X / (TileWidth + TileGap));
-            if (tile.Item.Pinned) to = Math.Clamp(to, 0, Math.Max(0, pins - 1));
-            else to = to <= pins ? Math.Max(0, to) : -1;
+            var (start, pins) = DragGroup(tile);
+            int to = DropIndex(from, start, delta.X);
+            if (tile.Item.Pinned) to = Math.Min(to, start + Math.Max(0, pins - 1));
+            else if (to > start + pins) to = -1;
             if (_dropIndex == to) return;
             _dropIndex = to;
             for (int i = 0; i < _orderedTiles.Count; i++)
@@ -88,7 +93,7 @@ public partial class DockWindow
                 int shift = to < 0 ? 0 : i >= to && i < from ? 1 : i > from && i <= to ? -1 : 0;
                 var transform = (TranslateTransform)_orderedTiles[i].TileButton.RenderTransform;
                 transform.BeginAnimation(TranslateTransform.XProperty,
-                    new DoubleAnimation(shift * (TileWidth + TileGap), HoverAnimDuration) { EasingFunction = EaseOut });
+                    new DoubleAnimation(shift * (button.Width + TileGap), HoverAnimDuration) { EasingFunction = EaseOut });
             }
         };
         button.PreviewMouseLeftButtonUp += (_, e) =>
@@ -100,6 +105,34 @@ public partial class DockWindow
             FinishDrag(p.X >= 0 && p.X <= AppsPanel.ActualWidth && p.Y >= -HoverOverflow && p.Y <= TileHeight);
         };
         button.LostMouseCapture += (_, _) => { if (_pressed == tile) FinishDrag(false); };
+    }
+
+    // Çentikte çalışanlar ve yalnızca sabitlenmiş olanlar ayrı gruplardır; sürükleme kendi grubunda kalır.
+    bool SameGroup(DockTileVisual a, DockTileVisual b) => _dividerIndex < 0 || a.Item.Running == b.Item.Running;
+
+    (int Start, int Pins) DragGroup(DockTileVisual tile) =>
+        (_orderedTiles.FindIndex(t => SameGroup(t, tile)), _orderedTiles.Count(t => t.Item.Pinned && SameGroup(t, tile)));
+
+    /// <summary>Sürüklenen karonun ön kenarı bir komşunun ortasını geçince onun yerine geçer.</summary>
+    int DropIndex(int from, int start, double delta)
+    {
+        int to = from;
+        double passed = 0;
+        for (int i = from + Math.Sign(delta); i >= start && i < _orderedTiles.Count && SameGroup(_orderedTiles[i], _orderedTiles[from]); i += Math.Sign(delta))
+        {
+            double width = _orderedTiles[i].TileButton.Width + TileGap;
+            if (delta == 0 || Math.Abs(delta) < passed + width / 2) break;
+            passed += width;
+            to = i;
+        }
+        return to;
+    }
+
+    int PinIndex(DockTileVisual tile, int index)
+    {
+        var pins = SafeGetItems().Where(i => i.Pinned && i.Id != tile.Id).Select(i => i.Id).ToArray();
+        var group = _orderedTiles.Where(t => t != tile && t.Item.Pinned && SameGroup(t, tile)).Select(t => t.Id).ToArray();
+        return DockLook.PinIndex(pins, group, index - DragGroup(tile).Start);
     }
 
     void FinishDrag(bool commit)
@@ -123,12 +156,12 @@ public partial class DockWindow
         HideHoverBandSoon();
         if (commit && index >= 0 && (!tile.Item.Pinned || index != _orderedTiles.IndexOf(tile)))
         {
-            if (_backend.MovePin(tile.Item, index))
+            if (_backend.MovePin(tile.Item, PinIndex(tile, index)))
             {
                 _orderedTiles.Remove(tile);
                 _orderedTiles.Insert(index, tile);
                 AppsPanel.Children.Remove(tile.TileButton);
-                AppsPanel.Children.Insert(index, tile.TileButton);
+                AppsPanel.Children.Insert(_dividerIndex >= 0 && index >= _dividerIndex ? index + 1 : index, tile.TileButton);
                 return;
             }
             MessageBox.Show("Sabitlenen uygulamalar kaydedilemedi.", "GlassIsland", MessageBoxButton.OK, MessageBoxImage.Warning);

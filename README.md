@@ -99,6 +99,8 @@ dotnet build src/GlassIsland.App -c Release  # Windows uygulaması
 <summary><b>Dock ve görev çubuğu</b></summary>
 
 - Dock açıldığında her ekranın altında ayrı bir dock oluşur; ekrandan alan ayırmaz, uygulamalar tam ekranı kullanır. Gizliyken altta ince bir tutamaç görünür; fare alt kenara gelince dock açılır.
+- Ekranda açık uygulama varken dock alt kenara yapışık bir çentiktir: açık uygulamalar solda büyük, yalnızca sabitlenmiş olanlar sağda küçük durur, etkin uygulama pencere başlığıyla genişler. Hiçbir uygulama açık değilken üç ayrı kapsüle ayrılır. Eski yüzen cam görünümü bildirim alanı menüsünden seçilebilir.
+- Üstteki ada aynı ekranda saati ve pili gösterirken alt çentik bunları tekrarlamaz.
 - Her dock yalnızca kendi ekranındaki açık pencereleri gösterir; sabitler ortaktır ve sürükleyerek sıralanabilir.
 - **Windows görev çubuğunun yerini al** seçeneği Windows çubuğunu gizli tutar. Görev çubuğu GlassIsland kapanınca, hatta beklenmedik bir çökmede bile ayrı bir koruyucu süreçle geri getirilir. Uygulama çökerse Windows onu yeniden başlatır.
 - Bu modda **Windows** tuşuna tek başına basmak GlassIsland Başlat menüsünü açar; Win+E, Win+L gibi birleşimler Windows'a iletilir.
