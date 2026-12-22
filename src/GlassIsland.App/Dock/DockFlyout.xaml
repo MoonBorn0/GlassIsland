@@ -151,10 +151,15 @@
                     </DockPanel>
                 </ToggleButton>
                 <StackPanel x:Name="Sections"/>
-                <StackPanel x:Name="TraySection" Visibility="Collapsed" Margin="0,12,0,0">
-                    <TextBlock Text="Arka plan uygulamaları" FontSize="13" FontWeight="SemiBold" Margin="4,0,0,4"
-                               Foreground="{Binding Foreground, ElementName=Title}"/>
-                    <local:TrayIconStrip x:Name="TrayIcons"/>
+                <StackPanel x:Name="TraySection" Visibility="Collapsed">
+                    <Button Style="{StaticResource Action}" Click="ToggleTray" AutomationProperties.Name="Arka plan uygulamaları">
+                        <DockPanel>
+                            <TextBlock x:Name="TrayChevron" DockPanel.Dock="Right" FontFamily="{StaticResource IconFont}"
+                                       Text="&#xE70D;" FontSize="10" VerticalAlignment="Center"/>
+                            <TextBlock Text="Arka plan uygulamaları" VerticalAlignment="Center"/>
+                        </DockPanel>
+                    </Button>
+                    <local:TrayIconStrip x:Name="TrayIcons" Visibility="Collapsed" Margin="0,6,0,0"/>
                 </StackPanel>
             </StackPanel>
             <StackPanel x:Name="Dates" Visibility="Collapsed">

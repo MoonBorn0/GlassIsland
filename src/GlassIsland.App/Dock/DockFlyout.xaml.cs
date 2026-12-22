@@ -23,13 +23,20 @@ internal partial class DockFlyout : Popup
     /// <summary>Hızlı ayarlar panelinden ayar değiştirildiğinde tetiklenir (App.xaml.cs içinde Apply'a bağlanır).</summary>
     internal static event Action<AppSettings>? SettingsChanged;
 
+    static DockFlyout? _open;
     bool _refreshing;
 
     public DockFlyout() => InitializeComponent();
 
     internal static void Show(Button target, bool light, Func<DockStatus>? readStatus = null)
     {
-        var panel = new DockFlyout { PlacementTarget = target, HorizontalOffset = (target.ActualWidth - 324) / 2 };
+        // Açık panelin düğmesine yeniden basmak kapatır.
+        if (_open is { IsOpen: true } open)
+        {
+            open.IsOpen = false;
+            if (open.PlacementTarget == target) return;
+        }
+        var panel = _open = new DockFlyout { PlacementTarget = target, HorizontalOffset = (target.ActualWidth - 324) / 2 };
         LightDismiss.Attach(panel);
         if (light)
         {
@@ -140,6 +147,13 @@ internal partial class DockFlyout : Popup
             settings.DoNotDisturb = next;
             SettingsChanged?.Invoke(settings);
         }
+    }
+
+    void ToggleTray(object sender, RoutedEventArgs e)
+    {
+        bool show = TrayIcons.Visibility != Visibility.Visible;
+        TrayIcons.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        TrayChevron.Text = show ? "\uE70E" : "\uE70D";
     }
 
     void SetDndVisual(bool active)
