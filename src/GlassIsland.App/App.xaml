@@ -10,6 +10,9 @@
             <GradientStop Color="#00FFFFFF" Offset="0.55"/>
             <GradientStop Color="#0DFFFFFF" Offset="1"/>
         </LinearGradientBrush>
+        <!-- Vurgu rengi; ada ayara göre değiştirir -->
+        <SolidColorBrush x:Key="AccentBrush" Color="#8FB8FF"/>
+        <SolidColorBrush x:Key="AccentFillBrush" Color="#0A6CFF"/>
         <LinearGradientBrush x:Key="GlassRimBrush" StartPoint="0,0" EndPoint="0,1">
             <GradientStop Color="#70FFFFFF" Offset="0"/>
             <GradientStop Color="#18FFFFFF" Offset="0.5"/>

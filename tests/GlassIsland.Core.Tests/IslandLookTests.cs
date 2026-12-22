@@ -37,3 +37,11 @@ public class IslandLookTests
         Assert.Equal(56, IslandLayout.SizeFor(idle, false, true, pet: true).Width);
     }
 }
+
+public class IslandLookNameTests
+{
+    [Fact]
+    public void EveryChoiceHasAnEnglishName() => Assert.All(
+        IslandLook.Accents.Select(a => a.Name).Concat(IslandLook.Sizes.Select(s => s.Name)).Concat(IslandLook.Corners.Select(c => c.Name)),
+        name => Assert.Contains(name, Lang.EnglishTexts.Keys));
+}

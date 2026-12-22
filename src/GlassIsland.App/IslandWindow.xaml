@@ -32,11 +32,16 @@
                         </Grid>
                         <TextBlock x:Name="IdleBatteryText" Margin="6,0,0,0" FontSize="12" Opacity="0.8" VerticalAlignment="Center"/>
                     </StackPanel>
+                    <notch:PetView x:Name="Pet" DockPanel.Dock="Left" Margin="10,0,-4,0" VerticalAlignment="Bottom" Visibility="Collapsed"/>
                     <StackPanel x:Name="IdleExtras" DockPanel.Dock="Left" Orientation="Horizontal" Margin="12,0,0,0">
                         <!-- Windows'un renkleri: mikrofon turuncu, kamera yeşil -->
                         <StackPanel x:Name="IdleCapture" Orientation="Horizontal" Background="Transparent" Margin="0,0,8,0">
                             <Ellipse x:Name="MicDot" Width="7" Height="7" Margin="0,0,3,0" Fill="#FF9F0A"/>
                             <Ellipse x:Name="CameraDot" Width="7" Height="7" Fill="#30D158"/>
+                        </StackPanel>
+                        <StackPanel x:Name="IdleDownload" Orientation="Horizontal" Margin="0,0,8,0">
+                            <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE896;" FontSize="11" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="IdleDownloadText" Margin="4,0,0,0" FontSize="12" Opacity="0.8" VerticalAlignment="Center"/>
                         </StackPanel>
                         <TextBlock x:Name="IdleTimer" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFB547" VerticalAlignment="Center"/>
                     </StackPanel>
@@ -60,10 +65,10 @@
                     <TextBlock x:Name="MediaTitleSmall" Grid.Column="1" Margin="10,0" VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
                     <StackPanel x:Name="Equalizer" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,6,0">
-                        <Rectangle Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Margin="1,0" Fill="#8FB8FF" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.4"/></Rectangle.RenderTransform></Rectangle>
-                        <Rectangle Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Margin="1,0" Fill="#8FB8FF" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.7"/></Rectangle.RenderTransform></Rectangle>
-                        <Rectangle Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Margin="1,0" Fill="#8FB8FF" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.5"/></Rectangle.RenderTransform></Rectangle>
-                        <Rectangle Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Margin="1,0" Fill="#8FB8FF" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.8"/></Rectangle.RenderTransform></Rectangle>
+                        <Rectangle Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Margin="1,0" Fill="{DynamicResource AccentBrush}" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.4"/></Rectangle.RenderTransform></Rectangle>
+                        <Rectangle Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Margin="1,0" Fill="{DynamicResource AccentBrush}" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.7"/></Rectangle.RenderTransform></Rectangle>
+                        <Rectangle Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Margin="1,0" Fill="{DynamicResource AccentBrush}" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.5"/></Rectangle.RenderTransform></Rectangle>
+                        <Rectangle Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Margin="1,0" Fill="{DynamicResource AccentBrush}" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.8"/></Rectangle.RenderTransform></Rectangle>
                     </StackPanel>
                 </Grid>
 
@@ -80,10 +85,10 @@
                         <TextBlock x:Name="PanelDate" FontSize="12" Opacity="0.7" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         <!-- Yapay zekâ sayfasında tarihin yerine: kalan limit ya da dönemin token ve maliyeti -->
                         <StackPanel x:Name="PeriodTabs" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
-                            <Button Style="{StaticResource GlyphButton}" FontFamily="Segoe UI" FontSize="11.5" Height="22" Width="44" Content="Limit" Click="PeriodTab_Click"/>
-                            <Button Style="{StaticResource GlyphButton}" FontFamily="Segoe UI" FontSize="11.5" Height="22" Width="50" Content="Bugün" Click="PeriodTab_Click"/>
-                            <Button Style="{StaticResource GlyphButton}" FontFamily="Segoe UI" FontSize="11.5" Height="22" Width="48" Content="7 gün" Click="PeriodTab_Click"/>
-                            <Button Style="{StaticResource GlyphButton}" FontFamily="Segoe UI" FontSize="11.5" Height="22" Width="54" Content="30 gün" Click="PeriodTab_Click"/>
+                            <Button Style="{StaticResource GlyphButton}" FontFamily="Segoe UI" FontSize="11.5" Height="22" Width="44" Content="{local:T 'Limit'}" Click="PeriodTab_Click"/>
+                            <Button Style="{StaticResource GlyphButton}" FontFamily="Segoe UI" FontSize="11.5" Height="22" Width="50" Content="{local:T 'Bugün'}" Click="PeriodTab_Click"/>
+                            <Button Style="{StaticResource GlyphButton}" FontFamily="Segoe UI" FontSize="11.5" Height="22" Width="48" Content="{local:T '7 gün'}" Click="PeriodTab_Click"/>
+                            <Button Style="{StaticResource GlyphButton}" FontFamily="Segoe UI" FontSize="11.5" Height="22" Width="54" Content="{local:T '30 gün'}" Click="PeriodTab_Click"/>
                         </StackPanel>
                         <TextBlock x:Name="PanelClock" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                     </Grid>
@@ -101,16 +106,16 @@
                         <notch:TimerPage x:Name="TimerPage" Visibility="Collapsed"/>
                     </Grid>
                     <StackPanel x:Name="PageTabs" Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE8D6;" Click="PageTab_Click" ToolTip="Müzik"/>
-                        <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE9E9;" Click="PageTab_Click" ToolTip="Kontrol merkezi"/>
-                        <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE767;" Click="PageTab_Click" ToolTip="Ses"/>
-                        <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE99A;" Click="PageTab_Click" ToolTip="Yapay zekâ"/>
-                        <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE8B7;" Click="PageTab_Click" ToolTip="Dosya rafı"/>
-                        <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE77F;" Click="PageTab_Click" ToolTip="Pano"/>
-                        <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE70B;" Click="PageTab_Click" ToolTip="Notlar"/>
-                        <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE787;" Click="PageTab_Click" ToolTip="Takvim"/>
-                        <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE909;" Click="PageTab_Click" ToolTip="Hava ve saatler"/>
-                        <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE916;" Click="PageTab_Click" ToolTip="Zamanlayıcı"/>
+                        <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE8D6;" Click="PageTab_Click" ToolTip="{local:T 'Müzik'}"/>
+                        <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE9E9;" Click="PageTab_Click" ToolTip="{local:T 'Kontrol merkezi'}"/>
+                        <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE767;" Click="PageTab_Click" ToolTip="{local:T 'Ses'}"/>
+                        <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE99A;" Click="PageTab_Click" ToolTip="{local:T 'Yapay zekâ'}"/>
+                        <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE8B7;" Click="PageTab_Click" ToolTip="{local:T 'Dosya rafı'}"/>
+                        <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE77F;" Click="PageTab_Click" ToolTip="{local:T 'Pano'}"/>
+                        <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE70B;" Click="PageTab_Click" ToolTip="{local:T 'Notlar'}"/>
+                        <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE787;" Click="PageTab_Click" ToolTip="{local:T 'Takvim'}"/>
+                        <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE909;" Click="PageTab_Click" ToolTip="{local:T 'Hava ve saatler'}"/>
+                        <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE916;" Click="PageTab_Click" ToolTip="{local:T 'Zamanlayıcı'}"/>
                     </StackPanel>
                 </Grid>
 
@@ -205,14 +210,21 @@
                         </Grid>
                         <TextBlock x:Name="DeviceBatteryText" Margin="6,0,0,0" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     </StackPanel>
-                    <TextBlock x:Name="DeviceState" DockPanel.Dock="Right" Text="Bağlandı" Opacity="0.65" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="DeviceState" DockPanel.Dock="Right" Text="{local:T 'Bağlandı'}" Opacity="0.65" Margin="0,0,6,0" VerticalAlignment="Center"/>
                     <TextBlock x:Name="DeviceName" Margin="10,0" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                </DockPanel>
+
+                <!-- İndirme başladı ya da bitti -->
+                <DockPanel x:Name="DownloadPanel" Visibility="Collapsed" Height="40" VerticalAlignment="Top">
+                    <TextBlock x:Name="DownloadIcon" Width="26" FontFamily="{StaticResource IconFont}" FontSize="15" TextAlignment="Center" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="DownloadSize" DockPanel.Dock="Right" Opacity="0.65" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="DownloadName" Margin="10,0" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                 </DockPanel>
 
                 <!-- Yeni sürüm -->
                 <StackPanel x:Name="UpdatePanel" Visibility="Collapsed" Orientation="Horizontal" Height="40"
-                            HorizontalAlignment="Center" VerticalAlignment="Top" ToolTip="İndirme sayfasını aç">
-                    <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE896;" FontSize="15" Foreground="#8FB8FF" VerticalAlignment="Center"/>
+                            HorizontalAlignment="Center" VerticalAlignment="Top" ToolTip="{local:T 'İndirme sayfasını aç'}">
+                    <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE896;" FontSize="15" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
                     <TextBlock x:Name="UpdateText" Margin="8,0,0,0" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 </StackPanel>
 

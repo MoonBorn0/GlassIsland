@@ -49,6 +49,7 @@ public partial class App : System.Windows.Application
             try { settings.Save(AppSettings.DefaultPath); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
+        Lang.Use(settings.Language);
         _window = new IslandWindow(settings);
         var catalog = new Launcher.LauncherBackend();
         _launcher = new LauncherWindow(_window, settings, catalog);
@@ -69,6 +70,7 @@ public partial class App : System.Windows.Application
             {
                 // Dosya yazılamasa da ayarlar bu oturumda geçerli.
             }
+            Lang.Use(s.Language);
             _window.ApplySettings(s);
             _launcher.ApplySettings(s);
             _dock.ApplySettings(s);

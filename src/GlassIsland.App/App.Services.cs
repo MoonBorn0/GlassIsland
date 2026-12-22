@@ -32,12 +32,13 @@ public partial class App
         var bluetooth = new BluetoothService(window);
         var update = new UpdateService(window, settings);
         var notifications = new NotificationService(window, settings);
+        var downloads = new DownloadService(window, settings, DownloadService.Folder());
         var calendar = new CalendarService(CalendarService.DefaultPath);
         var weather = new WeatherService(WeatherService.DefaultPath);
         window.CalendarPage.Calendar = calendar;
         window.WorldPage.Weather = weather;
         window.WorldPage.Clocks = new ClockList(ClockList.DefaultPath);
-        _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, cli, server, usage, stats, claudeLimits, agyLimits, fullscreen, clipboard, capture, bluetooth, update, notifications, calendar, weather });
+        _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, cli, server, usage, stats, claudeLimits, agyLimits, fullscreen, clipboard, capture, bluetooth, update, notifications, calendar, weather, downloads });
         window.AiActivated += status =>
         {
             if (status.Source != "Claude") return;
@@ -72,6 +73,7 @@ public partial class App
         update.Start();
         notifications.Start();
         calendar.Start();
+        downloads.Start();
     }
 
     partial void StopServices()

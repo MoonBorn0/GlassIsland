@@ -19,7 +19,8 @@ namespace GlassIsland.App;
 
 public partial class IslandWindow : Window
 {
-    const double MaxRadius = 24;
+    // XAML'deki ölçüler; pencere bunun _size katıdır.
+    const double BaseWidth = 500, BaseHeight = 200;
     const double MaxEar = 10;
 
     static readonly SolidColorBrush DoneBrush = Frozen(Color.FromRgb(0x6E, 0xE7, 0x9C));
@@ -67,6 +68,7 @@ public partial class IslandWindow : Window
     AppSettings _settings;
     IntPtr _hwnd;
     string _screen = "";
+    double _size = 1, _maxRadius = 24;
     double _curW, _curH, _targetW, _targetH;
     bool _animating, _hovered, _panelOpen, _fullscreen;
     nint _monitor;
@@ -99,7 +101,7 @@ public partial class IslandWindow : Window
 
         _panels = new FrameworkElement[]
         {
-            IdlePanel, MediaCompact, PagesPanel, AiPanel, LevelPanel, BatteryPanel, LimitAlertPanel, PermissionPage, TimerPanel, ReminderPanel, NoticePanel, DevicePanel, UpdatePanel
+            IdlePanel, MediaCompact, PagesPanel, AiPanel, LevelPanel, BatteryPanel, LimitAlertPanel, PermissionPage, TimerPanel, ReminderPanel, NoticePanel, DevicePanel, UpdatePanel, DownloadPanel
         };
 
         var (initW, initH) = IslandLayout.SizeFor(_view, false, false);
@@ -115,6 +117,7 @@ public partial class IslandWindow : Window
         MediaPage.PreviousRequested += () => PreviousRequested?.Invoke();
         MediaPage.SeekRequested += position => SeekRequested?.Invoke(position);
         MediaPage.ReadTimeline = () => ReadTimeline?.Invoke();
+        Lang.Changed += () => { SetPage(_page, 0); Refresh(); };
         ControlPage.DoNotDisturbRequested += Dock.DockFlyout.SetDoNotDisturb;
         AiPage.Activated += status => AiActivated?.Invoke(status);
 
@@ -204,6 +207,7 @@ public partial class IslandWindow : Window
             PositionWindow();
         }
         Machine.DoNotDisturb = settings.DoNotDisturb;
+        ApplyLook();
         bool light = settings.LightGlass;
         Foreground = new SolidColorBrush(light ? Color.FromRgb(0x14, 0x16, 0x1C) : Color.FromRgb(0xF5, 0xF7, 0xFF));
         // Windows'un akrilik bulanıklığı pencere bölgesini yok sayıp tüm pencereyi kare boyuyor; bu yüzden kullanılmıyor.
@@ -215,6 +219,22 @@ public partial class IslandWindow : Window
         ApplyRims();
         if (!settings.ClipboardHistory) Clipboard.Clear(keepPinned: false);
         if (_hwnd != IntPtr.Zero) Refresh();
+    }
+
+    /// <summary>Vurgu rengi, boy, köşeler ve evcil hayvan.</summary>
+    void ApplyLook()
+    {
+        var accent = IslandLook.Accent(_settings.Accent);
+        Resources["AccentBrush"] = Frozen(Color.FromRgb((byte)accent.Soft.R, (byte)accent.Soft.G, (byte)accent.Soft.B));
+        Resources["AccentFillBrush"] = Frozen(Color.FromRgb((byte)accent.Strong.R, (byte)accent.Strong.G, (byte)accent.Strong.B));
+        Pet.Visibility = _settings.Pet ? Visibility.Visible : Visibility.Collapsed;
+        Pet.Still = _settings.DoNotDisturb;
+        double size = IslandLook.Scale(_settings.IslandSize), radius = IslandLook.Radius(_settings.IslandCorners);
+        if (size == _size && radius == _maxRadius) return;
+        (_size, _maxRadius) = (size, radius);
+        RootCanvas.LayoutTransform = size == 1 ? Transform.Identity : new ScaleTransform(size, size);
+        (Width, Height) = (BaseWidth * size, BaseHeight * size);
+        PositionWindow();
     }
 
     void ApplyRims()
@@ -244,7 +264,7 @@ public partial class IslandWindow : Window
         if (!open) EndEdit(returnFocus: true);
 
         ApplyView(v, now, kindChanged);
-        var (w, h) = IslandLayout.SizeFor(v, _hovered, _fullscreen);
+        var (w, h) = IslandLayout.SizeFor(v, _hovered, _fullscreen, _settings.Pet);
         SetTarget(w, h);
     }
 
@@ -258,7 +278,8 @@ public partial class IslandWindow : Window
 
     // ---------- Sayfalı panel ----------
 
-    static readonly string[] PageTitles = { "Müzik", "Kontrol merkezi", "Ses", "Yapay zekâ", "Dosya rafı", "Pano", "Notlar", "Takvim", "Hava ve saatler", "Zamanlayıcı" };
+    static string[] PageTitles => new[] { Lang.T("Müzik"), Lang.T("Kontrol merkezi"), Lang.T("Ses"), Lang.T("Yapay zekâ"), Lang.T("Dosya rafı"),
+        Lang.T("Pano"), Lang.T("Notlar"), Lang.T("Takvim"), Lang.T("Hava ve saatler"), Lang.T("Zamanlayıcı") };
 
     /// <param name="direction">Kayma yönü: 1 sağdan, -1 soldan, 0 animasyonsuz.</param>
     void SetPage(IslandPage page, int direction)
@@ -329,15 +350,13 @@ public partial class IslandWindow : Window
         if (_page == IslandPage.Timer) TimerPage.Update(now);
         var local = now.ToLocalTime();
         PanelClock.Text = local.ToString("HH:mm");
-        PanelDate.Text = local.ToString("d MMMM dddd", Turkish);
+        PanelDate.Text = local.ToString("d MMMM dddd", Lang.Culture);
         MediaPage.Update(Machine.Media);
         int selected = _aiPeriod is { } p ? (int)p + 1 : 0;
         for (int i = 0; i < PeriodTabs.Children.Count; i++) PeriodTabs.Children[i].Opacity = i == selected ? 1 : 0.45;
         AiPage.Update(Machine.AiStatuses(now), v.Limits ?? Array.Empty<SourceLimits>(), v.Usage ?? Array.Empty<SourceUsage>(),
             _aiPeriod, _settings.LightGlass, now);
     }
-
-    static readonly System.Globalization.CultureInfo Turkish = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
 
     void UpdateIdle(IslandView v, DateTime now)
     {
@@ -346,8 +365,10 @@ public partial class IslandWindow : Window
         IdleCapture.Visibility = v.Capture != null ? Visibility.Visible : Visibility.Collapsed;
         MicDot.Visibility = v.Capture?.Microphone.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         CameraDot.Visibility = v.Capture?.Camera.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        bool extras = v.TimerText != null || v.Capture != null;
-        IdleExtras.Visibility = extras ? Visibility.Visible : Visibility.Collapsed;
+        IdleDownload.Visibility = v.Download != null ? Visibility.Visible : Visibility.Collapsed;
+        if (v.Download != null) IdleDownloadText.Text = DownloadTracker.SizeText(v.Download.Bytes);
+        bool extras = v.TimerText != null || v.Capture != null || v.Download != null || _settings.Pet;
+        IdleExtras.Visibility = v.TimerText != null || v.Capture != null || v.Download != null ? Visibility.Visible : Visibility.Collapsed;
         IdleClock.Text = now.ToLocalTime().ToString("HH:mm");
         if (now - _batteryReadAt < TimeSpan.FromSeconds(5) && extras == _idleExtras) return;
         _batteryReadAt = now;
@@ -362,7 +383,7 @@ public partial class IslandWindow : Window
         if (!hasBattery) return;
         bool charging = power.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Online;
         double level = power.BatteryLifePercent;
-        IdleBatteryText.Text = $"%{Math.Round(level * 100)}";
+        IdleBatteryText.Text = Lang.Percent(level * 100);
         IdleBatteryArc.Data = LimitRing.BuildArcGeometry(14, 2, level);
         IdleBatteryArc.Stroke = charging ? DoneBrush : level <= 0.2 ? ErrorBrush : Foreground;
         IdleBolt.Foreground = DoneBrush;
@@ -392,7 +413,7 @@ public partial class IslandWindow : Window
 
             case IslandViewKind.Media:
                 var m = v.Media!;
-                MediaTitleSmall.Text = string.IsNullOrWhiteSpace(m.Title) ? "Bilinmeyen parça" : m.Title;
+                MediaTitleSmall.Text = string.IsNullOrWhiteSpace(m.Title) ? Lang.T("Bilinmeyen parça") : m.Title;
                 SetEqualizer(m.IsPlaying && !_hovered);
                 panel = MediaCompact;
                 break;
@@ -404,10 +425,10 @@ public partial class IslandWindow : Window
                 if (waiting) mainAccent = RimAccent.Orange;
                 AiText.Text = !string.IsNullOrWhiteSpace(ai.Text) ? ai.Text : ai.State switch
                 {
-                    AiState.Running => $"{ai.Source} çalışıyor",
-                    AiState.Waiting => $"{ai.Source} onay bekliyor",
-                    AiState.Done => $"{ai.Source} bitti",
-                    _ => $"{ai.Source}: hata",
+                    AiState.Running => Lang.F("{0} çalışıyor", ai.Source),
+                    AiState.Waiting => Lang.F("{0} onay bekliyor", ai.Source),
+                    AiState.Done => Lang.F("{0} bitti", ai.Source),
+                    _ => Lang.F("{0}: hata", ai.Source),
                 };
                 AiTokens.Text = ai.Tokens is long t ? TokenFormatter.Format(t) + " token" : "";
 
@@ -449,7 +470,7 @@ public partial class IslandWindow : Window
 
             case IslandViewKind.Level:
                 LevelIcon.Text = v.Level == LevelKind.Brightness ? "\uE706" : v.Value <= 0 ? "\uE74F" : "\uE767";
-                LevelText.Text = $"%{Math.Round(v.Value * 100)}";
+                LevelText.Text = Lang.Percent(v.Value * 100);
                 double trackWidth = 300 - 16 - 26 - 44 - 20;
                 LevelFill.Width = trackWidth * v.Value;
                 panel = LevelPanel;
@@ -459,7 +480,7 @@ public partial class IslandWindow : Window
                 int pct = (int)v.Value;
                 BatteryIcon.Text = v.Charging ? "\uEA93" : "\uE83F";
                 BatteryIcon.Foreground = new SolidColorBrush(v.Charging ? Color.FromRgb(0x6E, 0xE7, 0x9C) : pct <= 20 ? Color.FromRgb(0xFF, 0x7A, 0x7A) : (Color)((SolidColorBrush)Foreground).Color);
-                BatteryText.Text = v.Charging ? $"%{pct} · Şarj oluyor" : $"%{pct} · Şarj çıkarıldı";
+                BatteryText.Text = Lang.Percent(pct) + " · " + (v.Charging ? Lang.T("Şarj oluyor") : Lang.T("Şarj çıkarıldı"));
                 panel = BatteryPanel;
                 break;
 
@@ -470,7 +491,7 @@ public partial class IslandWindow : Window
 
             case IslandViewKind.Reminder:
                 ReminderText.Text = v.Reminder;
-                ReminderPanel.ToolTip = v.Reminder + " · Kapatmak için tıkla";
+                ReminderPanel.ToolTip = v.Reminder + " · " + Lang.T("Kapatmak için tıkla");
                 mainAccent = RimAccent.Orange;
                 panel = ReminderPanel;
                 break;
@@ -478,7 +499,7 @@ public partial class IslandWindow : Window
             case IslandViewKind.Notice:
                 NoticeApp.Text = v.Notice!.App;
                 NoticeBody.Text = v.Notice.Body.ReplaceLineEndings(" ");
-                NoticePanel.ToolTip = v.Notice.Body + "\nUygulamayı açmak için tıkla";
+                NoticePanel.ToolTip = v.Notice.Body + "\n" + Lang.T("Uygulamayı açmak için tıkla");
                 panel = NoticePanel;
                 break;
 
@@ -490,7 +511,7 @@ public partial class IslandWindow : Window
                 DeviceBattery.Visibility = device.Battery != null ? Visibility.Visible : Visibility.Collapsed;
                 if (device.Battery is { } charge)
                 {
-                    DeviceBatteryText.Text = $"%{charge}";
+                    DeviceBatteryText.Text = Lang.Percent(charge);
                     DeviceBatteryArc.Data = LimitRing.BuildArcGeometry(16, 2.2, charge / 100.0);
                     DeviceBatteryArc.Stroke = charge <= 20 ? ErrorBrush : DoneBrush;
                 }
@@ -498,8 +519,20 @@ public partial class IslandWindow : Window
                 break;
 
             case IslandViewKind.Update:
-                UpdateText.Text = $"GlassIsland {v.Update!.Version} çıktı";
+                UpdateText.Text = Lang.F("GlassIsland {0} çıktı", v.Update!.Version);
                 panel = UpdatePanel;
+                break;
+
+            case IslandViewKind.Download:
+                var download = v.DownloadCard!;
+                DownloadIcon.Text = download.Done ? "\uE73E" : "\uE896";
+                if (download.Done) DownloadIcon.Foreground = DoneBrush;
+                else DownloadIcon.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
+                DownloadName.Text = download.Name;
+                DownloadSize.Text = DownloadTracker.SizeText(download.Bytes)
+                    + (!download.Done && download.BytesPerSecond > 0 ? " · " + DownloadTracker.SizeText(download.BytesPerSecond) + Lang.T("/sn") : "");
+                DownloadPanel.ToolTip = download.Done ? Lang.T("Klasörde göster") : download.Name;
+                panel = DownloadPanel;
                 break;
 
             case IslandViewKind.Permission:
@@ -518,7 +551,7 @@ public partial class IslandWindow : Window
                         ? (_settings.LightGlass ? AlertLowLightBrush : WaitingBrush)
                         : (_settings.LightGlass ? AlertResetLightBrush : DoneBrush);
                     LimitAlertText.Text = alert.Message;
-                    LimitAlertPanel.ToolTip = alert.Message + " · Kapatmak için tıkla";
+                    LimitAlertPanel.ToolTip = alert.Message + " · " + Lang.T("Kapatmak için tıkla");
                     mainAccent = isLow ? RimAccent.Orange : RimAccent.Green;
                     panel = LimitAlertPanel;
                 }
@@ -533,7 +566,8 @@ public partial class IslandWindow : Window
         if (v.Kind != IslandViewKind.Media) SetEqualizer(false);
         if (_panelOpen) panel = PagesPanel;
         ClockMonitor = panel == IdlePanel ? _monitor : 0;
-        Island.Cursor = v.Kind is IslandViewKind.LimitAlert or IslandViewKind.Reminder or IslandViewKind.Notice or IslandViewKind.Update ? Cursors.Hand : null;
+        Island.Cursor = v.Kind is IslandViewKind.LimitAlert or IslandViewKind.Reminder or IslandViewKind.Notice or IslandViewKind.Update
+            || v.DownloadCard is { Done: true } ? Cursors.Hand : null;
 
         bool bubbleWaiting = ApplySecondary(v.Secondary, !_panelOpen);
         Bubble.Visibility = v.Secondary != null && !_panelOpen ? Visibility.Visible : Visibility.Collapsed;
@@ -729,14 +763,14 @@ public partial class IslandWindow : Window
 
     void ApplySize()
     {
-        double center = Width / 2;
-        _currentGeometry = NotchGeometry.Build(center, _curW, _curH, MaxRadius, MaxEar, outline: false);
+        const double center = BaseWidth / 2;
+        _currentGeometry = NotchGeometry.Build(center, _curW, _curH, _maxRadius, MaxEar, outline: false);
         ShapeFill.Data = _currentGeometry;
-        ShapeRim.Data = NotchGeometry.Build(center, _curW, _curH, MaxRadius, MaxEar, outline: true);
+        ShapeRim.Data = NotchGeometry.Build(center, _curW, _curH, _maxRadius, MaxEar, outline: true);
         // 2 px çizgiyi şekle kırpmak tam 1 px iç kenar ışığı verir (pencere bölgesi tarafından kesilmez).
         ShapeRim.Clip = _currentGeometry;
 
-        var (left, width) = IslandLayout.CenteredSpan(center, _curW, VisualTreeHelper.GetDpi(this).DpiScaleX);
+        var (left, width) = IslandLayout.CenteredSpan(center, _curW, VisualTreeHelper.GetDpi(this).DpiScaleX * _size);
         Canvas.SetLeft(Island, left);
         Island.Width = width;
         Island.Height = _curH;
@@ -748,8 +782,8 @@ public partial class IslandWindow : Window
     {
         if (_hwnd == IntPtr.Zero || _currentGeometry == null) return;
         var target = PresentationSource.FromVisual(this)?.CompositionTarget;
-        double scaleX = target?.TransformToDevice.M11 ?? 1.0;
-        double scaleY = target?.TransformToDevice.M22 ?? 1.0;
+        double scaleX = (target?.TransformToDevice.M11 ?? 1.0) * _size;
+        double scaleY = (target?.TransformToDevice.M22 ?? 1.0) * _size;
 
         var key = (_curW, _curH, scaleX, scaleY);
         if (!force && _lastRegionKey == key) return;
@@ -796,9 +830,9 @@ public partial class IslandWindow : Window
     bool CursorInHoverZone()
     {
         if (_hwnd == IntPtr.Zero || !GetCursorPos(out var p)) return false;
-        var cursor = PointFromScreen(new Point(p.X, p.Y));
+        var cursor = RootCanvas.PointFromScreen(new Point(p.X, p.Y));
         double w = Math.Max(_curW, _targetW), h = Math.Max(_curH, _targetH);
-        var zone = new Rect((Width - w) / 2, 0, w, h);
+        var zone = new Rect((BaseWidth - w) / 2, 0, w, h);
         zone.Inflate(6, 6);
         return zone.Contains(cursor);
     }
@@ -813,6 +847,14 @@ public partial class IslandWindow : Window
         {
             Machine.DismissUpdate();
             Services.UpdateService.Open(update);
+            Refresh();
+            e.Handled = true;
+            return;
+        }
+        if (_view.DownloadCard is { Done: true } download)
+        {
+            Machine.DismissDownload();
+            Services.DownloadService.Reveal(download);
             Refresh();
             e.Handled = true;
             return;
