@@ -109,13 +109,16 @@ internal static class AudioMixer
             if (sessionIds.Contains(session.GetSessionInstanceIdentifier)) session.SimpleAudioVolume.Mute = muted;
         });
 
-    internal static bool SetDefaultOutput(string id)
+    internal static bool SetDefaultOutput(string id) => SetDefault(DataFlow.Render, id);
+    internal static bool SetDefaultInput(string id) => SetDefault(DataFlow.Capture, id);
+
+    static bool SetDefault(DataFlow flow, string id)
     {
         try
         {
             // İletişim cihazı bilerek ayrı seçilmiş olabilir (ör. SteelSeries Sonar'ın sohbet kanalı); öyleyse ona dokunma.
             using var devices = new MMDeviceEnumerator();
-            bool together = DefaultId(devices, Role.Communications) == DefaultId(devices, Role.Multimedia);
+            bool together = DefaultId(devices, flow, Role.Communications) == DefaultId(devices, flow, Role.Multimedia);
             var policy = (IPolicyConfig)new PolicyConfig();
             try
             {
@@ -129,9 +132,26 @@ internal static class AudioMixer
         catch (Exception e) when (AudioError(e)) { return false; }
     }
 
-    static string DefaultId(MMDeviceEnumerator devices, Role role)
+    internal static (IReadOnlyList<(string Id, string Name)> Inputs, string? DefaultId) ReadInputs()
     {
-        using var device = devices.GetDefaultAudioEndpoint(DataFlow.Render, role);
+        var inputs = new List<(string Id, string Name)>();
+        string? defaultId = null;
+        try
+        {
+            using var devices = new MMDeviceEnumerator();
+            foreach (var device in devices.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active))
+                try { using (device) inputs.Add((device.ID, device.FriendlyName)); }
+                catch (Exception e) when (AudioError(e)) { }
+            try { defaultId = DefaultId(devices, DataFlow.Capture, Role.Multimedia); }
+            catch (Exception e) when (AudioError(e)) { }
+        }
+        catch (Exception e) when (AudioError(e)) { }
+        return (inputs, defaultId);
+    }
+
+    static string DefaultId(MMDeviceEnumerator devices, DataFlow flow, Role role)
+    {
+        using var device = devices.GetDefaultAudioEndpoint(flow, role);
         return device.ID;
     }
 
