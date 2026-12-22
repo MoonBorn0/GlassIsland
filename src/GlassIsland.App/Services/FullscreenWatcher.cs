@@ -45,7 +45,7 @@ internal sealed class FullscreenWatcher : IDisposable
     }
 
     /// <summary>Verilen monitörde önde tam ekran bir pencere varsa true.</summary>
-    static bool IsFullscreen(IntPtr ownMonitor)
+    internal static bool IsFullscreen(IntPtr ownMonitor)
     {
         var hwnd = Win32.GetForegroundWindow();
         if (hwnd == IntPtr.Zero || Win32.GetWindowThreadProcessId(hwnd, out uint pid) == 0 ||

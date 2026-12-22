@@ -27,6 +27,7 @@ internal partial class ControlPage : UserControl
     bool _active, _dnd, _radioBusy;
 
     public event Action<bool>? DoNotDisturbRequested;
+    public event Action? SnipRequested;
 
     public ControlPage()
     {
@@ -164,7 +165,7 @@ internal partial class ControlPage : UserControl
         Refresh();
     }
 
-    void Clip_Click(object sender, RoutedEventArgs e) => Open("ms-screenclip:");
+    void Clip_Click(object sender, RoutedEventArgs e) => SnipRequested?.Invoke();
     void Lock_Click(object sender, RoutedEventArgs e) => SystemControls.LockWorkStation();
 
     static void Open(string uri)

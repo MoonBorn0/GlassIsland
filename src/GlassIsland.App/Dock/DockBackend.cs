@@ -249,14 +249,17 @@ public sealed class DockBackend : IDockBackend, IDisposable
     public void Launch(DockItem item)
     {
         if (Find(item)?.App is not { } app) return;
-        if (app.Shortcut != null) { StartFile(app.Shortcut); return; }
+        if (app.Shortcut != null) StartFile(app.Shortcut);
+        else Task.Run(() => StartApp(app));
+    }
+
+    /// <summary>Uygulamayı kısayolu olmadan açar. Uygulama listesini taradığı için arka planda çağrılır.</summary>
+    internal static void StartApp(DockApp app)
+    {
         // Listede olmayan bir kimliği kabuk sessizce yok sayar (Steam); hedefi uygulama listesinden çöz.
-        Task.Run(() =>
-        {
-            var target = DockModel.LaunchTarget(app, DockInventory.Catalog(),
-                Environment.GetFolderPath(Environment.SpecialFolder.Windows));
-            if ((target == null || !StartFile(target)) && app.Exe != null) StartFile(app.Exe);
-        });
+        var target = DockModel.LaunchTarget(app, DockInventory.Catalog(),
+            Environment.GetFolderPath(Environment.SpecialFolder.Windows));
+        if ((target == null || !StartFile(target)) && app.Exe != null) StartFile(app.Exe);
     }
 
     public Task<IReadOnlyList<JumpCategory>> JumpList(DockItem item)

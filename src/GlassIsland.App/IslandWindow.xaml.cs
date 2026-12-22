@@ -58,6 +58,9 @@ public partial class IslandWindow : Window
     /// <summary>Kullanıcı adadaki yapay zeka durumuna tıkladı (ör. Claude penceresini öne getirmek için).</summary>
     public event Action<AiStatus>? AiActivated;
 
+    /// <summary>Kontrol merkezinden ekran görüntüsü istendi.</summary>
+    public event Action? SnipRequested;
+
     /// <summary>Kullanıcı izin isteğini terminalde yanıtlamak istedi.</summary>
     public event Action<PermissionRequest>? PermissionTerminalRequested;
 
@@ -119,6 +122,13 @@ public partial class IslandWindow : Window
         MediaPage.ReadTimeline = () => ReadTimeline?.Invoke();
         Lang.Changed += () => { SetPage(_page, 0); Refresh(); };
         ControlPage.DoNotDisturbRequested += Dock.DockFlyout.SetDoNotDisturb;
+        ControlPage.SnipRequested += () =>
+        {
+            // Açık panel görüntüde çıkmasın.
+            _hovered = false;
+            Refresh();
+            SnipRequested?.Invoke();
+        };
         AiPage.Activated += status => AiActivated?.Invoke(status);
 
         PermissionPage.Answered += (ticket, answer) => Machine.Permissions.Answer(ticket, answer, DateTime.UtcNow);
@@ -254,6 +264,21 @@ public partial class IslandWindow : Window
     {
         var now = DateTime.UtcNow;
         var v = Machine.Current(now);
+        // Oyunda yalnızca kullanıcının kendi kurduğu süre ve hatırlatma görünür.
+        bool away = _gaming && v.Kind is not (IslandViewKind.Timer or IslandViewKind.Reminder);
+        if (away != _away)
+        {
+            _away = away;
+            if (away)
+            {
+                _hovered = false;
+                EndEdit(returnFocus: false);
+                ClockMonitor = 0;
+                Hide();
+            }
+            else Show(); // ShowActivated kapalı: oyunun odağını almaz
+        }
+        if (away) return;
         bool open = IslandLayout.IsPanelOpen(v.Kind, _hovered);
         if (open && !_panelOpen) SetPage(IslandLayout.PageFor(v.Kind, _page), 0);
         // İçeri çekilmiş görünüm: fare üstünde değilse yalnızca pil ve saat görünür.
@@ -273,6 +298,16 @@ public partial class IslandWindow : Window
     {
         if (fullscreen == _fullscreen) return;
         _fullscreen = fullscreen;
+        Refresh();
+    }
+
+    bool _gaming, _away;
+
+    /// <summary>Oyun önde: ada gizlenir.</summary>
+    internal void SetGaming(bool gaming)
+    {
+        if (gaming == _gaming) return;
+        _gaming = gaming;
         Refresh();
     }
 

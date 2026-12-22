@@ -17,6 +17,7 @@ public partial class App : System.Windows.Application
     IslandWindow? _window;
     LauncherWindow? _launcher;
     DockWindow? _dock;
+    SettingsWindow? _settingsWindow;
     Dock.StartPanel? _start;
     Launcher.StartKeyService? _startKey;
     Dock.DockDisplays? _displays;
@@ -51,7 +52,8 @@ public partial class App : System.Windows.Application
         }
         Lang.Use(settings.Language);
         _window = new IslandWindow(settings);
-        var catalog = new Launcher.LauncherBackend();
+        var workspaces = new Services.WorkspaceService();
+        var catalog = new Launcher.LauncherBackend(settings, workspaces);
         _launcher = new LauncherWindow(_window, settings, catalog);
         _dockBackend = new Dock.DockBackend();
         _dock = new DockWindow(settings, _dockBackend);
@@ -84,12 +86,29 @@ public partial class App : System.Windows.Application
             if (!s.Dock) _start?.Close();
             _displays?.Apply(s);
             _taskbarTint.ApplySettings(s);
+            ApplySnipHotkey(s.SnipHotkey);
+            _settingsWindow?.Reload();
         }
+        void OpenSettings()
+        {
+            if (_settingsWindow == null)
+            {
+                _settingsWindow = new SettingsWindow(settings, Apply, workspaces);
+                _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+            }
+            _settingsWindow.ShowPage(SettingsWindow.SettingsPage.General);
+        }
+        catalog.Commands =
+        [
+            new("Ekran görüntüsü al", "\uE7A8", "Alan seç, kopyala ya da rafa at", () => StartSnip(Capture.SnipMode.Choose)),
+            new("Ekrandaki yazıyı kopyala", "\uE8D2", "Alan seç, içindeki yazı panoya gelsin", () => StartSnip(Capture.SnipMode.Text)),
+            new("GlassIsland ayarları", "\uE713", "Ada, dock, başlatıcı ve düzenler", OpenSettings),
+        ];
         Dock.DockFlyout.SettingsChanged += Apply;
         _window.Show();
         _dock.Show();
         _taskbarTint.Start();
-        _tray = new TrayIcon(settings, Apply, () => Shutdown(), _launcher.Toggle);
+        _tray = new TrayIcon(settings, Apply, () => Shutdown(), _launcher.Toggle, OpenSettings);
         _dock.SettingsMenuRequested += _tray.ShowMenu;
         _dock.SearchRequested += _launcher.Toggle;
         FrameworkElement? startAnchor = null;
@@ -101,7 +120,7 @@ public partial class App : System.Windows.Application
                 _start.Close();
                 if (same) return;
             }
-            var panel = new Dock.StartPanel(catalog, settings.LightGlass, _tray.ShowMenu);
+            var panel = new Dock.StartPanel(catalog, settings.LightGlass, OpenSettings);
             panel.Closed += (_, _) =>
             {
                 if (_start == panel) { _start = null; startAnchor = null; }

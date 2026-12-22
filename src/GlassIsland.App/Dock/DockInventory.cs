@@ -185,7 +185,7 @@ internal static class DockInventory
         }), previous);
     }
 
-    static string? ImagePath(uint pid)
+    internal static string? ImagePath(uint pid)
     {
         var process = OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, pid);
         if (process == 0) return null;

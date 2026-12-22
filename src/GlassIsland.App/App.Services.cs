@@ -32,13 +32,14 @@ public partial class App
         var bluetooth = new BluetoothService(window);
         var update = new UpdateService(window, settings);
         var notifications = new NotificationService(window, settings);
+        var game = new GameModeService(window, settings);
         var downloads = new DownloadService(window, settings, DownloadService.Folder());
         var calendar = new CalendarService(CalendarService.DefaultPath);
         var weather = new WeatherService(WeatherService.DefaultPath);
         window.CalendarPage.Calendar = calendar;
         window.WorldPage.Weather = weather;
         window.WorldPage.Clocks = new ClockList(ClockList.DefaultPath);
-        _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, cli, server, usage, stats, claudeLimits, agyLimits, fullscreen, clipboard, capture, bluetooth, update, notifications, calendar, weather, downloads });
+        _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, cli, server, usage, stats, claudeLimits, agyLimits, fullscreen, clipboard, capture, bluetooth, update, notifications, calendar, weather, downloads, game });
         window.AiActivated += status =>
         {
             if (status.Source != "Claude") return;
@@ -51,7 +52,7 @@ public partial class App
             if (request.Source == "Claude") Win32.FocusWindow(claude.WindowOf(request.SessionId));
         };
 
-        var hotkey = new Launcher.HotkeyService(launcher.Toggle);
+        var hotkey = new Launcher.HotkeyService(Launcher.HotkeyService.Space, launcher.Toggle);
         _services.Add(hotkey);
         if (!hotkey.Registered) _tray?.ShowHotkeyConflict();
 
@@ -74,11 +75,31 @@ public partial class App
         notifications.Start();
         calendar.Start();
         downloads.Start();
+        game.Start();
+        window.SnipRequested += () => StartSnip(Capture.SnipMode.Choose);
+        ApplySnipHotkey(settings.SnipHotkey);
+    }
+
+    Launcher.HotkeyService? _snipHotkey;
+
+    void ApplySnipHotkey(bool enabled)
+    {
+        if (enabled == (_snipHotkey != null)) return;
+        _snipHotkey?.Dispose();
+        _snipHotkey = enabled ? new Launcher.HotkeyService(Launcher.HotkeyService.PrintScreen, () => Capture.Snip.Start(Capture.SnipMode.Choose, _window!.Shelf)) : null;
+    }
+
+    /// <summary>GlassIsland'ın kendi penceresinden istenen görüntü: o pencere kapanıp ekrandan silinene kadar kısa bir süre beklenir.</summary>
+    async void StartSnip(Capture.SnipMode mode)
+    {
+        await System.Threading.Tasks.Task.Delay(350);
+        Capture.Snip.Start(mode, _window!.Shelf);
     }
 
     partial void StopServices()
     {
         Dock.DockFlyout.GetSettings = null;
+        _snipHotkey?.Dispose();
         foreach (var s in _services)
         {
             try { s.Dispose(); } catch { }

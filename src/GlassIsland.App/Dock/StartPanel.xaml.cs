@@ -167,8 +167,11 @@ internal partial class StartPanel : Window
         _catalog.Activate(item);
     }
 
-    // Panel açık kalır: solarak kapanan panel, üstünde açılan menüyü de kapatıyordu.
-    void Options(object sender, RoutedEventArgs e) => _options();
+    void Options(object sender, RoutedEventArgs e)
+    {
+        Close();
+        _options();
+    }
     void Settings(object sender, RoutedEventArgs e)
     {
         Close();

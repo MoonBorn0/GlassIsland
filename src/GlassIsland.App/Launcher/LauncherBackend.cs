@@ -1,10 +1,12 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Media;
 using GlassIsland.App.Native;
+using GlassIsland.App.Services;
 using GlassIsland.Core;
 
 namespace GlassIsland.App.Launcher;
@@ -21,6 +23,16 @@ public sealed class LauncherBackend : ILauncherBackend
         ["Settings", "Ayarlar", "windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel"]
     ];
 
+    const string SavePrefix = "düzen ";
+    const string SaveId = "save:";
+
+    readonly AppSettings _settings;
+    readonly WorkspaceService _workspaces;
+    readonly RatesService _rates = new(RatesService.DefaultPath);
+
+    /// <summary>Başlatıcıdan çalıştırılabilen GlassIsland işlemleri.</summary>
+    internal IReadOnlyList<LauncherCommand> Commands { get; set; } = [];
+
     readonly LaunchHistory _history = new();
     readonly Dictionary<string, ImageSource?> _icons = new();
     Dictionary<string, OpenWindow> _windows = new();
@@ -29,7 +41,12 @@ public sealed class LauncherBackend : ILauncherBackend
     bool _scanning;
     long _nextScan;
 
-    public LauncherBackend() => RefreshCatalog();
+    internal LauncherBackend(AppSettings settings, WorkspaceService workspaces)
+    {
+        _settings = settings;
+        _workspaces = workspaces;
+        RefreshCatalog();
+    }
 
     internal IReadOnlyList<LauncherItem> Applications => _apps;
 
@@ -65,8 +82,53 @@ public sealed class LauncherBackend : ILauncherBackend
         _windows = current;
     }
 
-    public IReadOnlyList<LauncherItem> Search(string query, int max = 8) =>
-        LauncherSearch.Rank(_apps.Concat(_windows.Values.Select(w => w.Item)), query, _history.Counts, max);
+    public IReadOnlyList<LauncherItem> Search(string query, int max = 8)
+    {
+        if (SaveName(query) is { } name)
+            return [new(SaveId + name, $"Şu anki pencereleri “{name}” olarak kaydet", LauncherItemKind.Command,
+                _workspaces.List.Find(name) == null ? "Çalışma düzeni" : "Aynı adlı düzenin yerine geçer")];
+        if (query.Equals(SavePrefix.Trim(), StringComparison.CurrentCultureIgnoreCase))
+            return [new(SaveId, "Düzenin adını yaz", LauncherItemKind.Command, "Örnek: düzen Ders")];
+        var found = LauncherSearch.Rank(_apps.Concat(_windows.Values.Select(w => w.Item)).Concat(Workspaces)
+            .Concat(Commands.Select(c => new LauncherItem(c.Name, c.Name, LauncherItemKind.Command, c.Detail))), query, _history.Counts, max);
+        return Answer(query) is { } answer ? LauncherSearch.Combine(found, [answer], max) : found;
+    }
+
+    /// <summary>"düzen Ders" → "Ders".</summary>
+    static string? SaveName(string query) =>
+        query.StartsWith(SavePrefix, StringComparison.CurrentCultureIgnoreCase) && query[SavePrefix.Length..].Trim() is { Length: > 0 } name ? name : null;
+
+    LauncherItem? Answer(string query) =>
+        QuickAnswers.For(query, _settings.Currency ? _rates.Current : null) is { } answer
+            ? new(answer.Copy, answer.Text, LauncherItemKind.Answer, answer.Detail) : null;
+
+    public async Task<IReadOnlyList<LauncherItem>> SearchMoreAsync(string query, int max = 8)
+    {
+        if (SaveName(query) != null) return [];
+        if (QuickAnswers.NeedsRates(query))
+        {
+            if (!_settings.Currency) return [];
+            await _rates.RefreshAsync();
+            return Answer(query) is { } answer ? [answer] : [];
+        }
+        return _settings.FileSearch && Answer(query) == null ? await FileIndex.SearchAsync(query, max) : [];
+    }
+
+    public IReadOnlyList<LauncherItem> Workspaces => _workspaces.List.Items
+        .Select(w => new LauncherItem(w.Name, w.Name, LauncherItemKind.Workspace,
+            string.Join(" · ", w.Windows.Select(x => x.Name).Distinct()))).ToArray();
+
+    public bool StaysOpen(LauncherItem item) => item.Kind == LauncherItemKind.Command && item.Id.StartsWith(SaveId, StringComparison.Ordinal);
+
+    public string Glyph(LauncherItem item) => item.Kind switch
+    {
+        LauncherItemKind.Window => "\uE7C4",
+        LauncherItemKind.Workspace => "\uE737",
+        LauncherItemKind.Command => Commands.FirstOrDefault(c => c.Name == item.Id)?.Glyph ?? "\uE74E",
+        LauncherItemKind.File => "\uE8A5",
+        LauncherItemKind.Answer => "\uE8EF",
+        _ => "\uE71D",
+    };
 
     public IReadOnlyList<LauncherItem> Pinned(int count)
     {
@@ -96,14 +158,41 @@ public sealed class LauncherBackend : ILauncherBackend
     public ImageSource? Icon(LauncherItem item)
     {
         if (_icons.TryGetValue(item.Id, out var cached)) return cached;
-        var path = item.Kind == LauncherItemKind.App
-            ? @"shell:AppsFolder\" + item.Id
-            : _windows.GetValueOrDefault(item.Id)?.Exe;
+        var path = item.Kind switch
+        {
+            LauncherItemKind.App => @"shell:AppsFolder\" + item.Id,
+            LauncherItemKind.Window => _windows.GetValueOrDefault(item.Id)?.Exe,
+            LauncherItemKind.File => item.Id,
+            _ => null,
+        };
+        // Dosya simgeleri önbelleğe girmez: aranan her dosya bellekte kalmasın.
+        if (item.Kind == LauncherItemKind.File) return ShellIcon.Load(path!);
         return path == null ? null : _icons[item.Id] = ShellIcon.Load(path);
     }
 
     public void Activate(LauncherItem item)
     {
+        switch (item.Kind)
+        {
+            case LauncherItemKind.Workspace:
+                if (_workspaces.List.Find(item.Id) is { } workspace) _ = _workspaces.OpenAsync(workspace);
+                return;
+            case LauncherItemKind.Command when StaysOpen(item):
+                _workspaces.SaveCurrent(item.Id[SaveId.Length..]);
+                return;
+            case LauncherItemKind.Command:
+                Commands.FirstOrDefault(c => c.Name == item.Id)?.Run();
+                return;
+            case LauncherItemKind.Answer:
+                try { System.Windows.Clipboard.SetDataObject(item.Id, true); }
+                catch (System.Runtime.InteropServices.COMException) { /* pano başka programda açık */ }
+                return;
+            case LauncherItemKind.File:
+                try { Process.Start(new ProcessStartInfo(item.Id) { UseShellExecute = true })?.Dispose(); }
+                catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { Debug.WriteLine(e); }
+                return;
+        }
+
         if (item.Kind == LauncherItemKind.Window)
         {
             if (_windows.TryGetValue(item.Id, out var window) &&

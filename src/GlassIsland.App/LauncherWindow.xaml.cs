@@ -264,6 +264,7 @@ public partial class LauncherWindow : Window
             PositionWindow();
             RefreshClock(force: true);
             RefreshPinned();
+            RefreshWorkspaces();
             RefreshLiveWidgets(updateHeight: false);
 
             double targetH = ComputeTargetHeight();
@@ -380,6 +381,7 @@ public partial class LauncherWindow : Window
         EmptyResultsText.Foreground = mutedFg;
 
         PinnedHeader.Foreground = subtleFg;
+        WorkspaceHeader.Foreground = subtleFg;
         SystemCardHeader.Foreground = subtleFg;
         LimitsCardHeader.Foreground = subtleFg;
 
@@ -490,7 +492,7 @@ public partial class LauncherWindow : Window
                 fallbackGlyph = new TextBlock
                 {
                     FontFamily = _iconFont ?? FontFamily,
-                    Text = item.Kind == LauncherItemKind.Window ? "\uE7C4" : "\uE71D",
+                    Text = _backend.Glyph(item),
                     FontSize = 17,
                     Foreground = glyphFg,
                     HorizontalAlignment = HorizontalAlignment.Center,
@@ -526,6 +528,38 @@ public partial class LauncherWindow : Window
         }
 
         UpdateWidgetsAreaVisibility();
+    }
+
+    void RefreshWorkspaces()
+    {
+        WorkspacePanel.Children.Clear();
+        foreach (var item in _backend.Workspaces)
+            WorkspacePanel.Children.Add(WorkspaceChip(_backend.Glyph(item), item.Name, item.Detail, () => ActivateItem(item)));
+        WorkspacePanel.Children.Add(WorkspaceChip("\uE710", "Pencereleri kaydet", "Açık pencerelerin yerini yeni bir düzen olarak kaydet", () =>
+        {
+            // Ad arama kutusunda yazılır: "düzen Ders" + Enter.
+            SearchBox.Text = "düzen ";
+            FocusSearchBox();
+        }));
+    }
+
+    Border WorkspaceChip(string glyph, string text, string? toolTip, Action click)
+    {
+        bool light = _settings.LightGlass;
+        var content = new StackPanel { Orientation = Orientation.Horizontal };
+        content.Children.Add(new TextBlock { Text = glyph, FontFamily = _iconFont ?? FontFamily, FontSize = 12, Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) });
+        content.Children.Add(new TextBlock { Text = text, FontSize = 12.5, MaxWidth = 160, TextTrimming = TextTrimming.CharacterEllipsis });
+        var chip = new Border
+        {
+            CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), Padding = new Thickness(11, 6, 12, 6), Margin = new Thickness(0, 0, 6, 6),
+            Background = light ? LightCardFill : DarkCardFill, BorderBrush = light ? LightCardBorder : DarkCardBorder,
+            Cursor = Cursors.Hand, ToolTip = toolTip, Child = content,
+        };
+        chip.MouseEnter += (_, _) => chip.Background = light ? LightRowSelectedFill : DarkRowSelectedFill;
+        chip.MouseLeave += (_, _) => chip.Background = light ? LightCardFill : DarkCardFill;
+        chip.MouseLeftButtonUp += (_, e) => { e.Handled = true; click(); };
+        System.Windows.Automation.AutomationProperties.SetName(chip, text);
+        return chip;
     }
 
     void UpdatePinnedTileTheme()
@@ -638,7 +672,7 @@ public partial class LauncherWindow : Window
         else
         {
             ResultsContainer.Visibility = Visibility.Collapsed;
-            WidgetsArea.Visibility = (_hasPinned || _hasLiveWidgets) ? Visibility.Visible : Visibility.Collapsed;
+            WidgetsArea.Visibility = Visibility.Visible;
         }
     }
 
@@ -904,6 +938,24 @@ public partial class LauncherWindow : Window
         try { found = _backend.Search(query, MaxResults) ?? Array.Empty<LauncherItem>(); }
         catch { found = Array.Empty<LauncherItem>(); }
 
+        ShowResults(found, keepSelection: false);
+        SearchMore(query, found);
+    }
+
+    /// <summary>Dosyalar ve döviz sonucu biraz sonra gelir; sorgu bu arada değiştiyse yok sayılır.</summary>
+    async void SearchMore(string query, IReadOnlyList<LauncherItem> found)
+    {
+        IReadOnlyList<LauncherItem> late;
+        try { late = await _backend.SearchMoreAsync(query, MaxResults); }
+        catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); return; }
+        if (late.Count == 0 || !IsVisible || !_inSearchMode || SearchBox.Text.Trim() != query) return;
+        ShowResults(LauncherSearch.Combine(found, late, MaxResults), keepSelection: true);
+    }
+
+    void ShowResults(IReadOnlyList<LauncherItem> found, bool keepSelection)
+    {
+        // İlk satırdaki seçim yeni ilk satıra geçer; kullanıcı başka satıra indiyse orada kalır.
+        var selected = keepSelection && _selectedIndex > 0 ? _results[_selectedIndex] : null;
         _inSearchMode = true;
         _results.Clear();
         _resultVisuals.Clear();
@@ -929,7 +981,7 @@ public partial class LauncherWindow : Window
                 _resultVisuals.Add(row);
                 ResultsListPanel.Children.Add(row.Root);
             }
-            _selectedIndex = 0;
+            _selectedIndex = selected == null ? 0 : Math.Max(0, _results.IndexOf(selected));
             UpdateResultSelectionVisuals();
         }
 
@@ -977,7 +1029,7 @@ public partial class LauncherWindow : Window
             fallbackGlyph = new TextBlock
             {
                 FontFamily = _iconFont ?? FontFamily,
-                Text = item.Kind == LauncherItemKind.Window ? "\uE7C4" : "\uE71D",
+                Text = _backend.Glyph(item),
                 FontSize = 15,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -1010,7 +1062,7 @@ public partial class LauncherWindow : Window
         var nameText = new TextBlock
         {
             Text = item.Name,
-            FontSize = 13.5,
+            FontSize = item.Kind == LauncherItemKind.Answer ? 17 : 13.5,
             FontWeight = FontWeights.SemiBold,
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
@@ -1031,10 +1083,18 @@ public partial class LauncherWindow : Window
         Grid.SetColumn(textStack, 1);
         grid.Children.Add(textStack);
 
-        // Tür etiketi: UYGULAMA / PENCERE
+        // Tür etiketi: UYGULAMA / PENCERE / DOSYA…
         var kindText = new TextBlock
         {
-            Text = item.Kind == LauncherItemKind.Window ? "PENCERE" : "UYGULAMA",
+            Text = item.Kind switch
+            {
+                LauncherItemKind.Window => "PENCERE",
+                LauncherItemKind.File => "DOSYA",
+                LauncherItemKind.Workspace => "DÜZEN",
+                LauncherItemKind.Command => "KOMUT",
+                LauncherItemKind.Answer => "ENTER İLE KOPYALA",
+                _ => "UYGULAMA",
+            },
             FontSize = 9.5,
             FontWeight = FontWeights.SemiBold,
         };
@@ -1087,6 +1147,20 @@ public partial class LauncherWindow : Window
     {
         var menu = JumpMenu.Create();
         target.ContextMenu = menu;
+        if (item.Kind == LauncherItemKind.File)
+        {
+            AddFileAction("Klasörde göster", () => Services.DownloadService.Reveal(item.Id));
+            AddFileAction("Rafa at", () => _island.Shelf.Add([item.Id]));
+            AddFileAction("Yolu kopyala", () => Clipboard.SetDataObject(item.Id, true));
+            return;
+
+            void AddFileAction(string text, Action run)
+            {
+                var entry = new MenuItem { Header = text };
+                entry.Click += (_, _) => { HideLauncher(); run(); };
+                menu.Items.Add(entry);
+            }
+        }
         target.ContextMenuOpening += (_, e) =>
         {
             if (!JumpMenu.Fill(menu, item.Kind == LauncherItemKind.App ? item.Id : null, HideLauncher, extra)) e.Handled = true;
@@ -1145,7 +1219,8 @@ public partial class LauncherWindow : Window
 
     void ActivateItem(LauncherItem item)
     {
-        HideLauncher();
+        bool stay = _backend.StaysOpen(item);
+        if (!stay) HideLauncher();
         try
         {
             _backend.Activate(item);
@@ -1154,6 +1229,10 @@ public partial class LauncherWindow : Window
         {
             // Arka uç hatası uygulamayı çökertmesin.
         }
+        if (!stay) return;
+        RefreshWorkspaces();
+        ResetQueryState(updateHeight: true);
+        FocusSearchBox();
     }
 
     // ---------- Klavye ve düğme olayları ----------

@@ -98,8 +98,14 @@ internal sealed class DownloadService : IDisposable
     /// <summary>Biten dosyayı klasöründe seçili gösterir; dosyayı açmaz.</summary>
     internal static void Reveal(DownloadInfo download)
     {
-        if (download.Path == null || !File.Exists(download.Path)) return;
-        try { Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{download.Path}\""))?.Dispose(); }
+        if (download.Path != null) Reveal(download.Path);
+    }
+
+    /// <summary>Dosyayı ya da klasörü Gezgin'de seçili gösterir.</summary>
+    internal static void Reveal(string path)
+    {
+        if (!Path.Exists(path)) return;
+        try { Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\""))?.Dispose(); }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException) { }
     }
 
