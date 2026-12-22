@@ -24,7 +24,7 @@ using UserControl = System.Windows.Controls.UserControl;
 
 namespace GlassIsland.App.Notch;
 
-/// <summary>Dosya rafı: bırakılan dosyalar buradan başka uygulamalara sürüklenir. Çift tıklama dosyayı açar.</summary>
+/// <summary>Dosya rafı: bırakılan dosyalar buradan başka uygulamalara sürüklenir. Tıklama seçer, çift tıklama dosyayı açar.</summary>
 internal partial class ShelfPage : UserControl
 {
     /// <summary>Raftan dışarı sürükleme sürüyor; ada kendi dosyalarını geri almasın.</summary>
@@ -37,7 +37,7 @@ internal partial class ShelfPage : UserControl
     {
         InitializeComponent();
         Lang.Changed += () => { _stale = true; Rebuild(); };
-        MakeDraggable(DragAll, () => _shelf!.Paths);
+        MakeDraggable(DragAll, () => _shelf!.Selected is { Count: > 0 } selected ? selected : _shelf.Paths);
         Phone.FileReceived += path => _shelf?.Add(new[] { path });
         Phone.Closed += () => ShowPhone(false);
     }
@@ -48,6 +48,7 @@ internal partial class ShelfPage : UserControl
         {
             _shelf = value;
             value.Changed += () => { _stale = true; Rebuild(); };
+            value.SelectionChanged += ShowSelection;
         }
     }
 
@@ -73,7 +74,19 @@ internal partial class ShelfPage : UserControl
         bool any = _shelf.Paths.Count > 0;
         Empty.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
         DragAll.Visibility = ClearButton.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
-        CountText.Text = any ? Lang.F("{0} öğe", _shelf.Paths.Count) : "";
+        ShowSelection();
+    }
+
+    /// <summary>Seçilenleri işaretler; seçim varken alttaki düğmeler yalnızca onlara uygulanır.</summary>
+    void ShowSelection()
+    {
+        var selected = _shelf!.Selected;
+        foreach (Grid tile in Files.Children)
+            tile.Children[0].Visibility = selected.Contains((string)tile.Tag) ? Visibility.Visible : Visibility.Hidden;
+        bool some = selected.Count > 0;
+        CountText.Text = some ? Lang.F("{0} seçili", selected.Count) : _shelf.Paths.Count > 0 ? Lang.F("{0} öğe", _shelf.Paths.Count) : "";
+        DragText.Text = some ? Lang.T("Seçilenleri sürükle") : Lang.T("Hepsini sürükle");
+        ClearButton.Content = some ? Lang.T("Kaldır") : Lang.T("Temizle");
     }
 
     FrameworkElement Tile(string path)
@@ -91,12 +104,15 @@ internal partial class ShelfPage : UserControl
             HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Hidden,
         };
         remove.Click += (_, _) => _shelf!.Remove(path);
-        var tile = new Grid { Width = 82, Margin = new Thickness(3), Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = path };
+        var tile = new Grid { Width = 82, Margin = new Thickness(3), Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = path, Tag = path };
+        var mark = new Border { CornerRadius = new CornerRadius(12), Opacity = 0.45, Visibility = Visibility.Hidden };
+        mark.SetResourceReference(Border.BackgroundProperty, "AccentFillBrush");
+        tile.Children.Add(mark);
         tile.Children.Add(stack);
         tile.Children.Add(remove);
         tile.MouseEnter += (_, _) => remove.Visibility = Visibility.Visible;
         tile.MouseLeave += (_, _) => remove.Visibility = Visibility.Hidden;
-        MakeDraggable(tile, () => new[] { path });
+        MakeDraggable(tile, () => _shelf!.DragSet(path), () => _shelf!.Toggle(path));
         tile.MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2) Open(path); };
         LoadIcon();
         return tile;
@@ -114,11 +130,16 @@ internal partial class ShelfPage : UserControl
 
     static bool Exists(string path) => File.Exists(path) || Directory.Exists(path);
 
-    static void MakeDraggable(FrameworkElement element, Func<IReadOnlyList<string>> paths)
+    static void MakeDraggable(FrameworkElement element, Func<IReadOnlyList<string>> paths, Action? click = null)
     {
         Point? start = null;
         element.MouseLeftButtonDown += (_, e) => start = e.GetPosition(element);
-        element.MouseLeftButtonUp += (_, _) => start = null;
+        element.MouseLeftButtonUp += (_, _) =>
+        {
+            if (start == null) return;
+            start = null;
+            click?.Invoke();
+        };
         element.MouseMove += (_, e) =>
         {
             if (start is not { } from) return;
@@ -158,7 +179,11 @@ internal partial class ShelfPage : UserControl
     /// <summary>Uygulama kapanırken yarım kalan dosyalar silinsin.</summary>
     public void StopReceiving() => Phone.End();
 
-    void Clear_Click(object sender, RoutedEventArgs e) => _shelf?.Clear();
+    void Clear_Click(object sender, RoutedEventArgs e)
+    {
+        if (_shelf?.Selected.Count > 0) _shelf.RemoveSelected();
+        else _shelf?.Clear();
+    }
 
     // Dosyalar sığmıyorsa tekerlek rafı kaydırır, sığıyorsa sayfayı değiştirir.
     void Scroll_Wheel(object sender, MouseWheelEventArgs e)

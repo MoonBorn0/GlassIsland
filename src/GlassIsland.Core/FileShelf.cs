@@ -8,9 +8,13 @@ public sealed class FileShelf
     public const int Max = 50;
     readonly string _file;
     readonly List<string> _paths = new();
+    readonly HashSet<string> _selected = new(StringComparer.OrdinalIgnoreCase);
 
     public event Action? Changed;
+    public event Action? SelectionChanged;
     public IReadOnlyList<string> Paths => _paths;
+    /// <summary>Seçili dosyalar, raftaki sırayla. Kaydedilmez.</summary>
+    public IReadOnlyList<string> Selected => _paths.Where(_selected.Contains).ToList();
 
     public static string DefaultPath => Path.Combine(Path.GetDirectoryName(AppSettings.DefaultPath)!, "shelf.json");
 
@@ -40,6 +44,22 @@ public sealed class FileShelf
         if (_paths.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase)) > 0) Save();
     }
 
+    /// <summary>Dosyayı seçer, seçiliyse bırakır.</summary>
+    public void Toggle(string path)
+    {
+        if (!_paths.Contains(path, StringComparer.OrdinalIgnoreCase)) return;
+        if (!_selected.Remove(path)) _selected.Add(path);
+        SelectionChanged?.Invoke();
+    }
+
+    /// <summary>Bu dosyadan başlayan sürüklemede gidecekler: seçiliyse bütün seçim, değilse yalnızca kendisi.</summary>
+    public IReadOnlyList<string> DragSet(string path) => _selected.Contains(path) ? Selected : new[] { path };
+
+    public void RemoveSelected()
+    {
+        if (_paths.RemoveAll(_selected.Contains) > 0) Save();
+    }
+
     public void Clear()
     {
         if (_paths.Count == 0) return;
@@ -49,6 +69,7 @@ public sealed class FileShelf
 
     void Save()
     {
+        _selected.IntersectWith(_paths);
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_file)!);

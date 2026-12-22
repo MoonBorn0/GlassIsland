@@ -71,8 +71,62 @@ public class IslandTimerTests
     }
 }
 
-public class FileShelfTests
+public class FileShelfTests : IDisposable
 {
+    readonly string _folder = Path.Combine(Path.GetTempPath(), "gi-raf-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder)) Directory.Delete(_folder, true);
+    }
+
+    FileShelf Temp(params string[] paths)
+    {
+        var shelf = new FileShelf(Path.Combine(_folder, "shelf.json"));
+        shelf.Add(paths);
+        return shelf;
+    }
+
+    [Fact]
+    public void DragSet_IsTheSelectionOnlyWhenTheDraggedFileIsInIt()
+    {
+        var shelf = Temp("a", "b", "c");
+        shelf.Toggle("c");
+        shelf.Toggle("A");
+        Assert.Equal(new[] { "a", "c" }, shelf.Selected); // raf sırasıyla
+        Assert.Equal(new[] { "a", "c" }, shelf.DragSet("c"));
+        Assert.Equal(new[] { "b" }, shelf.DragSet("b"));
+        shelf.Toggle("a");
+        Assert.Equal(new[] { "c" }, shelf.Selected);
+    }
+
+    [Fact]
+    public void Selection_ForgetsRemovedFilesAndIgnoresUnknownOnes()
+    {
+        var shelf = Temp("a", "b", "c");
+        shelf.Toggle("yok");
+        Assert.Empty(shelf.Selected);
+        shelf.Toggle("a");
+        shelf.Remove("a");
+        shelf.Add(new[] { "a" });
+        Assert.Empty(shelf.Selected);
+        shelf.Toggle("b");
+        shelf.Clear();
+        shelf.Add(new[] { "b" });
+        Assert.Empty(shelf.Selected);
+    }
+
+    [Fact]
+    public void RemoveSelected_KeepsTheRest()
+    {
+        var shelf = Temp("a", "b", "c");
+        shelf.Toggle("a");
+        shelf.Toggle("c");
+        shelf.RemoveSelected();
+        Assert.Equal(new[] { "b" }, shelf.Paths);
+        Assert.Empty(shelf.Selected);
+    }
+
     [Fact]
     public void KeepsNewestFirstWithoutDuplicatesAndPersists()
     {

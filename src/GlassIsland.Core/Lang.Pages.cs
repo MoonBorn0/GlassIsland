@@ -85,6 +85,8 @@ public static partial class Lang
         ["Telefondan al"] = "From phone",
         ["Karekodu telefonla okutup bu bilgisayara dosya gönder"] = "Scan the QR code to send files to this PC",
         ["Hepsini sürükle"] = "Drag all",
+        ["Seçilenleri sürükle"] = "Drag selected",
+        ["{0} seçili"] = "{0} selected",
         ["Dosyaları buraya bırak, sonra istediğin yere sürükle"] = "Drop files here, then drag them anywhere",
         ["{0} öğe"] = "Items: {0}",
         ["Raftan kaldır"] = "Remove from shelf",

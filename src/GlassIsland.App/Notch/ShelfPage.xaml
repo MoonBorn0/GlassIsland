@@ -8,12 +8,12 @@
     <DockPanel x:Name="Shelved" Margin="6,2">
         <DockPanel x:Name="Bar" DockPanel.Dock="Bottom" Height="30" LastChildFill="False">
             <TextBlock x:Name="CountText" FontSize="12" Opacity="0.65" VerticalAlignment="Center" Margin="6,0"/>
-            <Button DockPanel.Dock="Right" Style="{StaticResource PanelButton}" Width="70" Content="{local:T 'Temizle'}" FontSize="12"
+            <Button DockPanel.Dock="Right" Style="{StaticResource PanelButton}" Width="70" FontSize="12"
                     ToolTip="{local:T 'Raftan kaldırır, dosyaları silmez'}" Click="Clear_Click" x:Name="ClearButton"/>
             <Button DockPanel.Dock="Right" Style="{StaticResource PanelButton}" Width="104" Content="{local:T 'Telefondan al'}" FontSize="12"
                     ToolTip="{local:T 'Karekodu telefonla okutup bu bilgisayara dosya gönder'}" Click="Phone_Click"/>
             <Border x:Name="DragAll" DockPanel.Dock="Right" CornerRadius="12" Background="#22808080" Margin="3" Padding="12,0" Cursor="SizeAll">
-                <TextBlock Text="{local:T 'Hepsini sürükle'}" FontSize="12" VerticalAlignment="Center"/>
+                <TextBlock x:Name="DragText" FontSize="12" VerticalAlignment="Center"/>
             </Border>
         </DockPanel>
         <Grid>
