@@ -80,7 +80,7 @@ dotnet build src/GlassIsland.App -c Release  # Windows uygulaması
 | Bluetooth aygıtı bağlandı | 4 saniye aygıtın adı ve bildiriyorsa pil yüzdesi. |
 | Limit dolmak üzere | Hangi aracın limitinin dolduğunu gösteren uyarı. |
 
-Öncelik sırası: ses/parlaklık → pil → yapay zekâ → müzik. Müzik ve çalışan yapay zekâ yeni bir olayda 5 saniye görünür, sonra ada pil ve saate döner. Fareyle üstüne gelince sayfalı panel açılır; sayfalar tekerlekle ya da alttaki simgelerle değişir. Ada tam ekran uygulamalarda da üstte kalır (ekranı tek başına kullanan "exclusive" oyunlar hariç); boştaki ada orada ince bir çizgiye iner.
+Öncelik sırası: ses/parlaklık → pil → yapay zekâ → müzik. Müzik ve çalışan yapay zekâ yeni bir olayda 5 saniye görünür, sonra ada pil ve saate döner. Fareyle üstüne gelince sayfalı panel açılır; sayfalar tekerlekle ya da alttaki simgelerle değişir. Altta müzik, yapay zekâ ve kontrol merkezi durur; yandaki ok kalan sayfaları açar. Ada tam ekran uygulamalarda da üstte kalır (ekranı tek başına kullanan "exclusive" oyunlar hariç); boştaki ada orada ince bir çizgiye iner.
 </details>
 
 <details>

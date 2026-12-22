@@ -120,7 +120,7 @@ public partial class IslandWindow : Window
         MediaPage.PreviousRequested += () => PreviousRequested?.Invoke();
         MediaPage.SeekRequested += position => SeekRequested?.Invoke(position);
         MediaPage.ReadTimeline = () => ReadTimeline?.Invoke();
-        Lang.Changed += () => { SetPage(_page, 0); Refresh(); };
+        Lang.Changed += () => { ExpandTabs(_tabsExpanded, animate: false); SetPage(_page, 0); Refresh(); };
         ControlPage.DoNotDisturbRequested += Dock.DockFlyout.SetDoNotDisturb;
         ControlPage.SnipRequested += () =>
         {
@@ -280,7 +280,11 @@ public partial class IslandWindow : Window
         }
         if (away) return;
         bool open = IslandLayout.IsPanelOpen(v.Kind, _hovered);
-        if (open && !_panelOpen) SetPage(IslandLayout.PageFor(v.Kind, _page), 0);
+        if (open && !_panelOpen)
+        {
+            ExpandTabs(false, animate: false);
+            SetPage(IslandLayout.PageFor(v.Kind, _page), 0);
+        }
         // İçeri çekilmiş görünüm: fare üstünde değilse yalnızca pil ve saat görünür.
         if (v.Tucked && !_hovered) v = v with { Kind = IslandViewKind.Idle, Secondary = null };
         bool kindChanged = v.Kind != _view.Kind && !(open && _panelOpen);
@@ -313,7 +317,7 @@ public partial class IslandWindow : Window
 
     // ---------- Sayfalı panel ----------
 
-    static string[] PageTitles => new[] { Lang.T("Müzik"), Lang.T("Kontrol merkezi"), Lang.T("Ses"), Lang.T("Yapay zekâ"), Lang.T("Dosya rafı"),
+    static string[] PageTitles => new[] { Lang.T("Müzik"), Lang.T("Yapay zekâ"), Lang.T("Kontrol merkezi"), Lang.T("Ses"), Lang.T("Dosya rafı"),
         Lang.T("Pano"), Lang.T("Notlar"), Lang.T("Takvim"), Lang.T("Hava ve saatler"), Lang.T("Zamanlayıcı") };
 
     /// <param name="direction">Kayma yönü: 1 sağdan, -1 soldan, 0 animasyonsuz.</param>
@@ -333,8 +337,7 @@ public partial class IslandWindow : Window
         PageTitle.Text = PageTitles[(int)page];
         PeriodTabs.Visibility = AiPage.Visibility;
         PanelDate.Visibility = page == IslandPage.Ai ? Visibility.Collapsed : Visibility.Visible;
-        for (int i = 0; i < PageTabs.Children.Count; i++)
-            PageTabs.Children[i].Opacity = i == (int)page ? 1 : 0.4;
+        MarkTabs();
         if (direction == 0) return;
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         var time = TimeSpan.FromMilliseconds(220);
@@ -358,6 +361,31 @@ public partial class IslandWindow : Window
     /// <summary>Yapay zekâ sayfasında gösterilen dönem; null ise kalan limitler.</summary>
     UsagePeriod? _aiPeriod;
 
+    bool _tabsExpanded;
+
+    void MoreTabs_Click(object sender, RoutedEventArgs e) => ExpandTabs(!_tabsExpanded, animate: true);
+
+    /// <summary>İlk üçün dışındaki simgeleri açar ya da kapatır. Panel her açılışta kapalı başlar.</summary>
+    void ExpandTabs(bool expanded, bool animate)
+    {
+        _tabsExpanded = expanded;
+        MoreTabs.Content = expanded ? "\uE76B" : "\uE76C";
+        MoreTabs.ToolTip = expanded ? Lang.T("Daha az göster") : Lang.T("Diğer sayfalar");
+        var time = TimeSpan.FromMilliseconds(animate ? 180 : 0);
+        for (int i = IslandLayout.MainPages; i < PageTabs.Children.Count - 1; i++)
+            PageTabs.Children[i].BeginAnimation(WidthProperty,
+                new DoubleAnimation(expanded ? 36 : 0, time) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+        MarkTabs();
+    }
+
+    /// <summary>Açık sayfanın simgesini, o gizliyse oku parlatır.</summary>
+    void MarkTabs()
+    {
+        for (int i = 0; i < PageTabs.Children.Count - 1; i++)
+            PageTabs.Children[i].Opacity = i == (int)_page ? 1 : 0.4;
+        MoreTabs.Opacity = !_tabsExpanded && (int)_page >= IslandLayout.MainPages ? 1 : 0.4;
+    }
+
     void PeriodTab_Click(object sender, RoutedEventArgs e)
     {
         int index = PeriodTabs.Children.IndexOf((UIElement)sender);
@@ -368,7 +396,7 @@ public partial class IslandWindow : Window
     void Pages_MouseWheel(object sender, MouseWheelEventArgs e)
     {
         e.Handled = true;
-        GoToPage((IslandPage)Math.Clamp((int)_page - Math.Sign(e.Delta), 0, PageTabs.Children.Count - 1));
+        GoToPage(IslandLayout.StepPage(_page, -Math.Sign(e.Delta), _tabsExpanded));
     }
 
     void UpdatePages(IslandView v, DateTime now)

@@ -105,6 +105,17 @@ public class IslandStateMachineTests
         Assert.Equal(expected, IslandLayout.PageFor(kind, last));
 
     [Theory]
+    [InlineData(IslandPage.Media, 1, false, IslandPage.Ai)]
+    [InlineData(IslandPage.Ai, 1, false, IslandPage.Controls)]
+    [InlineData(IslandPage.Controls, 1, false, IslandPage.Controls)]
+    [InlineData(IslandPage.Controls, 1, true, IslandPage.Sound)]
+    [InlineData(IslandPage.Timer, 1, true, IslandPage.Timer)]
+    [InlineData(IslandPage.Timer, -1, false, IslandPage.Controls)]
+    [InlineData(IslandPage.Media, -1, false, IslandPage.Media)]
+    public void Layout_WheelStaysOnVisibleTabs(IslandPage page, int step, bool expanded, IslandPage expected) =>
+        Assert.Equal(expected, IslandLayout.StepPage(page, step, expanded));
+
+    [Theory]
     [InlineData(0, 0, 1920, 1080, true)]
     [InlineData(-8, -8, 1928, 1088, true)]
     [InlineData(0, 0, 1920, 1040, false)]
