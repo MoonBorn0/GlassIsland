@@ -52,6 +52,12 @@ internal sealed class TrayIcon : IDisposable
         menu.Items.Add(Toggle("Dock'un eski görünümü (yüzen cam)", () => _settings.FloatingDock, v => _settings.FloatingDock = v));
         menu.Items.Add(Toggle("Windows ses kutusunu gizle", () => _settings.HideNativeOsd, v => _settings.HideNativeOsd = v));
         menu.Items.Add(Toggle("Pano geçmişi (yalnızca bellekte)", () => _settings.ClipboardHistory, v => _settings.ClipboardHistory = v));
+        menu.Items.Add(Toggle("Bildirimleri adada göster", () => _settings.IslandNotifications, v =>
+        {
+            _settings.IslandNotifications = v;
+            if (v && !NotificationService.Allowed)
+                MessageBox.Show("Windows bildirimlere erişime izin vermiyor. Ayarlar > Gizlilik ve güvenlik > Bildirimler bölümünden masaüstü uygulamalarına izin verebilirsin.", "GlassIsland");
+        }));
         menu.Items.Add(Toggle("Yeni sürümü haber ver", () => _settings.CheckUpdates, v => _settings.CheckUpdates = v));
         menu.Items.Add(Toggle("Windows ile başlat", () => _settings.StartWithWindows, v => _settings.StartWithWindows = v));
         menu.Items.Add(new ToolStripSeparator());

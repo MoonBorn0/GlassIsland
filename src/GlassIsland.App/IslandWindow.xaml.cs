@@ -62,6 +62,7 @@ public partial class IslandWindow : Window
 
     internal FileShelf Shelf { get; } = new(FileShelf.DefaultPath);
     internal ClipboardHistory Clipboard { get; } = new();
+    internal NoteList Notes { get; } = new(NoteList.DefaultPath);
 
     AppSettings _settings;
     IntPtr _hwnd;
@@ -98,7 +99,7 @@ public partial class IslandWindow : Window
 
         _panels = new FrameworkElement[]
         {
-            IdlePanel, MediaCompact, PagesPanel, AiPanel, LevelPanel, BatteryPanel, LimitAlertPanel, PermissionPage, TimerPanel, DevicePanel, UpdatePanel
+            IdlePanel, MediaCompact, PagesPanel, AiPanel, LevelPanel, BatteryPanel, LimitAlertPanel, PermissionPage, TimerPanel, ReminderPanel, NoticePanel, DevicePanel, UpdatePanel
         };
 
         var (initW, initH) = IslandLayout.SizeFor(_view, false, false);
@@ -125,10 +126,11 @@ public partial class IslandWindow : Window
         };
 
         ShelfPage.Shelf = Shelf;
+        Closed += (_, _) => ShelfPage.StopReceiving();
         ClipboardPage.History = Clipboard;
-        NotesPage.Notes = new NoteList(NoteList.DefaultPath);
-        NotesPage.EditRequested += BeginEdit;
-        NotesPage.EditEnded += () => EndEdit(returnFocus: true);
+        NotesPage.Notes = Notes;
+        AddHandler(Notch.EditBox.EditRequested, new RoutedEventHandler((_, e) => BeginEdit((Notch.EditBox)e.OriginalSource)));
+        AddHandler(Notch.EditBox.EditEnded, new RoutedEventHandler((_, _) => EndEdit(returnFocus: true)));
         Deactivated += (_, _) => EndEdit(returnFocus: false);
         TimerPage.Timer = Machine.Timer;
         TimerPage.Changed += Refresh;
@@ -256,7 +258,7 @@ public partial class IslandWindow : Window
 
     // ---------- Sayfalı panel ----------
 
-    static readonly string[] PageTitles = { "Müzik", "Kontrol merkezi", "Ses", "Yapay zekâ", "Dosya rafı", "Pano", "Notlar", "Zamanlayıcı" };
+    static readonly string[] PageTitles = { "Müzik", "Kontrol merkezi", "Ses", "Yapay zekâ", "Dosya rafı", "Pano", "Notlar", "Takvim", "Hava ve saatler", "Zamanlayıcı" };
 
     /// <param name="direction">Kayma yönü: 1 sağdan, -1 soldan, 0 animasyonsuz.</param>
     void SetPage(IslandPage page, int direction)
@@ -266,6 +268,8 @@ public partial class IslandWindow : Window
         ControlPage.Visibility = page == IslandPage.Controls ? Visibility.Visible : Visibility.Collapsed;
         SoundPage.Visibility = page == IslandPage.Sound ? Visibility.Visible : Visibility.Collapsed;
         NotesPage.Visibility = page == IslandPage.Notes ? Visibility.Visible : Visibility.Collapsed;
+        CalendarPage.Visibility = page == IslandPage.Calendar ? Visibility.Visible : Visibility.Collapsed;
+        WorldPage.Visibility = page == IslandPage.World ? Visibility.Visible : Visibility.Collapsed;
         AiPage.Visibility = page == IslandPage.Ai ? Visibility.Visible : Visibility.Collapsed;
         ShelfPage.Visibility = page == IslandPage.Shelf ? Visibility.Visible : Visibility.Collapsed;
         ClipboardPage.Visibility = page == IslandPage.Clipboard ? Visibility.Visible : Visibility.Collapsed;
@@ -317,6 +321,8 @@ public partial class IslandWindow : Window
         ControlPage.Active = _panelOpen && _page == IslandPage.Controls;
         SoundPage.Active = _panelOpen && _page == IslandPage.Sound;
         NotesPage.Active = _panelOpen && _page == IslandPage.Notes;
+        CalendarPage.Active = _panelOpen && _page == IslandPage.Calendar;
+        WorldPage.Active = _panelOpen && _page == IslandPage.World;
         ShelfPage.Active = _panelOpen && _page == IslandPage.Shelf;
         ClipboardPage.Active = _panelOpen && _page == IslandPage.Clipboard;
         if (!_panelOpen) return;
@@ -365,6 +371,9 @@ public partial class IslandWindow : Window
 
     void OnTick()
     {
+        var due = Notes.TakeDue(DateTime.UtcNow);
+        foreach (var note in due) Machine.Remind(note);
+        if (due.Count > 0) System.Media.SystemSounds.Exclamation.Play();
         // Süresi dolan ses/pil/yapay zeka görünümleri için yeniden değerlendir.
         Refresh();
     }
@@ -459,6 +468,20 @@ public partial class IslandWindow : Window
                 panel = TimerPanel;
                 break;
 
+            case IslandViewKind.Reminder:
+                ReminderText.Text = v.Reminder;
+                ReminderPanel.ToolTip = v.Reminder + " · Kapatmak için tıkla";
+                mainAccent = RimAccent.Orange;
+                panel = ReminderPanel;
+                break;
+
+            case IslandViewKind.Notice:
+                NoticeApp.Text = v.Notice!.App;
+                NoticeBody.Text = v.Notice.Body.ReplaceLineEndings(" ");
+                NoticePanel.ToolTip = v.Notice.Body + "\nUygulamayı açmak için tıkla";
+                panel = NoticePanel;
+                break;
+
             case IslandViewKind.Device:
                 var device = v.Device!;
                 DeviceName.Text = device.Name;
@@ -510,7 +533,7 @@ public partial class IslandWindow : Window
         if (v.Kind != IslandViewKind.Media) SetEqualizer(false);
         if (_panelOpen) panel = PagesPanel;
         ClockMonitor = panel == IdlePanel ? _monitor : 0;
-        Island.Cursor = v.Kind is IslandViewKind.LimitAlert or IslandViewKind.Update ? Cursors.Hand : null;
+        Island.Cursor = v.Kind is IslandViewKind.LimitAlert or IslandViewKind.Reminder or IslandViewKind.Notice or IslandViewKind.Update ? Cursors.Hand : null;
 
         bool bubbleWaiting = ApplySecondary(v.Secondary, !_panelOpen);
         Bubble.Visibility = v.Secondary != null && !_panelOpen ? Visibility.Visible : Visibility.Collapsed;
@@ -794,6 +817,21 @@ public partial class IslandWindow : Window
             e.Handled = true;
             return;
         }
+        if (_view is { Kind: IslandViewKind.Notice, Notice: { } notice })
+        {
+            Machine.DismissNotice();
+            Services.NotificationService.Open(notice);
+            Refresh();
+            e.Handled = true;
+            return;
+        }
+        if (_view.Kind == IslandViewKind.Reminder)
+        {
+            Machine.DismissReminder();
+            Refresh();
+            e.Handled = true;
+            return;
+        }
         if (_view.Kind == IslandViewKind.LimitAlert)
         {
             Machine.DismissLimitAlert(DateTime.UtcNow);
@@ -805,18 +843,18 @@ public partial class IslandWindow : Window
 
     // ---------- Yazı yazma ----------
 
-    // Ada normalde odağı hiç almaz (WS_EX_NOACTIVATE). Yalnızca not kutusuna tıklanınca alır, bitince önceki pencereye geri verir.
+    // Ada normalde odağı hiç almaz (WS_EX_NOACTIVATE). Yalnızca yazı kutusuna tıklanınca alır, bitince önceki pencereye geri verir.
     bool _editing;
     IntPtr _focusBefore;
 
-    void BeginEdit()
+    void BeginEdit(Notch.EditBox box)
     {
+        Dispatcher.BeginInvoke(box.FocusInput, DispatcherPriority.Input);
         if (_editing) return;
         _editing = true;
         _focusBefore = Win32.GetForegroundWindow();
         SetActivatable(true);
         Win32.FocusWindow(_hwnd);
-        Dispatcher.BeginInvoke(NotesPage.BeginEdit, DispatcherPriority.Input);
     }
 
     void EndEdit(bool returnFocus)

@@ -37,6 +37,8 @@ internal partial class ShelfPage : UserControl
     {
         InitializeComponent();
         MakeDraggable(DragAll, () => _shelf!.Paths);
+        Phone.FileReceived += path => _shelf?.Add(new[] { path });
+        Phone.Closed += () => ShowPhone(false);
     }
 
     public FileShelf Shelf
@@ -69,8 +71,8 @@ internal partial class ShelfPage : UserControl
         foreach (var path in _shelf.Paths) Files.Children.Add(Tile(path));
         bool any = _shelf.Paths.Count > 0;
         Empty.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
-        Bar.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
-        CountText.Text = $"{_shelf.Paths.Count} öğe";
+        DragAll.Visibility = ClearButton.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+        CountText.Text = any ? $"{_shelf.Paths.Count} öğe" : "";
     }
 
     FrameworkElement Tile(string path)
@@ -139,6 +141,21 @@ internal partial class ShelfPage : UserControl
         try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose(); }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException or FileNotFoundException) { }
     }
+
+    void Phone_Click(object sender, RoutedEventArgs e)
+    {
+        ShowPhone(true);
+        Phone.Begin();
+    }
+
+    void ShowPhone(bool show)
+    {
+        Phone.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        Shelved.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>Uygulama kapanırken yarım kalan dosyalar silinsin.</summary>
+    public void StopReceiving() => Phone.End();
 
     void Clear_Click(object sender, RoutedEventArgs e) => _shelf?.Clear();
 
