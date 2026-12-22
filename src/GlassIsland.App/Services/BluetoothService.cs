@@ -13,7 +13,7 @@ internal sealed class BluetoothService(IslandWindow window) : IDisposable
     const string Connected = "System.Devices.Aep.IsConnected", Address = "System.Devices.Aep.DeviceAddress", Category = "System.Devices.Aep.Category";
     const string InstanceId = "System.Devices.DeviceInstanceId", Battery = "{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2";
     // Klasik Bluetooth ve Bluetooth LE.
-    internal const string Paired = "(System.Devices.Aep.ProtocolId:=\"{e0cbf06c-cd8b-4647-bb8a-263b43f0f974}\" OR " +
+    const string Paired = "(System.Devices.Aep.ProtocolId:=\"{e0cbf06c-cd8b-4647-bb8a-263b43f0f974}\" OR " +
         "System.Devices.Aep.ProtocolId:=\"{bb7bb05e-5972-42b5-94fc-76eaa7084d49}\") AND " +
         "System.Devices.Aep.IsPaired:=System.StructuredQueryType.Boolean#True";
 

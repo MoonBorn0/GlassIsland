@@ -34,7 +34,10 @@ internal static class BluetoothDevices
         try
         {
             var audio = AudioFilters();
-            var found = await DeviceInformation.FindAllAsync(BluetoothService.Paired, new[] { Connected, Address, Category, Container }, DeviceInformationKind.AssociationEndpoint);
+            var found = new List<DeviceInformation>();
+            // Windows'un hazır sorguları yeni aygıt aramadan, hemen döner (yalnızca IsPaired ile sormak ~30 sn sürüyor).
+            foreach (var selector in new[] { BluetoothDevice.GetDeviceSelectorFromPairingState(true), BluetoothLEDevice.GetDeviceSelectorFromPairingState(true) })
+                found.AddRange((await DeviceInformation.FindAllAsync(selector, new[] { Connected, Address, Category, Container }, DeviceInformationKind.AssociationEndpoint)).Where(d => d.Pairing.IsPaired));
             var items = new List<BluetoothItem>();
             // Hem klasik hem LE konuşan aygıt iki kayıtla gelir.
             foreach (var same in found.Where(d => d.Name.Length > 0).GroupBy(d => d.Properties.GetValueOrDefault(Container) as Guid? ?? Guid.NewGuid()))

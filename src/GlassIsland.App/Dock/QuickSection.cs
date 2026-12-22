@@ -19,7 +19,7 @@ internal sealed record QuickLook(Brush Ink, Style Row, Style Switch);
 /// <summary>Hızlı ayarlarda bir başlık satırı ve tıklanınca altında açılan ayrıntıları.</summary>
 internal abstract class QuickSection : StackPanel
 {
-    readonly QuickLook _look;
+    protected readonly QuickLook Look;
     readonly TextBlock _state, _chevron;
     readonly Button _header;
     readonly DispatcherTimer _timer = new();
@@ -35,7 +35,7 @@ internal abstract class QuickSection : StackPanel
 
     protected QuickSection(QuickLook look, string glyph, string title, int refreshSeconds)
     {
-        _look = look;
+        Look = look;
         TextElement.SetForeground(this, look.Ink);
         _state = new TextBlock { FontSize = 11.5, Opacity = 0.7, TextTrimming = TextTrimming.CharacterEllipsis };
         _chevron = Icon("\uE70D", 10);
@@ -130,8 +130,8 @@ internal abstract class QuickSection : StackPanel
 
     protected Button Row(object content, Action click)
     {
-        var button = new Button { Style = _look.Row, Foreground = _look.Ink, Content = content };
-        button.Click += (_, _) => click();
+        var button = new Button { Style = Look.Row, Foreground = Look.Ink, Content = content };
+        button.Click += (_, e) => { e.Handled = true; click(); }; // satırın içindeki düğme satırı da tıklamasın
         return button;
     }
 
@@ -139,7 +139,7 @@ internal abstract class QuickSection : StackPanel
     protected Button Item(string? glyph, string name, string? detail, UIElement? right, Action click)
     {
         var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(glyph == null ? 0 : 10, 0, 8, 0) };
-        texts.Children.Add(new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis });
+        texts.Children.Add(new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = name });
         if (detail != null) texts.Children.Add(new TextBlock { Text = detail, FontSize = 11.5, Opacity = 0.7, TextWrapping = TextWrapping.Wrap });
         var row = Row(Line(glyph == null ? null : Icon(glyph), texts, right), click);
         row.Margin = new Thickness(0, 3, 0, 0);
@@ -150,7 +150,8 @@ internal abstract class QuickSection : StackPanel
 
     protected Button Small(string text, Action click)
     {
-        var button = Row(text, click);
+        var button = Row(new TextBlock { Text = text, HorizontalAlignment = HorizontalAlignment.Center }, click);
+        AutomationProperties.SetName(button, text);
         button.Margin = new Thickness(6, 0, 0, 0);
         button.Padding = new Thickness(10, 5, 10, 5);
         button.FontSize = 12;
@@ -176,7 +177,7 @@ internal abstract class QuickSection : StackPanel
             (_section, _kind) = (section, kind);
             _button = new ToggleButton
             {
-                Style = section._look.Switch, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center,
+                Style = section.Look.Switch, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 6, 34, 0), IsEnabled = false
             };
             AutomationProperties.SetName(_button, name);

@@ -114,7 +114,8 @@ internal sealed class QuickWifi : QuickSection
     void Ask(WifiNetwork network)
     {
         _asking = network;
-        _password = new PasswordBox { Padding = new Thickness(8, 6, 8, 6), VerticalContentAlignment = VerticalAlignment.Center, MaxLength = 64 };
+        _password = new PasswordBox { Padding = new Thickness(8, 6, 8, 6), VerticalContentAlignment = VerticalAlignment.Center, MaxLength = 64,
+            Background = System.Windows.Media.Brushes.Transparent, Foreground = Look.Ink, CaretBrush = Look.Ink };
         AutomationProperties.SetName(_password, network.Ssid + " şifresi");
         Render();
         // Dock odak almaz, panelin penceresi de kendiliğinden etkinleşmez; klavye için öne alınır.
