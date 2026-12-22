@@ -8,7 +8,7 @@ public static partial class Lang
     static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR"), British = CultureInfo.GetCultureInfo("en-GB");
 
     public static readonly IReadOnlyDictionary<string, string> EnglishTexts =
-        Shell.Concat(Pages).ToDictionary(p => p.Key, p => p.Value);
+        Shell.Concat(Pages).Concat(Texts).DistinctBy(p => p.Key).ToDictionary(p => p.Key, p => p.Value);
 
     public static bool English { get; private set; }
 
