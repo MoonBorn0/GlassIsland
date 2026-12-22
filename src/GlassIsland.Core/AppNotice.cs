@@ -1,8 +1,8 @@
 namespace GlassIsland.Core;
 
-/// <summary>Başka bir uygulamanın Windows bildirimi.</summary>
+/// <summary>Başka bir uygulamanın Windows bildirimi ya da "bilgisayarı ne yoruyor" uyarısı.</summary>
 /// <param name="AppId">Uygulamayı açmak için AppUserModelID.</param>
-public sealed record AppNotice(string App, string Body, string? AppId);
+public sealed record AppNotice(string App, string Body, string? AppId, bool OpensTaskManager = false);
 
 /// <summary>Bildirim merkezinin art arda okunan listelerinden yeni gelenleri ayırır; ilk okumadakiler eski sayılır.</summary>
 public sealed class NoticeTracker

@@ -23,7 +23,7 @@ public partial class App
         var cli = new CliWatcher(window);
         var server = new StatusServer(window, claude, settings);
         var usage = new UsageService(window);
-        var stats = new SystemStatsService(window);
+        var stats = new SystemStatsService(window, settings);
         var claudeLimits = new ClaudeLimitsService(window);
         var agyLimits = new AgyLimitsService(window);
         var fullscreen = new FullscreenWatcher(window);

@@ -1,16 +1,18 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows.Threading;
 using GlassIsland.App.Native;
 using GlassIsland.Core;
 
 namespace GlassIsland.App.Services;
 
-internal sealed class SystemStatsService(IslandWindow window) : IDisposable
+internal sealed class SystemStatsService(IslandWindow window, AppSettings settings) : IDisposable
 {
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
     CpuTimes? _previous;
     SystemStats? _shown;
+    readonly StrainWatch _strain = new();
 
     public void Start()
     {
@@ -31,9 +33,20 @@ internal sealed class SystemStatsService(IslandWindow window) : IDisposable
         var used = memory.TotalPhys - memory.AvailPhys;
         var stats = new SystemStats(cpu.Value, 100d * used / memory.TotalPhys, used / gb, memory.TotalPhys / gb);
         window.Machine.SetSystemStats(stats);
+        WatchStrain(stats);
         if (_shown != null && Math.Abs(stats.CpuPercent - _shown.CpuPercent) < 1 &&
             Math.Abs(stats.MemoryPercent - _shown.MemoryPercent) < 1) return;
         _shown = stats;
+        window.Refresh();
+    }
+
+    async void WatchStrain(SystemStats stats)
+    {
+        // Rahatsız Etmeyin açıkken kart zaten görünmez; uyarı hakkı boşa gitmesin.
+        if (!settings.StrainAlerts || settings.DoNotDisturb) { _strain.Reset(); return; }
+        if (_strain.Update(stats, DateTime.UtcNow) is not { } kind) return;
+        var notice = await Task.Run(() => ProcessLoads.Describe(kind, stats));
+        window.Machine.ShowNotice(notice);
         window.Refresh();
     }
 

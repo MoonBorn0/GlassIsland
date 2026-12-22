@@ -41,6 +41,9 @@ public sealed record AppSettings
     /// <summary>İndirilenler klasöründeki tarayıcı indirmelerini adada göster.</summary>
     public bool ShowDownloads { get; set; } = true;
 
+    /// <summary>İşlemci ya da bellek uzun süre doluysa en çok kullanan uygulamayı adada göster.</summary>
+    public bool StrainAlerts { get; set; } = true;
+
     /// <summary>Diğer uygulamaların Windows bildirimlerini adada göster.</summary>
     public bool IslandNotifications { get; set; }
 

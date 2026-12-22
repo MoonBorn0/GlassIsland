@@ -295,6 +295,11 @@ internal partial class SettingsWindow : Window
             () => _settings.ShowDownloads,
             v => _settings.ShowDownloads = v);
 
+        Switch(Lang.T("Bilgisayarı yoran uygulamayı göster"),
+            Lang.T("İşlemci ya da bellek 1 dakika boyunca %90'ın üstünde kalırsa haber verir."),
+            () => _settings.StrainAlerts,
+            v => _settings.StrainAlerts = v);
+
         Switch(Lang.T("Bildirimleri adada göster"), null,
             () => _settings.IslandNotifications,
             v => _settings.IslandNotifications = v,

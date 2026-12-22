@@ -66,11 +66,14 @@ internal sealed class NotificationService(IslandWindow window, AppSettings setti
         catch (Exception) { return null; } // bildirim okunurken kapanmış olabilir
     }
 
-    /// <summary>Bildirimi gönderen uygulamayı açar.</summary>
+    /// <summary>Bildirimi gönderen uygulamayı, yük uyarısında Görev Yöneticisi'ni açar.</summary>
     internal static void Open(AppNotice notice)
     {
-        if (string.IsNullOrEmpty(notice.AppId)) return;
-        try { Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { @"shell:AppsFolder\" + notice.AppId } })?.Dispose(); }
+        try
+        {
+            if (notice.OpensTaskManager) Process.Start(new ProcessStartInfo("taskmgr.exe") { UseShellExecute = true })?.Dispose();
+            else if (!string.IsNullOrEmpty(notice.AppId)) Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { @"shell:AppsFolder\" + notice.AppId } })?.Dispose();
+        }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException) { }
     }
 

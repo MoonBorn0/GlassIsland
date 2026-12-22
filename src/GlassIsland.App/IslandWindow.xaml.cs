@@ -562,7 +562,8 @@ public partial class IslandWindow : Window
             case IslandViewKind.Notice:
                 NoticeApp.Text = v.Notice!.App;
                 NoticeBody.Text = v.Notice.Body.ReplaceLineEndings(" ");
-                NoticePanel.ToolTip = v.Notice.Body + "\n" + Lang.T("Uygulamayı açmak için tıkla");
+                NoticePanel.ToolTip = v.Notice.Body + "\n" + (v.Notice.OpensTaskManager
+                    ? Lang.T("Görev Yöneticisi'ni açmak için tıkla") : Lang.T("Uygulamayı açmak için tıkla"));
                 panel = NoticePanel;
                 break;
 
