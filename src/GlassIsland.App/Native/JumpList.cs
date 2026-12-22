@@ -10,13 +10,14 @@ using GlassIsland.Core;
 namespace GlassIsland.App.Native;
 
 /// <summary>Atlama listesindeki bir öğe (ör. Chrome → "Yeni Gizli pencere").</summary>
-public sealed record JumpTask(string Title, string Path, string Arguments, string? WorkingDirectory)
+public sealed record JumpTask(string Title, string Path, string Arguments, string? WorkingDirectory, bool RunAsAdmin = false)
 {
     public void Start()
     {
         try
         {
             var start = new ProcessStartInfo(Path, Arguments) { UseShellExecute = true, ErrorDialog = false };
+            if (RunAsAdmin) start.Verb = "runas";
             if (!string.IsNullOrEmpty(WorkingDirectory) && Directory.Exists(WorkingDirectory)) start.WorkingDirectory = WorkingDirectory;
             Process.Start(start)?.Dispose();
         }
@@ -158,6 +159,7 @@ internal static class JumpList
 
     static JumpTask? ReadLink(byte[] data, ref int pos)
     {
+        bool admin = ShellLinkHeader.RunsAsAdmin(data, pos);
         var stream = SHCreateMemStream(data, (uint)data.Length) ?? throw new InvalidDataException();
         try
         {
@@ -183,7 +185,7 @@ internal static class JumpList
                 string dir = text.ToString();
                 string? title = Title(link);
                 if (string.IsNullOrWhiteSpace(target) || string.IsNullOrWhiteSpace(title)) return null;
-                return new JumpTask(title!, target, args, dir);
+                return new JumpTask(title!, target, args, dir, admin);
             }
             finally { Marshal.ReleaseComObject(link); }
         }

@@ -21,17 +21,34 @@ public partial class App
         var battery = new BatteryService(window);
         var claude = new ClaudeWatcher(window);
         var cli = new CliWatcher(window);
-        var server = new StatusServer(window, claude);
+        var server = new StatusServer(window, claude, settings);
         var usage = new UsageService(window);
         var stats = new SystemStatsService(window);
         var claudeLimits = new ClaudeLimitsService(window);
         var agyLimits = new AgyLimitsService(window);
         var fullscreen = new FullscreenWatcher(window);
-        _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, cli, server, usage, stats, claudeLimits, agyLimits, fullscreen });
+        var clipboard = new ClipboardService(window.Clipboard, settings);
+        var capture = new CaptureService(window);
+        var bluetooth = new BluetoothService(window);
+        var update = new UpdateService(window, settings);
+        var notifications = new NotificationService(window, settings);
+        var downloads = new DownloadService(window, settings, DownloadService.Folder());
+        var calendar = new CalendarService(CalendarService.DefaultPath);
+        var weather = new WeatherService(WeatherService.DefaultPath);
+        window.CalendarPage.Calendar = calendar;
+        window.WorldPage.Weather = weather;
+        window.WorldPage.Clocks = new ClockList(ClockList.DefaultPath);
+        _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, cli, server, usage, stats, claudeLimits, agyLimits, fullscreen, clipboard, capture, bluetooth, update, notifications, calendar, weather, downloads });
         window.AiActivated += status =>
         {
             if (status.Source != "Claude") return;
             Win32.FocusWindow(claude.FocusWindow);
+        };
+
+        window.Machine.Permissions.Changed += () => window.Dispatcher.BeginInvoke(window.Refresh);
+        window.PermissionTerminalRequested += request =>
+        {
+            if (request.Source == "Claude") Win32.FocusWindow(claude.WindowOf(request.SessionId));
         };
 
         var hotkey = new Launcher.HotkeyService(launcher.Toggle);
@@ -50,6 +67,13 @@ public partial class App
         claudeLimits.Start();
         agyLimits.Start();
         fullscreen.Start();
+        clipboard.Start();
+        capture.Start();
+        bluetooth.Start();
+        update.Start();
+        notifications.Start();
+        calendar.Start();
+        downloads.Start();
     }
 
     partial void StopServices()

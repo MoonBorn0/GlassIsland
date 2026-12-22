@@ -10,6 +10,9 @@
             <GradientStop Color="#00FFFFFF" Offset="0.55"/>
             <GradientStop Color="#0DFFFFFF" Offset="1"/>
         </LinearGradientBrush>
+        <!-- Vurgu rengi; ada ayara göre değiştirir -->
+        <SolidColorBrush x:Key="AccentBrush" Color="#8FB8FF"/>
+        <SolidColorBrush x:Key="AccentFillBrush" Color="#0A6CFF"/>
         <LinearGradientBrush x:Key="GlassRimBrush" StartPoint="0,0" EndPoint="0,1">
             <GradientStop Color="#70FFFFFF" Offset="0"/>
             <GradientStop Color="#18FFFFFF" Offset="0.5"/>
@@ -50,6 +53,30 @@
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Bg" Property="Background" Value="#40FFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- Çentik sayfalarındaki yuvarlak köşeli düğme -->
+        <Style x:Key="PanelButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}"/>
+            <Setter Property="Background" Value="#22808080"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Margin" Value="3"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border CornerRadius="12" Background="{TemplateBinding Background}">
+                            <Border x:Name="Hover" CornerRadius="12" Background="Transparent">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Hover" Property="Background" Value="#22808080"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>

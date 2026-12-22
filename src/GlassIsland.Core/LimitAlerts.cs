@@ -14,17 +14,19 @@ public record LimitAlert(
     double RemainingPercent,
     DateTime Until)
 {
-    /// <summary>Kullanıcıya gösterilecek Türkçe uyarı metni.</summary>
+    /// <summary>Kullanıcıya gösterilecek uyarı metni.</summary>
     public string Message => FormatMessage(Source, Window, Kind, RemainingPercent);
 
     public static string FormatMessage(string source, LimitWindowKind window, LimitAlertKind kind, double remainingPercent)
     {
-        string windowLabel = window == LimitWindowKind.FiveHour ? "5 saatlik" : "haftalık";
+        string windowLabel = window == LimitWindowKind.FiveHour ? Lang.T("5 saatlik") : Lang.T("haftalık");
         if (kind == LimitAlertKind.Reset)
-            return $"{source} · {windowLabel} limit yenilendi";
+            return Lang.F("{0} · {1} limit yenilendi", source, windowLabel);
 
         int pct = Math.Clamp((int)Math.Round(remainingPercent), 0, 9);
-        return $"{source} · {windowLabel} limitin %{pct}{RemainingSuffix(pct)} kaldı";
+        string percent = Lang.Percent(pct);
+        if (!Lang.English) percent += RemainingSuffix(pct);
+        return Lang.F("{0} · {1} limitin {2} kaldı", source, windowLabel, percent);
     }
 
     static string RemainingSuffix(int pct) => pct switch

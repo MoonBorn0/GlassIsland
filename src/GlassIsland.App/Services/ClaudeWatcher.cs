@@ -47,8 +47,21 @@ internal sealed class ClaudeWatcher : IDisposable
             _hooks.Apply(hook, now, handle);
             Publish(now, hook.Event == "Stop");
         }
+        _window.Machine.Permissions.Observe(hook);
         return true;
     }
+
+    /// <summary>İzin adadan yanıtlandı; "onay bekliyor" durumu aracın bitmesini beklemesin.</summary>
+    public void PermissionAnswered(string session)
+    {
+        lock (_gate)
+        {
+            _hooks.Answered(session);
+            Publish(DateTime.UtcNow);
+        }
+    }
+
+    public nint WindowOf(string session) { lock (_gate) return (nint)_hooks.WindowOf(session); }
 
     void Publish(DateTime now, bool stopped = false)
     {
@@ -100,10 +113,13 @@ internal sealed class ClaudeWatcher : IDisposable
             {
                 _sessions = sessions;
                 now = DateTime.UtcNow;
-                _hooks.Refresh(now, (id, path) => path != null && writes.TryGetValue(path.Replace('/', '\\'), out var time)
-                    ? time : mainWrites.GetValueOrDefault(id));
+                _hooks.Refresh(now, LastWrite);
                 Publish(now);
             }
+            _window.Machine.Permissions.Refresh(LastWrite);
+
+            DateTime? LastWrite(string id, string? path) => path != null && writes.TryGetValue(path.Replace('/', '\\'), out var time)
+                ? time : mainWrites.GetValueOrDefault(id);
 
             foreach (var old in _files.Where(f => now - f.Value.LastSeen > TimeSpan.FromHours(1)).Select(f => f.Key).ToList())
                 _files.Remove(old);

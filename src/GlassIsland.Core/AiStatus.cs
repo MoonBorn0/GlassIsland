@@ -30,7 +30,7 @@ public record AiStatus(string Source, AiState State, string Text, long? Tokens, 
             var source = Str(root, "source");
             var text = Str(root, "text") ?? "";
             long? tokens = root.TryGetProperty("tokens", out var t) && t.ValueKind == JsonValueKind.Number && t.TryGetInt64(out var n) && n >= 0 ? n : null;
-            status = new AiStatus(string.IsNullOrWhiteSpace(source) ? "Uygulama" : source!, state, text, tokens, now);
+            status = new AiStatus(string.IsNullOrWhiteSpace(source) ? Lang.T("Uygulama") : source!, state, text, tokens, now);
             return true;
         }
         catch (JsonException) { return false; }

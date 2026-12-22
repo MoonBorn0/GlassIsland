@@ -85,7 +85,7 @@ internal partial class MediaPage : UserControl
         EmptyText.Visibility = Visibility.Collapsed;
         PlayerGrid.Visibility = Visibility.Visible;
 
-        string title = string.IsNullOrWhiteSpace(media.Title) ? "Bilinmeyen parça" : media.Title;
+        string title = string.IsNullOrWhiteSpace(media.Title) ? Lang.T("Bilinmeyen parça") : media.Title;
         if (TitleText.Text != title) TitleText.Text = title;
 
         string artist = media.Artist ?? "";

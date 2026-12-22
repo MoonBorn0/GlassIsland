@@ -43,6 +43,13 @@ public partial class App : System.Windows.Application
         RegisterApplicationRestart(null, RestartNoPatch | RestartNoReboot);
 
         var settings = AppSettings.Load(AppSettings.DefaultPath);
+        if (settings.HookKey == "")
+        {
+            settings.HookKey = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
+            try { settings.Save(AppSettings.DefaultPath); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+        Lang.Use(settings.Language);
         _window = new IslandWindow(settings);
         var catalog = new Launcher.LauncherBackend();
         _launcher = new LauncherWindow(_window, settings, catalog);
@@ -63,6 +70,7 @@ public partial class App : System.Windows.Application
             {
                 // Dosya yazılamasa da ayarlar bu oturumda geçerli.
             }
+            Lang.Use(s.Language);
             _window.ApplySettings(s);
             _launcher.ApplySettings(s);
             _dock.ApplySettings(s);

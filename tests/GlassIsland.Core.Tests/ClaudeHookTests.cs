@@ -92,10 +92,10 @@ public class ClaudeHookInstallerTests
     [InlineData("  ")]
     public void EmptySettingsRoundTrip(string? input)
     {
-        var result = ClaudeHookInstaller.Install(input);
-        Assert.True(ClaudeHookInstaller.IsInstalled(result));
-        Assert.Equal(7, JsonNode.Parse(result)!["hooks"]!.AsObject().Count);
-        Assert.Equal(result, ClaudeHookInstaller.Install(result));
+        var result = ClaudeHookInstaller.Install(input, "k");
+        Assert.True(ClaudeHookInstaller.IsInstalled(result, "k"));
+        Assert.Equal(8, JsonNode.Parse(result)!["hooks"]!.AsObject().Count);
+        Assert.Equal(result, ClaudeHookInstaller.Install(result, "k"));
         Assert.Equal("{}", ClaudeHookInstaller.Uninstall(result));
     }
 
@@ -105,18 +105,18 @@ public class ClaudeHookInstallerTests
         const string input = """
             {"model":"abc","hooks":{"Other":[],"Stop":[{"matcher":"x","hooks":[{"type":"command","command":"echo hi"}]}]},"env":{"Z":"z","A":"a"}}
             """;
-        var result = ClaudeHookInstaller.Install(input);
+        var result = ClaudeHookInstaller.Install(input, "k");
         var stop = JsonNode.Parse(result)!["hooks"]!["Stop"]!;
         Assert.Equal("echo hi", stop[0]!["hooks"]![0]!["command"]!.GetValue<string>());
         Assert.Equal(3, stop[1]!["hooks"]![0]!["timeout"]!.GetValue<int>());
-        Assert.Equal(result, ClaudeHookInstaller.Install(result));
+        Assert.Equal(result, ClaudeHookInstaller.Install(result, "k"));
         Assert.Equal(input, JsonNode.Parse(ClaudeHookInstaller.Uninstall(result))!.ToJsonString());
     }
 
     [Fact]
     public void SharedGroupRetainsOtherCommands()
     {
-        var settings = JsonNode.Parse(ClaudeHookInstaller.Install(null))!;
+        var settings = JsonNode.Parse(ClaudeHookInstaller.Install(null, "k"))!;
         settings["hooks"]!["Stop"]![0]!["hooks"]!.AsArray().Add(new JsonObject { ["command"] = "echo hello" });
         var result = ClaudeHookInstaller.Uninstall(settings.ToJsonString());
         Assert.Contains("echo hello", result);
@@ -129,7 +129,36 @@ public class ClaudeHookInstallerTests
     [InlineData("null")]
     public void InvalidSettingsFail(string input)
     {
-        Assert.ThrowsAny<JsonException>(() => ClaudeHookInstaller.Install(input));
+        Assert.ThrowsAny<JsonException>(() => ClaudeHookInstaller.Install(input, "k"));
         Assert.ThrowsAny<JsonException>(() => ClaudeHookInstaller.Uninstall(input));
+    }
+
+    [Fact]
+    public void PermissionHookIsHttpAndFollowsTheKey()
+    {
+        var first = ClaudeHookInstaller.Install(null, "one");
+        var hook = JsonNode.Parse(first)!["hooks"]!["PermissionRequest"]![0]!["hooks"]![0]!;
+        Assert.Equal("http", hook["type"]!.GetValue<string>());
+        Assert.Equal("one", hook["headers"]![ClaudeHookInstaller.KeyHeader]!.GetValue<string>());
+        Assert.True(hook["timeout"]!.GetValue<int>() > PermissionQueue.AnswerWindow.TotalSeconds);
+        Assert.False(ClaudeHookInstaller.IsInstalled(first, "two"));
+        var second = ClaudeHookInstaller.Install(first, "two");
+        Assert.True(ClaudeHookInstaller.IsInstalled(second, "two"));
+        Assert.DoesNotContain("\"one\"", second);
+        Assert.Single(JsonNode.Parse(second)!["hooks"]!["PermissionRequest"]!.AsArray());
+    }
+
+    [Fact]
+    public void ForeignPermissionHooksSurviveForBothTools()
+    {
+        const string foreign = """{"hooks":{"PermissionRequest":[{"matcher":"Bash","hooks":[{"type":"command","command":"mine"}]}]}}""";
+        Assert.Equal(foreign, JsonNode.Parse(ClaudeHookInstaller.Uninstall(ClaudeHookInstaller.Install(foreign, "k")))!["hooks"] is { } h
+            ? new JsonObject { ["hooks"] = h.DeepClone() }.ToJsonString() : "");
+        var codex = ClaudeHookInstaller.InstallCodex(foreign, "k");
+        Assert.True(ClaudeHookInstaller.IsCodexInstalled(codex, "k"));
+        Assert.False(ClaudeHookInstaller.IsCodexInstalled(codex, "other"));
+        Assert.Equal(codex, ClaudeHookInstaller.InstallCodex(codex, "k"));
+        Assert.Equal(foreign, JsonNode.Parse(ClaudeHookInstaller.UninstallCodex(codex))!.ToJsonString());
+        Assert.Equal("{}", ClaudeHookInstaller.UninstallCodex(ClaudeHookInstaller.InstallCodex(null, "k")));
     }
 }

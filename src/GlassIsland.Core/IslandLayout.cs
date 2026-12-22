@@ -14,11 +14,11 @@ public static class IslandLayout
     /// <summary>Kapalı görünümde ikinci etkinliğin (müzik ya da başka bir yapay zeka) sağda kapladığı yer.</summary>
     public const double SecondaryWidth = 34;
 
-    /// <summary>Fare üstündeyken panel açılır; limit uyarısı tıklanıp kapatılana kadar kendi görünümünde kalır.</summary>
-    public static bool IsPanelOpen(IslandViewKind kind, bool hovered) => hovered && kind != IslandViewKind.LimitAlert;
+    /// <summary>Fare üstündeyken panel açılır; limit uyarısı, hatırlatma, bildirim, yeni sürüm ve izin isteği kapatılana kadar kendi görünümünde kalır.</summary>
+    public static bool IsPanelOpen(IslandViewKind kind, bool hovered) => hovered && kind is not (IslandViewKind.LimitAlert or IslandViewKind.Reminder or IslandViewKind.Notice or IslandViewKind.Update or IslandViewKind.Permission);
 
     /// <summary>Çentiğin boyu. Tam ekran bir uygulama öndeyken boştaki çentik ince bir çizgiye iner (film ve oyunu kapatmasın).</summary>
-    public static (double Width, double Height) SizeFor(IslandView view, bool hovered, bool fullscreen)
+    public static (double Width, double Height) SizeFor(IslandView view, bool hovered, bool fullscreen, bool pet = false)
     {
         if (IsPanelOpen(view.Kind, hovered)) return (PanelWidth, PanelHeight);
         double extra = view.Secondary != null ? SecondaryWidth : 0;
@@ -28,8 +28,24 @@ public static class IslandLayout
             IslandViewKind.Level => (300, 40),
             IslandViewKind.Battery => (220, 40),
             IslandViewKind.LimitAlert => (340, 40),
-            _ => fullscreen ? (56, 6) : (150, 32),
+            IslandViewKind.Reminder or IslandViewKind.Notice => (400, 56),
+            IslandViewKind.Permission => (PanelWidth, PanelHeight),
+            IslandViewKind.Timer or IslandViewKind.Device or IslandViewKind.Update or IslandViewKind.Download => (300, 40),
+            _ => fullscreen ? (56, 6) : (150 + (view.TimerText != null ? 58 : 0) + (view.Capture != null ? 26 : 0) + (view.Download != null ? 80 : 0) + (pet ? 30 : 0), 32),
         };
+    }
+
+    /// <summary>Seçilen ekran; takılı değilse ana ekran.</summary>
+    public static T PickScreen<T>(IReadOnlyList<T> screens, Func<T, string> name, Func<T, bool> isPrimary, string wanted) where T : class =>
+        screens.FirstOrDefault(s => string.Equals(name(s), wanted, StringComparison.OrdinalIgnoreCase))
+        ?? screens.FirstOrDefault(isPrimary) ?? screens[0];
+
+    /// <summary>Pencerenin ekranın üst ortasındaki yeri, cihaz pikseli.</summary>
+    public static (int Left, int Top, int Width, int Height) WindowBounds(
+        (int Left, int Top, int Width, int Height) screen, double width, double height, double scale)
+    {
+        int w = (int)Math.Round(width * scale), h = (int)Math.Round(height * scale);
+        return (screen.Left + (screen.Width - w) / 2, screen.Top, w, h);
     }
 
     /// <summary>
@@ -47,8 +63,9 @@ public static class IslandLayout
     {
         IslandViewKind.Media => IslandPage.Media,
         IslandViewKind.Ai => IslandPage.Ai,
+        IslandViewKind.Timer => IslandPage.Timer,
         _ => last,
     };
 }
 
-public enum IslandPage { Media, Controls, Ai }
+public enum IslandPage { Media, Controls, Sound, Ai, Shelf, Clipboard, Notes, Calendar, World, Timer }

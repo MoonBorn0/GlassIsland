@@ -40,6 +40,8 @@ powershell -ExecutionPolicy Bypass -File packaging\Install.ps1
 
 Uygulama `%LOCALAPPDATA%\Programs\GlassIsland` klasörüne kurulur. Ayarlar bildirim alanındaki simgeye sağ tıklayarak ya da dock'taki Başlat simgesine sağ tıklayarak değiştirilir ve `%APPDATA%\GlassIsland\settings.json` dosyasında tutulur.
 
+GlassIsland günde bir kez GitHub'daki yayınlara bakar; yeni sürüm varsa adada bir kez haber verir ve bildirim alanı menüsüne indirme bağlantısı ekler. Kendiliğinden bir şey indirmez. Aynı menüdeki **Yeni sürümü haber ver** ile kapatılabilir.
+
 ## 🛠️ Teknik
 
 - **C# / .NET 8 / WPF**, ~230 birim testi, GitHub Actions ile otomatik derleme.
@@ -72,15 +74,36 @@ dotnet build src/GlassIsland.App -c Release  # Windows uygulaması
 | Başka bir araç / script | Yerel durum adresine gönderdiği metin, durum ve token sayısı (aşağıya bakın). |
 | Ses / parlaklık değişti | 2 saniyelik cam çubuk ve yüzde. |
 | Şarj takıldı / çıkarıldı | 3 saniye pil yüzdesi. |
+| Bluetooth aygıtı bağlandı | 4 saniye aygıtın adı ve bildiriyorsa pil yüzdesi. |
 | Limit dolmak üzere | Hangi aracın limitinin dolduğunu gösteren uyarı. |
 
 Öncelik sırası: ses/parlaklık → pil → yapay zekâ → müzik. Müzik ve çalışan yapay zekâ yeni bir olayda 5 saniye görünür, sonra ada pil ve saate döner. Fareyle üstüne gelince sayfalı panel açılır; sayfalar tekerlekle ya da alttaki simgelerle değişir. Ada tam ekran uygulamalarda da üstte kalır (ekranı tek başına kullanan "exclusive" oyunlar hariç); boştaki ada orada ince bir çizgiye iner.
 </details>
 
 <details>
+<summary><b>Ses, dosya rafı, pano, notlar, takvim, hava ve zamanlayıcı</b></summary>
+
+- **Ses:** ses çalan her uygulamanın sesi ayrı ayrı ayarlanır ya da kapatılır; alttaki düğme çıkış cihazını değiştirir.
+- **Dosya rafı:** dosyaları adaya sürükleyip bırakın, sonra raftan başka bir uygulamaya sürükleyin. Çift tıklama dosyayı açar. Raf yalnızca yolları tutar; dosyalar taşınmaz, kopyalanmaz, raftan kaldırınca silinmez.
+- **Telefondan dosya alma:** rafta **Telefondan al**'a basın, karekodu telefonun kamerasıyla okutun, açılan sayfadan dosya seçin. Dosyalar İndirilenler'e yeni adla kaydedilir ve rafa eklenir; hiçbiri kendiliğinden açılmaz. Alıcı yalnızca siz başlatınca çalışır, 5 dakika dosya gelmezse (en geç 20 dakikada) kapanır, dosya başına sınır 1 GB'tır. Telefon ve bilgisayar aynı ağda olmalıdır. İlk kullanımda Windows Güvenlik Duvarı izin sorabilir. Aktarım yerel ağda şifresizdir (HTTP); ortak ağlarda kullanmayın.
+- **Pano:** kopyalanan son 20 metin; tıklayınca yeniden kopyalanır, 10 taneye kadar sabitlenebilir. Yalnızca bellekte durur. Parola yöneticilerinin gizli işaretlediği metinler alınmaz. Bildirim alanı menüsünden kapatılabilir.
+- **Notlar:** kutuya tıklayıp yazın, **Enter** ekler, **Esc** bitirir. Tıklanan not yapıldı sayılıp alta iner. Notlar yalnızca bu bilgisayarda, `%APPDATA%\GlassIsland\notes.json` dosyasında durur. Hatırlatma için nota `@18:30`, `@yarın 9:00`, `@10dk` ya da `@2saat` ekleyin veya satırdaki zile basın; saati gelince ada Rahatsız Etmeyin açıkken de haber verir.
+- **Takvim:** ay görünümü ve yaklaşan etkinlikler. Kendi takviminizin `https` bağlantısını ya da bir `.ics` dosyasının yolunu yapıştırın; vermeden hiçbir yere bağlanmaz. Bağlantı yalnızca bu bilgisayarda, Windows hesabınıza bağlı şifrelenmiş olarak saklanır.
+- **Hava ve saatler:** seçtiğiniz şehirlerin saati (internetsiz) ve yazdığınız tek bir şehrin havası. Konum algılanmaz, şehir yazılmadan istek gönderilmez. Hava verisi [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0), şehir araması [GeoNames](https://www.geonames.org/) verisidir; şehir adı ve koordinatları Open-Meteo'ya gönderilir, sunucu kayıtlarında 90 güne kadar kalabilir.
+- **Zamanlayıcı:** hazır süreler, pomodoro (25 dk çalışma, 5 dk mola) ve kronometre. Kalan süre boştaki adada görünür. Süre dolunca Rahatsız Etmeyin açıkken de uyarır.
+- **Mikrofon ve kamera:** biri kullanılırken boştaki adada turuncu (mikrofon) ya da yeşil (kamera) nokta yanar.
+- **Bildirimler:** bildirim alanı menüsünden **Bildirimleri adada göster** açılırsa diğer uygulamaların yeni Windows bildirimleri 6 saniye adada görünür, tıklayınca uygulama açılır. Kapalı gelir. İçerik saklanmaz; Rahatsız Etmeyin açıkken gösterilmez.
+- **İndirmeler:** tarayıcı İndirilenler klasörüne indirirken adada dosya adı, inen boyut ve hız, bitince onay görünür; biten karta tıklayınca dosya klasöründe gösterilir. Yalnızca dosya adı ve boyutu okunur. Tarayıcı toplam boyutu yarım dosyaya yazmadığı için yüzde gösterilmez. Bildirim alanı menüsünden kapatılabilir.
+- **Görünüm:** bildirim alanı menüsündeki **Ada görünümü** ile beş vurgu rengi, üç boy, üç köşe yuvarlaklığı ve boştaki adada oturan küçük evcil hayvan (Filiz) seçilir. Hayvan kapalı gelir, Rahatsız Etmeyin açıkken uyur.
+- **Dil / Language:** ada, uyarılar ve menü Türkçe ya da İngilizce; yeniden başlatmadan değişir. Dock, Başlat ve başlatıcı şimdilik yalnızca Türkçedir.
+</details>
+
+<details>
 <summary><b>Dock ve görev çubuğu</b></summary>
 
 - Dock açıldığında her ekranın altında ayrı bir dock oluşur; ekrandan alan ayırmaz, uygulamalar tam ekranı kullanır. Gizliyken altta ince bir tutamaç görünür; fare alt kenara gelince dock açılır.
+- Ekranda açık uygulama varken dock alt kenara yapışık bir çentiktir: açık uygulamalar solda büyük, yalnızca sabitlenmiş olanlar sağda küçük durur, etkin uygulama pencere başlığıyla genişler. Hiçbir uygulama açık değilken üç ayrı kapsüle ayrılır. Eski yüzen cam görünümü bildirim alanı menüsünden seçilebilir.
+- Üstteki ada aynı ekranda saati ve pili gösterirken alt çentik bunları tekrarlamaz.
 - Her dock yalnızca kendi ekranındaki açık pencereleri gösterir; sabitler ortaktır ve sürükleyerek sıralanabilir.
 - **Windows görev çubuğunun yerini al** seçeneği Windows çubuğunu gizli tutar. Görev çubuğu GlassIsland kapanınca, hatta beklenmedik bir çökmede bile ayrı bir koruyucu süreçle geri getirilir. Uygulama çökerse Windows onu yeniden başlatır.
 - Bu modda **Windows** tuşuna tek başına basmak GlassIsland Başlat menüsünü açar; Win+E, Win+L gibi birleşimler Windows'a iletilir.
@@ -119,6 +142,18 @@ Claude Code konuşma kayıtlarını `%USERPROFILE%\.claude\projects\` altına `.
 </details>
 
 <details>
+<summary><b>İzinleri adadan onaylamak</b></summary>
+
+Kancalar kuruluyken Claude Code'un izin istekleri adada açılır: çalışacak komutun tamamı, **İzin ver**, **Reddet** ve **Terminalde yanıtla** düğmeleri görünür. Codex için bildirim alanı menüsünden **Codex izin kancasını kur** seçeneğini kullanın ve Codex'te `/hooks` yazıp kancayı bir kez onaylayın.
+
+- 90 saniye yanıt verilmezse ya da GlassIsland kapalıysa karar verilmez; araç kendi sorusunu gösterir. Hiçbir şey kendiliğinden onaylanmaz.
+- Claude'un ana oturumunda soru terminalde de görünür, ilk yanıt geçerlidir. Codex ve arka plandaki alt ajanlar önce adayı bekler; hemen terminale geçmek için **Terminalde yanıtla** deyin.
+- Kart belirdikten sonraki 0,6 saniyede tıklama sayılmaz. Uzun komutlarda **İzin ver**, metnin sonuna inilince açılır. Görünmez karakterler `\u202E` gibi yazılır.
+- Soru soran araçlar, plan onayı ve 20.000 karakterden uzun istekler terminalde kalır. Rahatsız Etmeyin açıkken kart çıkmaz.
+- Kancalar, GlassIsland'ın ürettiği bir anahtar taşır; anahtarsız istekler reddedilir.
+</details>
+
+<details>
 <summary><b>Kendi aracınızdan durum göndermek</b></summary>
 
 GlassIsland yalnızca bu bilgisayardan erişilebilen bir adres açar: `http://localhost:47821/status`
@@ -147,7 +182,7 @@ Her `source` kendi durumunu tutar. `running`, `done`/`error` gelene ya da 10 dak
 <summary><b>Bilinen sınırlar</b></summary>
 
 - Apple'ın Liquid Glass'ındaki kırılma efekti Windows'ta yok; Windows'un akrilik bulanıklığı da yuvarlak şekilleri yok saydığı için kullanılmıyor. Cam havası yarı saydam dolgu, parlama ve kenar ışığıyla veriliyor.
-- Ada yalnızca ana ekranda görünür.
+- Ada aynı anda tek ekranda görünür. Hangi ekran olacağı bildirim alanı menüsündeki **Adanın ekranı** ile seçilir; o ekran takılı değilse ana ekrana döner.
 - Parlaklık çubuğu yalnızca dizüstü ekranlarında çalışır.
 - Rahatsız Etmeyin, uygulamaların kendi çizdiği bildirim kutularını gizleyemez; yalnızca seslerini kısar.
 </details>

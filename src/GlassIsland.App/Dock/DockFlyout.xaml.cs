@@ -61,6 +61,7 @@ internal partial class DockFlyout : Popup
                 panel.TraySection.Visibility = Visibility.Visible;
                 panel.TrayIcons.Invoked += () => panel.IsOpen = false;
             }
+            panel.AddSections(light, readStatus);
             var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             timer.Tick += (_, _) => panel.Refresh(readStatus());
             panel.Closed += (_, _) => timer.Stop();
@@ -70,12 +71,27 @@ internal partial class DockFlyout : Popup
         panel.IsOpen = true;
     }
 
+    /// <summary>Wi-Fi, Bluetooth, ses aygıtı ve güç bölümleri; aynı anda yalnızca biri açık durur.</summary>
+    void AddSections(bool light, Func<DockStatus> readStatus)
+    {
+        // Açılan bölüm paneli büyütür; ekrana sığmayan kısım kaydırılır.
+        var source = PresentationSource.FromVisual(PlacementTarget);
+        if (source is System.Windows.Interop.HwndSource window)
+            Card.MaxHeight = System.Windows.Forms.Screen.FromHandle(window.Handle).WorkingArea.Height / window.CompositionTarget.TransformToDevice.M22 - 90;
+        var look = new QuickLook(light ? Brushes.Black : Brushes.White, (Style)Resources["Action"], (Style)Resources["Switch"]);
+        var all = new QuickSection[] { new QuickWifi(look), new QuickBluetooth(look), new QuickSound(look), new QuickPower(look, readStatus) };
+        foreach (var section in all)
+        {
+            Sections.Children.Add(section);
+            section.Opening += () => { foreach (var other in all) if (other != section) other.Expanded = false; };
+            section.CloseRequested += () => IsOpen = false;
+            Opened += (_, _) => section.Start();
+            Closed += (_, _) => section.Stop();
+        }
+    }
+
     void Refresh(DockStatus status)
     {
-        Network.Content = !status.NetworkUp ? "Ağ bağlantısı yok" : status.Wifi ? "Wi-Fi bağlı" : "Ağ bağlı";
-        Power.Content = status.BatteryPercent is int level
-            ? $"Pil %{level}" + (status.Charging ? " · Fişte" : "")
-            : "Güç ve uyku";
         if (!Volume.IsMouseCaptureWithin)
             WithAudio(device => UpdateAudio(device));
     }

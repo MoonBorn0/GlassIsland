@@ -4,7 +4,7 @@ public record MediaInfo(string Title, string Artist, bool IsPlaying);
 
 public enum LevelKind { Volume, Brightness }
 
-public enum IslandViewKind { Idle, Media, Ai, Battery, Level, LimitAlert }
+public enum IslandViewKind { Idle, Media, Ai, Battery, Level, LimitAlert, Permission, Timer, Reminder, Device, Notice, Update, Download }
 
 /// <summary>Ana görünümün yanında küçük baloncukta gösterilen ikinci etkinlik (müzik ya da başka bir yapay zeka).</summary>
 public record IslandSecondary(MediaInfo? Media = null, AiStatus? Ai = null);
@@ -21,16 +21,40 @@ public record IslandView(
     IReadOnlyList<SourceUsage>? Usage = null,
     SystemStats? System = null,
     bool Tucked = false,
-    LimitAlert? LimitAlert = null);
+    LimitAlert? LimitAlert = null,
+    PermissionTicket? Permission = null,
+    string? TimerAlert = null,
+    string? TimerText = null,
+    CaptureUse? Capture = null,
+    ConnectedDevice? Device = null,
+    AppUpdate? Update = null,
+    string? Reminder = null,
+    AppNotice? Notice = null,
+    DownloadInfo? Download = null,
+    DownloadInfo? DownloadCard = null);
 
-/// <summary>Adada o an neyin görüneceğine karar verir. Öncelik: Level > Battery > LimitAlert > Ai > Media > Idle.</summary>
+/// <summary>Adada o an neyin görüneceğine karar verir. Öncelik: Permission > Level > Battery > Timer > Reminder > Device > Notice > LimitAlert > Update > Download > Ai > Media > Idle.</summary>
 public sealed class IslandStateMachine
 {
     public static readonly TimeSpan LevelDuration = TimeSpan.FromSeconds(2);
     public static readonly TimeSpan BatteryDuration = TimeSpan.FromSeconds(3);
+    public static readonly TimeSpan ReminderDuration = TimeSpan.FromSeconds(60);
+    public static readonly TimeSpan NoticeDuration = TimeSpan.FromSeconds(6);
+    public const int MaxNotices = 5;
+    public static readonly TimeSpan DeviceDuration = TimeSpan.FromSeconds(4);
+    public static readonly TimeSpan UpdateDuration = TimeSpan.FromSeconds(10);
     public static readonly TimeSpan AiFinishedDuration = TimeSpan.FromSeconds(5);
     /// <summary>Güncelleme gelmeyen "çalışıyor" durumu bu süreden sonra düşer (gönderen kapanmış olabilir).</summary>
     public static readonly TimeSpan AiRunningTimeout = TimeSpan.FromMinutes(10);
+
+    /// <summary>Claude ve Codex'in adada yanıt bekleyen izin istekleri.</summary>
+    public PermissionQueue Permissions { get; } = new();
+
+    /// <summary>Zamanlayıcı, pomodoro ve kronometre.</summary>
+    public IslandTimer Timer { get; } = new();
+
+    CaptureUse _capture = CaptureUse.None;
+    public void SetCapture(CaptureUse capture) => _capture = capture;
 
     MediaInfo? _media;
     /// <summary>Son bilinen parça (ada başka bir şey gösterirken müzik sayfası için).</summary>
@@ -42,6 +66,8 @@ public sealed class IslandStateMachine
     readonly Dictionary<string, AiStatus> _ai = new(StringComparer.OrdinalIgnoreCase);
     (LevelKind Kind, double Value, DateTime Until)? _level;
     (int Percent, bool Charging, DateTime Until)? _battery;
+    (ConnectedDevice Device, DateTime Until)? _device;
+    (AppUpdate Update, DateTime Until)? _update;
     readonly Dictionary<string, SourceLimits> _limits = new(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<string, SourceUsage> _usage = new(StringComparer.OrdinalIgnoreCase);
     readonly Queue<SourceLimits> _pendingLimits = new();
@@ -65,14 +91,17 @@ public sealed class IslandStateMachine
         _aiShowUntil = now + PeekDuration;
     }
 
-    /// <summary>Rahatsız etme modu: yeni müzik/AI/limit olayları adayı kendiliğinden açmaz; ses/parlaklık/pil çalışır.</summary>
+    /// <summary>Rahatsız etme modu: yeni müzik/AI/limit olayları adayı kendiliğinden açmaz; ses/parlaklık/pil/zamanlayıcı çalışır.</summary>
     public bool DoNotDisturb
     {
         get => _doNotDisturb;
         set
         {
             _doNotDisturb = value;
-            if (value) _limitAlerts.Clear();
+            if (!value) return;
+            _limitAlerts.Clear();
+            _notices.Clear();
+            _noticeUntil = null;
         }
     }
 
@@ -119,17 +148,86 @@ public sealed class IslandStateMachine
     public void ShowBattery(int percent, bool charging, DateTime now) =>
         _battery = (Math.Clamp(percent, 0, 100), charging, now + BatteryDuration);
 
+    /// <summary>Bir Bluetooth aygıtı bağlandı.</summary>
+    public void ShowDevice(ConnectedDevice device, DateTime now)
+    {
+        if (!_doNotDisturb) _device = (device, now + DeviceDuration);
+    }
+
+    /// <summary>Yeni sürüm kartı. Rahatsız Etmeyin açıksa gösterilmez ve false döner; sonraki denetimde yeniden denenir.</summary>
+    public bool ShowUpdate(AppUpdate update, DateTime now)
+    {
+        if (_doNotDisturb) return false;
+        _update = (update, now + UpdateDuration);
+        return true;
+    }
+
+    readonly Queue<string> _reminders = new();
+    DateTime? _reminderUntil;
+
+    /// <summary>Saati gelen not. Aynı anda gelenler sırayla görünür.</summary>
+    public void Remind(string text) => _reminders.Enqueue(text);
+
+    /// <summary>Ekrandaki hatırlatmayı kapatır (kullanıcı tıkladı).</summary>
+    public void DismissReminder()
+    {
+        if (_reminderUntil == null) return;
+        _reminders.Dequeue();
+        _reminderUntil = null;
+    }
+
+    DownloadInfo? _download, _downloadCard;
+    DateTime _downloadUntil;
+
+    /// <summary>Süren indirme. Yenisi kısa süre kart olarak, sonra boştaki adada boyutuyla görünür.</summary>
+    public void SetDownload(DownloadInfo? download, DateTime now)
+    {
+        if (download != null && _download?.Name != download.Name && !_doNotDisturb) (_downloadCard, _downloadUntil) = (download, now + PeekDuration);
+        else if (_downloadCard is { Done: false }) _downloadCard = download;
+        _download = download;
+    }
+
+    public void DownloadFinished(DownloadInfo download, DateTime now)
+    {
+        if (!_doNotDisturb) (_downloadCard, _downloadUntil) = (download, now + PeekDuration);
+    }
+
+    public void DismissDownload() => _downloadCard = null;
+
+    readonly Queue<AppNotice> _notices = new();
+    DateTime? _noticeUntil;
+
+    /// <summary>Başka bir uygulamanın bildirimi. Art arda gelenler sırayla görünür, çok birikirse eskiler düşer.</summary>
+    public void ShowNotice(AppNotice notice)
+    {
+        if (_doNotDisturb) return;
+        _notices.Enqueue(notice);
+        if (_notices.Count <= MaxNotices) return;
+        _notices.Dequeue();
+        _noticeUntil = null;
+    }
+
+    public void DismissNotice()
+    {
+        if (_noticeUntil == null) return;
+        _notices.Dequeue();
+        _noticeUntil = null;
+    }
+
+    public void DismissUpdate() => _update = null;
+
     /// <summary>Şu an canlı olan tüm yapay zeka durumları (dock rozetleri için), öncelik sırasıyla.</summary>
     public IReadOnlyList<AiStatus> AiStatuses(DateTime now) => ActiveAi(now);
 
     public IslandView Current(DateTime now)
     {
         DrainPendingLimits(now);
+        Timer.Update(now);
         var alert = _limitAlerts.Current(now, suppress: _doNotDisturb);
         var limits = _limits.Values.Select(l => l.Live(now)).OfType<SourceLimits>()
                                    .OrderBy(l => l.Source, StringComparer.OrdinalIgnoreCase).ToList();
         var usage = _usage.Values.OrderBy(u => u.Source, StringComparer.OrdinalIgnoreCase).ToList();
-        var view = Pick(now, alert) with { Limits = limits, Usage = usage, System = _system };
+        var view = Pick(now, alert) with { Limits = limits, Usage = usage, System = _system, TimerText = Timer.Display(now), Capture = _capture.Any ? _capture : null, Download = _download };
         return view with { Tucked = ShouldTuck(view, now) };
     }
 
@@ -141,7 +239,7 @@ public sealed class IslandStateMachine
 
     /// <summary>
     /// Müzik ve çalışan AI, ilk 5 saniyeden sonra içeri çekilir (fareyle üstüne gelince açılır).
-    /// Onay bekleyen AI, biten/hatalı AI, ses ve pil hiç çekilmez; Rahatsız Etme açıkken yalnızca ses/parlaklık/pil açılır.
+    /// Onay bekleyen AI, biten/hatalı AI, ses ve pil hiç çekilmez; Rahatsız Etme açıkken yalnızca ses/parlaklık/pil/zamanlayıcı açılır.
     /// </summary>
     bool ShouldTuck(IslandView v, DateTime now)
     {
@@ -158,12 +256,34 @@ public sealed class IslandStateMachine
 
     IslandView Pick(DateTime now, LimitAlert? alert)
     {
+        if (Permissions.Current is { } permission)
+            return new IslandView(IslandViewKind.Permission, Permission: permission);
         if (_level is { } l && now < l.Until)
             return new IslandView(IslandViewKind.Level, Level: l.Kind, Value: l.Value);
         if (_battery is { } b && now < b.Until)
             return new IslandView(IslandViewKind.Battery, Value: b.Percent, Charging: b.Charging);
+        if (Timer.Alert(now) is { } timer) // kullanıcının kendi kurduğu süre: Rahatsız Etmeyin'de de çıkar
+            return new IslandView(IslandViewKind.Timer, TimerAlert: timer);
+        if (now >= _reminderUntil) DismissReminder();
+        if (_reminders.TryPeek(out var reminder)) // bunu da kullanıcı kurdu
+        {
+            _reminderUntil ??= now + ReminderDuration;
+            return new IslandView(IslandViewKind.Reminder, Reminder: reminder);
+        }
+        if (!_doNotDisturb && _device is { } d && now < d.Until)
+            return new IslandView(IslandViewKind.Device, Device: d.Device);
+        if (now >= _noticeUntil) DismissNotice();
+        if (_notices.TryPeek(out var notice))
+        {
+            _noticeUntil ??= now + NoticeDuration;
+            return new IslandView(IslandViewKind.Notice, Notice: notice);
+        }
         if (!_doNotDisturb && alert != null)
             return new IslandView(IslandViewKind.LimitAlert, LimitAlert: alert);
+        if (!_doNotDisturb && _update is { } u && now < u.Until)
+            return new IslandView(IslandViewKind.Update, Update: u.Update);
+        if (!_doNotDisturb && _downloadCard is { } card && now < _downloadUntil)
+            return new IslandView(IslandViewKind.Download, DownloadCard: card);
         var ais = ActiveAi(now);
         if (ais.Count == 0 || _media == null) _mediaInFront = false;
         if (_mediaInFront && _media is { } front && ais[0].State != AiState.Waiting)

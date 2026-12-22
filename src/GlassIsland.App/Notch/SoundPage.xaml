@@ -1,0 +1,25 @@
+<UserControl x:Class="GlassIsland.App.Notch.SoundPage" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:local="clr-namespace:GlassIsland.App"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Width="428" Height="128"
+             Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}">
+    <DockPanel Margin="6,2">
+        <Grid DockPanel.Dock="Bottom" Height="30">
+            <Button x:Name="OutputButton" Style="{StaticResource PanelButton}" Click="Output_Click" IsEnabled="False">
+                <TextBlock x:Name="OutputName" MaxWidth="390" FontSize="12" TextTrimming="CharacterEllipsis"/>
+            </Button>
+        </Grid>
+        <Grid>
+            <TextBlock x:Name="Empty" Text="{local:T 'Ses çalan uygulama yok'}" Opacity="0.65"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled"
+                          Focusable="False" PreviewMouseWheel="Scroll_Wheel">
+                <Grid>
+                    <StackPanel x:Name="Rows"/>
+                    <StackPanel x:Name="Outputs" Visibility="Collapsed"/>
+                </Grid>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</UserControl>

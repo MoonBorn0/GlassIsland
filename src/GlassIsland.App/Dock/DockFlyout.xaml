@@ -80,6 +80,50 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="8"/>
+            <Setter Property="MinWidth" Value="8"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                            <Track.Thumb>
+                                <Thumb>
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Border Background="Transparent">
+                                                <Border Width="4" CornerRadius="2" Background="#66808080" HorizontalAlignment="Right"/>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Switch" TargetType="ToggleButton">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Track" Width="38" Height="22" CornerRadius="11" Background="#607D8694">
+                            <Ellipse x:Name="Knob" Width="16" Height="16" Fill="White" HorizontalAlignment="Left" Margin="3,0"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="#5A8CE6"/>
+                                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Track" Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Popup.Resources>
     <Border x:Name="Card" Width="324" CornerRadius="18" Padding="16" Background="#FA191C24"
             BorderBrush="#558693A9" BorderThickness="1" PreviewKeyDown="OnKeyDownCard">
@@ -106,10 +150,7 @@
                         </StackPanel>
                     </DockPanel>
                 </ToggleButton>
-                <Button Style="{StaticResource Action}" Click="OpenSettings" Tag="sound" Content="Ses ayarları"/>
-                <Button x:Name="Network" Style="{StaticResource Action}" Click="OpenSettings" Tag="network"/>
-                <Button Style="{StaticResource Action}" Click="OpenSettings" Tag="bluetooth" Content="Bluetooth ve cihazlar"/>
-                <Button x:Name="Power" Style="{StaticResource Action}" Click="OpenSettings" Tag="powersleep"/>
+                <StackPanel x:Name="Sections"/>
                 <StackPanel x:Name="TraySection" Visibility="Collapsed" Margin="0,12,0,0">
                     <TextBlock Text="Arka plan uygulamaları" FontSize="13" FontWeight="SemiBold" Margin="4,0,0,4"
                                Foreground="{Binding Foreground, ElementName=Title}"/>

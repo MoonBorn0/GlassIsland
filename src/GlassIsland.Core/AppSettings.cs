@@ -15,10 +15,39 @@ public sealed record AppSettings
     public bool TaskbarTint { get; set; }
     /// <summary>Altta GlassIsland dock'u göster; Windows görev çubuğu otomatik gizlenir.</summary>
     public bool Dock { get; set; }
+    /// <summary>Dock eski görünümünde kalsın: alttan biraz yukarıda yüzen yarı saydam cam.</summary>
+    public bool FloatingDock { get; set; }
     /// <summary>Dock açıkken ana ekrandaki Windows görev çubuğunu tamamen gizle.</summary>
     public bool ReplaceTaskbar { get; set; }
     /// <summary>Rahatsız etme: adada yeni olaylar kendiliğinden açılmaz, ses/parlaklık/pil çalışmaya devam eder.</summary>
     public bool DoNotDisturb { get; set; }
+
+    /// <summary>Adanın görüneceği ekranın Windows adı (ör. "\\.\DISPLAY2"); boşsa ana ekran.</summary>
+    public string IslandScreen { get; set; } = "";
+
+    /// <summary>Günde bir kez GitHub'da yeni sürüm var mı diye bak.</summary>
+    public bool CheckUpdates { get; set; } = true;
+    /// <summary>Adada haber verilen son yeni sürüm.</summary>
+    public string NotifiedVersion { get; set; } = "";
+
+    /// <summary>Arayüz dili: "en" İngilizce, boş Türkçe.</summary>
+    public string Language { get; set; } = "";
+    /// <summary>Vurgu rengi, ada boyu ve köşe yuvarlaklığı (bkz. <see cref="IslandLook"/>); boşsa varsayılan.</summary>
+    public string Accent { get; set; } = "";
+    public string IslandSize { get; set; } = "";
+    public string IslandCorners { get; set; } = "";
+    /// <summary>Boştaki adada küçük evcil hayvan.</summary>
+    public bool Pet { get; set; }
+    /// <summary>İndirilenler klasöründeki tarayıcı indirmelerini adada göster.</summary>
+    public bool ShowDownloads { get; set; } = true;
+
+    /// <summary>Diğer uygulamaların Windows bildirimlerini adada göster.</summary>
+    public bool IslandNotifications { get; set; }
+
+    /// <summary>Kopyalanan metinleri adanın pano sayfasında tut (yalnızca bellekte).</summary>
+    public bool ClipboardHistory { get; set; } = true;
+    /// <summary>İzin kancalarının taşıdığı anahtar; web sayfaları ve başka programlar adaya sahte istek gönderemesin.</summary>
+    public string HookKey { get; set; } = "";
 
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GlassIsland", "settings.json");
