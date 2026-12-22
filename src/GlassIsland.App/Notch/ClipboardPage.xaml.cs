@@ -15,11 +15,20 @@ namespace GlassIsland.App.Notch;
 /// <summary>Pano geçmişi: tıklanan metin yeniden panoya kopyalanır.</summary>
 internal partial class ClipboardPage : UserControl
 {
-    const string Hint = "Kopyalamak için tıkla";
+    static string Hint => Lang.T("Kopyalamak için tıkla");
     ClipboardHistory? _history;
     bool _active, _stale = true;
 
-    public ClipboardPage() => InitializeComponent();
+    public ClipboardPage()
+    {
+        InitializeComponent();
+        Lang.Changed += () =>
+        {
+            HintText.Text = Hint;
+            _stale = true;
+            Rebuild();
+        };
+    }
 
     public ClipboardHistory History
     {
@@ -56,8 +65,8 @@ internal partial class ClipboardPage : UserControl
     FrameworkElement Row(ClipboardItem item)
     {
         var row = new DockPanel { Height = 28 };
-        row.Children.Add(Icon("\uE711", "Sil", 0.6, () => _history!.Remove(item)));
-        row.Children.Add(Icon(item.Pinned ? "\uE77A" : "\uE718", item.Pinned ? "Sabitlemeyi kaldır" : "Sabitle", item.Pinned ? 1 : 0.6,
+        row.Children.Add(Icon("\uE711", Lang.T("Sil"), 0.6, () => _history!.Remove(item)));
+        row.Children.Add(Icon(item.Pinned ? "\uE77A" : "\uE718", item.Pinned ? Lang.T("Sabitlemeyi kaldır") : Lang.T("Sabitle"), item.Pinned ? 1 : 0.6,
             () => _history!.TogglePin(item)));
         var text = new TextBlock
         {
@@ -87,9 +96,9 @@ internal partial class ClipboardPage : UserControl
         try
         {
             System.Windows.Clipboard.SetDataObject(item.Text, true);
-            HintText.Text = "Kopyalandı";
+            HintText.Text = Lang.T("Kopyalandı");
         }
-        catch (COMException) { HintText.Text = "Pano meşgul, yeniden dene"; }
+        catch (COMException) { HintText.Text = Lang.T("Pano meşgul, yeniden dene"); }
     }
 
     void Clear_Click(object sender, RoutedEventArgs e) => _history?.Clear();

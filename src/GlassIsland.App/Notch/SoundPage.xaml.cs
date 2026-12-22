@@ -29,6 +29,10 @@ internal partial class SoundPage : UserControl
     public SoundPage()
     {
         InitializeComponent();
+        Lang.Changed += () =>
+        {
+            foreach (var row in _rows.Values) row.RefreshText();
+        };
         _timer.Tick += (_, _) => Refresh();
     }
 
@@ -183,11 +187,16 @@ internal partial class SoundPage : UserControl
         public void Update(AppVolume app)
         {
             _app = app;
-            _name.Text = app.App;
             _fill.Width = _track.Width * app.Volume;
-            _percent.Text = $"%{Math.Round(app.Volume * 100)}";
             _mute.Content = app.Muted ? "\uE74F" : "\uE767";
-            _mute.ToolTip = app.Muted ? "Sesi aç" : "Sessize al";
+            RefreshText();
+        }
+
+        public void RefreshText()
+        {
+            _name.Text = _app.App == AudioMixer.SystemSounds ? Lang.T("Sistem sesleri") : _app.App;
+            _percent.Text = Lang.Percent(_app.Volume * 100);
+            _mute.ToolTip = _app.Muted ? Lang.T("Sesi aç") : Lang.T("Sessize al");
         }
 
         async void Mute_Click(object sender, RoutedEventArgs e)

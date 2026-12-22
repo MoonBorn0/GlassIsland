@@ -98,14 +98,14 @@ public static class WorldClock
         var here = TimeZoneInfo.ConvertTimeFromUtc(utcNow, local);
         var delta = there - here;
         var span = delta.Duration();
-        string difference = "aynı saat";
+        string difference = Lang.T("aynı saat");
         if (delta != TimeSpan.Zero)
         {
             difference = delta > TimeSpan.Zero ? "+" : "-";
-            if (span.TotalHours >= 1) difference += $"{(int)span.TotalHours} sa";
-            if (span.Minutes != 0) difference += (span.TotalHours >= 1 ? " " : "") + $"{span.Minutes} dk";
+            if (span.TotalHours >= 1) difference += Lang.F("{0} sa", (int)span.TotalHours);
+            if (span.Minutes != 0) difference += (span.TotalHours >= 1 ? " " : "") + Lang.F("{0} dk", span.Minutes);
         }
-        string day = there.Date > here.Date ? "yarın" : there.Date < here.Date ? "dün" : "";
+        string day = there.Date > here.Date ? Lang.T("yarın") : there.Date < here.Date ? Lang.T("dün") : "";
         return (there.ToString("HH:mm", CultureInfo.InvariantCulture), difference, day);
     }
 

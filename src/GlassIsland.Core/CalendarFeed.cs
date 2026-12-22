@@ -82,7 +82,7 @@ public sealed class CalendarFeed
                 if (entry.DtStart == null || string.Equals(entry.Status, "CANCELLED", StringComparison.OrdinalIgnoreCase)) continue;
                 // Eski EXRULE biçimi sonsuz bir dizinin tamamını eleyip ilk sonucu bekletebilir.
                 if (entry.Properties.Any(p => p.Name == "EXRULE") || entry.Properties.Count(p => p.Name == "RRULE") > 1) continue;
-                string title = string.IsNullOrWhiteSpace(entry.Summary) ? "(başlıksız)" : entry.Summary;
+                string title = string.IsNullOrWhiteSpace(entry.Summary) ? Lang.T("(başlıksız)") : entry.Summary;
                 var start = entry.DtStart;
                 var lower = DateTime.SpecifyKind(from, DateTimeKind.Unspecified);
                 if (start.HasTime && !start.IsFloating)

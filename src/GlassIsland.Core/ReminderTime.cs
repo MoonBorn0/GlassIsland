@@ -6,10 +6,8 @@ namespace GlassIsland.Core;
 /// <summary>Nota yazılan hatırlatma saati: "@18:30", "@yarın 9:00", "@10dk", "@2 saat".</summary>
 public static partial class ReminderTime
 {
-    static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
-
     // Önünde boşluk şart: e-posta adresleri ve adlar saat sanılmasın.
-    [GeneratedRegex(@"(?<!\S)@(?:(?<n>\d{1,3}) ?(?<unit>dk|dakika|sa|saat)|(?<tomorrow>yar[ıiIİ]n) (?<h>\d{1,2})(?:[:.](?<m>\d{2}))?|(?<h>\d{1,2})[:.](?<m>\d{2}))(?!\S)",
+    [GeneratedRegex(@"(?<!\S)@(?:(?<n>\d{1,3}) ?(?:(?<minutes>dk|dakika|mins?)|sa|saat|h|hours?)|(?<tomorrow>yar[ıiIİ]n|tomorrow) (?<h>\d{1,2})(?:[:.](?<m>\d{2}))?|(?<h>\d{1,2})[:.](?<m>\d{2}))(?!\S)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Pattern();
 
@@ -20,7 +18,7 @@ public static partial class ReminderTime
         {
             if (Read(match, now) is not { } at) continue;
             var text = string.Join(' ', note.Remove(match.Index, match.Length).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-            return (text.Length > 0 ? text : "Hatırlatma", at);
+            return (text.Length > 0 ? text : Lang.T("Hatırlatma"), at);
         }
         return (note, null);
     }
@@ -31,7 +29,7 @@ public static partial class ReminderTime
         {
             int n = int.Parse(match.Groups["n"].ValueSpan, CultureInfo.InvariantCulture);
             if (n == 0) return null;
-            return match.Groups["unit"].Value.StartsWith("d", StringComparison.OrdinalIgnoreCase) ? now.AddMinutes(n) : now.AddHours(n);
+            return match.Groups["minutes"].Success ? now.AddMinutes(n) : now.AddHours(n);
         }
         int hour = int.Parse(match.Groups["h"].ValueSpan, CultureInfo.InvariantCulture);
         int minute = match.Groups["m"].Success ? int.Parse(match.Groups["m"].ValueSpan, CultureInfo.InvariantCulture) : 0;
@@ -41,7 +39,7 @@ public static partial class ReminderTime
     }
 
     public static string Format(DateTime at, DateTime now) =>
-        at.Date == now.Date ? at.ToString("HH:mm", Turkish)
-        : at.Date == now.Date.AddDays(1) ? "yarın " + at.ToString("HH:mm", Turkish)
-        : at.ToString("d MMM HH:mm", Turkish);
+        at.Date == now.Date ? at.ToString("HH:mm", Lang.Culture)
+        : at.Date == now.Date.AddDays(1) ? Lang.F("yarın {0:HH:mm}", at)
+        : at.ToString("d MMM HH:mm", Lang.Culture);
 }

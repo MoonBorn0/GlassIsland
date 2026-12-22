@@ -27,6 +27,14 @@ internal partial class WorldPage : UserControl
     public WorldPage()
     {
         InitializeComponent();
+        Lang.Changed += () =>
+        {
+            if (!Active) return;
+            HideHint();
+            var now = DateTime.UtcNow;
+            Rebuild(now);
+            ShowWeather(now);
+        };
         _timer.Tick += (_, _) => Update(DateTime.UtcNow);
         _hint.Tick += (_, _) => HideHint();
         ClockInput.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.TextChangedEvent,
@@ -88,7 +96,7 @@ internal partial class WorldPage : UserControl
     async void Search(WeatherService service, string text)
     {
         _searching = true;
-        SearchStatus.Text = "Şehir aranıyor…";
+        SearchStatus.Text = Lang.T("Şehir aranıyor…");
         bool found = await service.SetCityAsync(text);
         _searching = false;
         if (found && service == _weather)
@@ -116,24 +124,24 @@ internal partial class WorldPage : UserControl
         WeatherPanel.Visibility = city == null ? Visibility.Collapsed : Visibility.Visible;
         if (city == null)
         {
-            SearchStatus.Text = _searching ? "Şehir aranıyor…" : _weather.Error;
+            SearchStatus.Text = _searching ? Lang.T("Şehir aranıyor…") : _weather.Error;
             return;
         }
         CityName.Text = city.Name;
         CityName.ToolTip = city.Name;
         var data = _weather.Current;
         Forecast.Visibility = data == null ? Visibility.Collapsed : Visibility.Visible;
-        WeatherStatus.Text = _weather.Error ?? (data == null ? "Hava verisi alınıyor…" : "");
+        WeatherStatus.Text = _weather.Error ?? (data == null ? Lang.T("Hava verisi alınıyor…") : "");
         if (data == null) return;
         bool old = _weather.IsOld(now);
         Forecast.Opacity = old ? 0.5 : 1;
-        if (old) WeatherStatus.Text = $"{_weather.Updated.ToLocalTime():HH':'mm} verisi";
+        if (old) WeatherStatus.Text = Lang.F("{0:HH':'mm} verisi", _weather.Updated.ToLocalTime());
         Glyph.Text = WeatherInfo.Glyph(data.Code, data.IsDay);
         Temperature.Text = $"{data.Temperature:0}°";
         Description.Text = WeatherInfo.Description(data.Code);
-        Apparent.Text = $"hissedilen {data.Apparent:0}°";
-        Today.Text = $"Bugün {data.Days[0].Max:0}° / {data.Days[0].Min:0}°";
-        Tomorrow.Text = $"Yarın {data.Days[1].Max:0}° / {data.Days[1].Min:0}°";
+        Apparent.Text = Lang.F("hissedilen {0:0}°", data.Apparent);
+        Today.Text = Lang.F("Bugün {0:0}° / {1:0}°", data.Days[0].Max, data.Days[0].Min);
+        Tomorrow.Text = Lang.F("Yarın {0:0}° / {1:0}°", data.Days[1].Max, data.Days[1].Min);
     }
 
     void ClearCity_Click(object sender, RoutedEventArgs e) => _weather?.ClearCity();
@@ -153,8 +161,8 @@ internal partial class WorldPage : UserControl
             Scroll.ScrollToTop();
             return true;
         }
-        ClockStatus.Text = WorldClock.Find(text) == null ? "Bu şehir listede yok" :
-            _clocks.Items.Count >= ClockList.Max ? "En fazla 6 şehir eklenebilir" : "Şehir zaten ekli";
+        ClockStatus.Text = WorldClock.Find(text) == null ? Lang.T("Bu şehir listede yok") :
+            _clocks.Items.Count >= ClockList.Max ? Lang.T("En fazla 6 şehir eklenebilir") : Lang.T("Şehir zaten ekli");
         ClockStatus.Visibility = Visibility.Visible;
         _hint.Start();
         return false;
@@ -182,7 +190,7 @@ internal partial class WorldPage : UserControl
             var remove = new Button
             {
                 Style = (Style)FindResource("SmallIconButton"), FontFamily = (FontFamily)FindResource("IconFont"),
-                Content = "\uE711", FontSize = 11, ToolTip = "Kaldır", Visibility = Visibility.Collapsed,
+                Content = "\uE711", FontSize = 11, ToolTip = Lang.T("Kaldır"), Visibility = Visibility.Collapsed,
             };
             remove.Click += (_, _) => _clocks.Remove(city);
             row.MouseEnter += (_, _) => remove.Visibility = Visibility.Visible;
@@ -204,7 +212,7 @@ internal partial class WorldPage : UserControl
             row.Children.Add(offset);
             row.Children.Add(new TextBlock
             {
-                Text = city.Name, ToolTip = city.Name, TextTrimming = TextTrimming.CharacterEllipsis,
+                Text = Lang.T(city.Name), ToolTip = Lang.T(city.Name), TextTrimming = TextTrimming.CharacterEllipsis,
                 FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0),
             });
             Rows.Children.Add(row);

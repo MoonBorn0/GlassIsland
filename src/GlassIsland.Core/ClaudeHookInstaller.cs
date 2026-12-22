@@ -20,7 +20,7 @@ public static class ClaudeHookInstaller
     static readonly JsonSerializerOptions Options = new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     static JsonObject Parse(string? json) => string.IsNullOrWhiteSpace(json) ? new JsonObject()
-        : JsonNode.Parse(json) as JsonObject ?? throw new JsonException("Claude ayarları bir JSON nesnesi olmalı.");
+        : JsonNode.Parse(json) as JsonObject ?? throw new JsonException(Lang.T("Claude ayarları bir JSON nesnesi olmalı."));
 
     static bool UsesUrl(JsonNode? node, string url) => node is JsonObject obj && obj["command"] is JsonValue v
         && v.TryGetValue<string>(out var command) && command.Contains(url, StringComparison.Ordinal);
@@ -59,14 +59,14 @@ public static class ClaudeHookInstaller
         if (HasPermission(hooks, hook)) return;
         Remove(hooks, PermissionEvent, node => OursPermission(node, url)); // eski anahtarlı kanca
         if (!hooks.ContainsKey(PermissionEvent)) hooks.Add(PermissionEvent, new JsonArray());
-        var groups = hooks[PermissionEvent] as JsonArray ?? throw new JsonException($"{PermissionEvent} bir dizi olmalı.");
+        var groups = hooks[PermissionEvent] as JsonArray ?? throw new JsonException(Lang.F("{0} bir dizi olmalı.", PermissionEvent));
         groups.Add(new JsonObject { ["matcher"] = "", ["hooks"] = new JsonArray(hook) });
     }
 
     static JsonObject HooksOf(JsonObject root)
     {
         if (!root.ContainsKey("hooks")) root.Add("hooks", new JsonObject());
-        return root["hooks"] as JsonObject ?? throw new JsonException("hooks bir nesne olmalı.");
+        return root["hooks"] as JsonObject ?? throw new JsonException(Lang.T("hooks bir nesne olmalı."));
     }
 
     public static bool IsCodexInstalled(string? json, string key) =>
@@ -114,7 +114,7 @@ public static class ClaudeHookInstaller
         foreach (var name in Events)
         {
             if (!hooks.ContainsKey(name)) hooks.Add(name, new JsonArray());
-            var groups = hooks[name] as JsonArray ?? throw new JsonException($"{name} bir dizi olmalı.");
+            var groups = hooks[name] as JsonArray ?? throw new JsonException(Lang.F("{0} bir dizi olmalı.", name));
             if (ContainsHook(groups)) continue;
             groups.Add(new JsonObject
             {

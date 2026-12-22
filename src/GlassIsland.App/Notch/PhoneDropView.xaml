@@ -1,5 +1,6 @@
 <UserControl x:Class="GlassIsland.App.Notch.PhoneDropView" x:ClassModifier="internal"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:local="clr-namespace:GlassIsland.App"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Width="428" Height="128"
              Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}">
@@ -13,21 +14,21 @@
                    RenderOptions.BitmapScalingMode="NearestNeighbor"/>
             <DockPanel Grid.Column="1" Margin="12,0,0,0">
                 <DockPanel DockPanel.Dock="Bottom" Height="34">
-                    <Button DockPanel.Dock="Right" Style="{StaticResource PanelButton}" Content="Durdur"
+                    <Button DockPanel.Dock="Right" Style="{StaticResource PanelButton}" Content="{local:T 'Durdur'}"
                             Width="76" FontSize="12" Click="Close_Click"/>
                     <TextBlock x:Name="TimeText" FontSize="12" Opacity="0.65" VerticalAlignment="Center"/>
                 </DockPanel>
                 <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="Telefonunun kamerasıyla okut" FontSize="15" FontWeight="SemiBold"/>
-                    <TextBlock Text="Aynı Wi-Fi ağında olmalı. Dosyalar İndirilenler'e kaydedilir."
+                    <TextBlock Text="{local:T 'Telefonunun kamerasıyla okut'}" FontSize="15" FontWeight="SemiBold"/>
+                    <TextBlock Text="{local:T 'Aynı Wi-Fi ağında olmalı. Dosyalar İndirilenler\'e kaydedilir.'}"
                                TextWrapping="Wrap" FontSize="12" Opacity="0.65" Margin="0,3"/>
                     <TextBlock x:Name="CountText" FontSize="12" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
             </DockPanel>
         </Grid>
         <StackPanel x:Name="ErrorPanel" Visibility="Collapsed" VerticalAlignment="Center">
-            <TextBlock Text="Yerel ağ bulunamadı" HorizontalAlignment="Center" Margin="0,0,0,6"/>
-            <Button Style="{StaticResource PanelButton}" Width="80" Height="28" Content="Kapat" Click="Close_Click"/>
+            <TextBlock Text="{local:T 'Yerel ağ bulunamadı'}" HorizontalAlignment="Center" Margin="0,0,0,6"/>
+            <Button Style="{StaticResource PanelButton}" Width="80" Height="28" Content="{local:T 'Kapat'}" Click="Close_Click"/>
         </StackPanel>
     </Grid>
 </UserControl>

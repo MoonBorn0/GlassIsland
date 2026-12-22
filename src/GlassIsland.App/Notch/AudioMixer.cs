@@ -14,6 +14,7 @@ namespace GlassIsland.App.Notch;
 
 internal static class AudioMixer
 {
+    internal const string SystemSounds = "Sistem sesleri";
     static readonly ConcurrentDictionary<string, string> Names = new(StringComparer.OrdinalIgnoreCase);
 
     static bool AudioError(Exception e) =>
@@ -39,7 +40,7 @@ internal static class AudioMixer
         var sessions = new List<AudioSession>();
         var defaultId = VisitSessions((session, active) =>
         {
-            var name = session.IsSystemSoundsSession ? "Sistem sesleri" : ProcessName((int)session.GetProcessID);
+            var name = session.IsSystemSoundsSession ? SystemSounds : ProcessName((int)session.GetProcessID);
             if (name == null) return;
             var audio = session.SimpleAudioVolume;
             sessions.Add(new(name, session.GetSessionInstanceIdentifier, audio.Volume, audio.Mute, active));

@@ -20,9 +20,9 @@ public sealed class ClaudeActivityTracker
         if (waiting.Length > 0)
         {
             IsRunning = true;
-            var suffix = waiting.Length > 1 ? $" ({waiting.Length} oturum)" : "";
+            var suffix = waiting.Length > 1 ? Lang.F(" ({0} oturum)", waiting.Length) : "";
             var tokens = waiting.Sum(id => sessions.GetValueOrDefault(id)?.Tokens ?? 0);
-            return new AiStatus("Claude", AiState.Waiting, "Claude onay bekliyor" + suffix, tokens > 0 ? tokens : null, now);
+            return new AiStatus("Claude", AiState.Waiting, Lang.T("Claude onay bekliyor") + suffix, tokens > 0 ? tokens : null, now);
         }
         // Çok kısa işler iki tarama arasında başlayıp bitebilir.
         if (stopped) IsRunning = true;
@@ -39,13 +39,13 @@ public sealed class ClaudeActivityTracker
         if (active.Count > 0)
         {
             IsRunning = true;
-            var text = active.Count > 1 ? $"Claude çalışıyor ({active.Count} oturum)" : "Claude çalışıyor";
+            var text = active.Count > 1 ? Lang.F("Claude çalışıyor ({0} oturum)", active.Count) : Lang.T("Claude çalışıyor");
             return new AiStatus("Claude", AiState.Running, text, active.Sum(s => s.Tokens), active.Max(s => s.LastWriteUtc));
         }
         if (IsRunning)
         {
             IsRunning = false;
-            return new AiStatus("Claude", AiState.Done, "Claude bitti", null, now);
+            return new AiStatus("Claude", AiState.Done, Lang.T("Claude bitti"), null, now);
         }
         return null;
     }

@@ -36,6 +36,7 @@ internal partial class ShelfPage : UserControl
     public ShelfPage()
     {
         InitializeComponent();
+        Lang.Changed += () => { _stale = true; Rebuild(); };
         MakeDraggable(DragAll, () => _shelf!.Paths);
         Phone.FileReceived += path => _shelf?.Add(new[] { path });
         Phone.Closed += () => ShowPhone(false);
@@ -72,7 +73,7 @@ internal partial class ShelfPage : UserControl
         bool any = _shelf.Paths.Count > 0;
         Empty.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
         DragAll.Visibility = ClearButton.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
-        CountText.Text = any ? $"{_shelf.Paths.Count} öğe" : "";
+        CountText.Text = any ? Lang.F("{0} öğe", _shelf.Paths.Count) : "";
     }
 
     FrameworkElement Tile(string path)
@@ -86,7 +87,7 @@ internal partial class ShelfPage : UserControl
         stack.Children.Add(label);
         var remove = new Button
         {
-            Style = (Style)FindResource("SmallIconButton"), Content = "\u2715", FontSize = 9, Width = 18, Height = 18, ToolTip = "Raftan kaldır",
+            Style = (Style)FindResource("SmallIconButton"), Content = "\u2715", FontSize = 9, Width = 18, Height = 18, ToolTip = Lang.T("Raftan kaldır"),
             HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Hidden,
         };
         remove.Click += (_, _) => _shelf!.Remove(path);
@@ -107,7 +108,7 @@ internal partial class ShelfPage : UserControl
             icon.Source = source;
             if (exists) return;
             tile.Opacity = 0.4;
-            tile.ToolTip = path + "\nBulunamadı";
+            tile.ToolTip = path + "\n" + Lang.T("Bulunamadı");
         }
     }
 

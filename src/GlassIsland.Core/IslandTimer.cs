@@ -10,7 +10,7 @@ public sealed class IslandTimer
 
     TimeSpan _length, _elapsed;
     DateTime? _runningSince;
-    (string Text, DateTime Until)? _alert;
+    (Func<string> Text, DateTime Until)? _alert;
 
     public TimerMode Mode { get; private set; }
     public bool Paused => Mode != TimerMode.Off && _runningSince == null;
@@ -57,28 +57,28 @@ public sealed class IslandTimer
     public void Update(DateTime now)
     {
         if (Mode is TimerMode.Off or TimerMode.Stopwatch || Elapsed(now) < _length) return;
-        string text;
+        Func<string> text;
         switch (Mode)
         {
             case TimerMode.Focus:
                 Begin(TimerMode.Break, BreakLength, now);
-                text = $"{Round}. tur bitti · 5 dk mola";
+                text = () => Lang.F("{0}. tur bitti · 5 dk mola", Round);
                 break;
             case TimerMode.Break:
                 Round++;
                 Begin(TimerMode.Focus, FocusLength, now);
-                text = $"Mola bitti · {Round}. tur başladı";
+                text = () => Lang.F("Mola bitti · {0}. tur başladı", Round);
                 break;
             default:
-                text = $"Süre doldu · {Format(_length)}";
+                text = () => Lang.F("Süre doldu · {0}", Format(_length));
                 Stop();
                 break;
         }
         _alert = (text, now + AlertDuration);
-        Finished?.Invoke(text);
+        Finished?.Invoke(text());
     }
 
-    public string? Alert(DateTime now) => _alert is { } a && now < a.Until ? a.Text : null;
+    public string? Alert(DateTime now) => _alert is { } a && now < a.Until ? a.Text() : null;
 
     /// <summary>Kalan (kronometrede geçen) süre; kapalıysa null. Geri sayım yukarı yuvarlanır: 0:00 görününce bitmiştir.</summary>
     public string? Display(DateTime now)

@@ -14,6 +14,7 @@ internal sealed class CalendarService : IDisposable
 {
     const int MaxBytes = 10 * 1024 * 1024;
     readonly object _gate = new();
+    string? _error;
     readonly string _settingsFile;
     readonly HttpClient _http;
     readonly Timer _timer;
@@ -34,7 +35,7 @@ internal sealed class CalendarService : IDisposable
     }
 
     public string? Label => _source?.Label;
-    public string? Error { get; private set; }
+    public string? Error => _error is { } key ? Lang.T(key) : null;
 
     /// <summary>Arka plan iş parçacığından da çağrılabilir.</summary>
     public event Action? Changed;
@@ -59,9 +60,9 @@ internal sealed class CalendarService : IDisposable
                 {
                     var data = ProtectedData.Unprotect(File.ReadAllBytes(_settingsFile), null, DataProtectionScope.CurrentUser);
                     if (!CalendarSource.TryParse(Encoding.UTF8.GetString(data), out _source))
-                        Error = "Takvim kaynağı geçersiz";
+                        _error = "Takvim kaynağı geçersiz";
                 }
-                catch { Error = "Takvim ayarı okunamadı"; }
+                catch { _error = "Takvim ayarı okunamadı"; }
             }
         }
         Changed?.Invoke();
@@ -72,7 +73,7 @@ internal sealed class CalendarService : IDisposable
     {
         if (!CalendarSource.TryParse(text, out var source) || source == null)
         {
-            Error = "HTTPS bağlantısı veya tam .ics yolu gir";
+            _error = "HTTPS bağlantısı veya tam .ics yolu gir";
             return false;
         }
         lock (_gate)
@@ -86,7 +87,7 @@ internal sealed class CalendarService : IDisposable
             }
             catch
             {
-                Error = "Takvim kaydedilemedi";
+                _error = "Takvim kaydedilemedi";
                 return false;
             }
             Replace(source);
@@ -106,7 +107,7 @@ internal sealed class CalendarService : IDisposable
                 File.Delete(_settingsFile);
                 Replace(null);
             }
-            catch { Error = "Takvim kaldırılamadı"; }
+            catch { _error = "Takvim kaldırılamadı"; }
         }
         Changed?.Invoke();
     }
@@ -116,7 +117,7 @@ internal sealed class CalendarService : IDisposable
         _timer.Change(Timeout.Infinite, Timeout.Infinite);
         _source = source;
         _feed = null;
-        Error = null;
+        _error = null;
         _pending?.Cancel();
         _pending = null;
         _refresh = Task.CompletedTask;
@@ -154,7 +155,7 @@ internal sealed class CalendarService : IDisposable
             if (_disposed || _pending != pending) return;
             _pending = null;
             if (feed != null) _feed = feed;
-            Error = feed == null ? "Takvim güncellenemedi" : null;
+            _error = feed == null ? "Takvim güncellenemedi" : null;
             if (_started) _timer.Change(TimeSpan.FromMinutes(feed == null ? 1 : 30), Timeout.InfiniteTimeSpan);
         }
         Changed?.Invoke();

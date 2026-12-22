@@ -25,6 +25,7 @@ internal partial class NotesPage : UserControl
     public NotesPage()
     {
         InitializeComponent();
+        Lang.Changed += () => { _stale = true; Rebuild(); };
         Input.Submit = text =>
         {
             var (note, at) = ReminderTime.Parse(text, DateTime.Now);
@@ -66,17 +67,17 @@ internal partial class NotesPage : UserControl
         int done = _notes.Items.Count - _notes.OpenCount;
         Empty.Visibility = _notes.Items.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
         Bar.Visibility = done > 0 ? Visibility.Visible : Visibility.Collapsed;
-        CountText.Text = $"{_notes.OpenCount} açık, {done} bitti";
+        CountText.Text = Lang.F("{0} açık, {1} bitti", _notes.OpenCount, done);
     }
 
     FrameworkElement Row(NoteItem item)
     {
         var row = new DockPanel { Height = 28 };
-        row.Children.Add(Icon("\uE711", "Sil", 0.6, System.Windows.Controls.Dock.Right, () => _notes!.Remove(item)));
-        row.Children.Add(Icon(item.Done ? "\uE73E" : "\uEA3A", item.Done ? "Yeniden aç" : "Yapıldı", 1, System.Windows.Controls.Dock.Left, () => _notes!.Toggle(item)));
+        row.Children.Add(Icon("\uE711", Lang.T("Sil"), 0.6, System.Windows.Controls.Dock.Right, () => _notes!.Remove(item)));
+        row.Children.Add(Icon(item.Done ? "\uE73E" : "\uEA3A", item.Done ? Lang.T("Yeniden aç") : Lang.T("Yapıldı"), 1, System.Windows.Controls.Dock.Left, () => _notes!.Toggle(item)));
         if (!item.Done)
         {
-            row.Children.Add(Icon("\uEA8F", item.RemindAt == null ? "Hatırlat" : "Hatırlatmayı değiştir", item.RemindAt == null ? 0.6 : 1,
+            row.Children.Add(Icon("\uEA8F", item.RemindAt == null ? Lang.T("Hatırlat") : Lang.T("Hatırlatmayı değiştir"), item.RemindAt == null ? 0.6 : 1,
                 System.Windows.Controls.Dock.Right, () => Choose(item)));
             if (item.RemindAt is { } at)
             {
@@ -118,12 +119,12 @@ internal partial class NotesPage : UserControl
     {
         var row = new DockPanel { Height = 28, LastChildFill = false };
         var now = DateTime.Now;
-        row.Children.Add(Icon("\uE72B", "Geri", 1, System.Windows.Controls.Dock.Left, () => Choose(null)));
-        Add("10 dk", 56, () => DateTime.Now.AddMinutes(10));
-        Add("1 saat", 60, () => DateTime.Now.AddHours(1));
+        row.Children.Add(Icon("\uE72B", Lang.T("Geri"), 1, System.Windows.Controls.Dock.Left, () => Choose(null)));
+        Add(Lang.T("10 dk"), 56, () => DateTime.Now.AddMinutes(10));
+        Add(Lang.T("1 saat"), 60, () => DateTime.Now.AddHours(1));
         if (now.Hour < 20) Add("20:00", 56, () => now.Date.AddHours(20));
-        Add("Yarın 09:00", 88, () => now.Date.AddDays(1).AddHours(9));
-        if (item.RemindAt != null) Add("Kaldır", 60, () => null);
+        Add(Lang.T("Yarın") + " 09:00", Lang.English ? 108 : 88, () => now.Date.AddDays(1).AddHours(9));
+        if (item.RemindAt != null) Add(Lang.T("Kaldır"), 60, () => null);
         return row;
 
         void Add(string text, double width, Func<DateTime?> at)

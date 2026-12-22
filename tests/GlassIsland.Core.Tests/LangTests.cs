@@ -53,5 +53,14 @@ public sealed class LangTests : IDisposable
         Assert.Empty(Lang.EnglishTexts.Where(p => Holes(p.Key) != Holes(p.Value)));
     }
 
+    [Fact]
+    public void TablesAgreeOnSharedTexts()
+    {
+        var all = new[] { "Shell", "Pages", "Texts" }.SelectMany(name => (IReadOnlyDictionary<string, string>)typeof(Lang)
+            .GetProperty(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.GetValue(null)!);
+        Assert.Empty(all.GroupBy(p => p.Key).Where(g => g.Select(p => p.Value).Distinct().Count() > 1)
+            .Select(g => g.Key + ": " + string.Join(" / ", g.Select(p => p.Value))));
+    }
+
     static string Here([CallerFilePath] string path = "") => path;
 }

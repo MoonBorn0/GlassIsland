@@ -33,15 +33,15 @@ internal partial class AiRow : UserControl
             AiState.Done => DoneBrush,
             _ => ErrorBrush,
         };
-        StatusText.Text = status == null ? "Boşta" : !string.IsNullOrWhiteSpace(status.Text) ? status.Text : status.State switch
+        StatusText.Text = status == null ? Lang.T("Boşta") : !string.IsNullOrWhiteSpace(status.Text) ? status.Text : status.State switch
         {
-            AiState.Running => "Çalışıyor",
-            AiState.Waiting => "Onay bekliyor",
-            AiState.Done => "Bitti",
-            _ => "Hata",
+            AiState.Running => Lang.T("Çalışıyor"),
+            AiState.Waiting => Lang.T("Onay bekliyor"),
+            AiState.Done => Lang.T("Bitti"),
+            _ => Lang.T("Hata"),
         };
-        Show(limits?.FiveHour, "5 sa", FiveText, FiveLeft, now);
-        Show(limits?.Week, "Hafta", WeekText, WeekLeft, now);
+        Show(limits?.FiveHour, Lang.T("5 sa"), FiveText, FiveLeft, now);
+        Show(limits?.Week, Lang.T("Hafta"), WeekText, WeekLeft, now);
     }
 
     /// <summary>Limitlerin yerine dönemin token sayısını ve fiyatı biliniyorsa tahmini API maliyetini gösterir.</summary>
@@ -49,11 +49,11 @@ internal partial class AiRow : UserControl
     {
         FiveText.Visibility = FiveLeft.Visibility = Visibility.Visible;
         FiveText.Text = TokenFormatter.Format(usage.Tokens);
-        FiveLeft.Text = "token";
+        FiveLeft.Text = Lang.T("token");
         WeekText.Visibility = WeekLeft.Visibility = usage.CostUsd != null ? Visibility.Visible : Visibility.Collapsed;
         if (usage.CostUsd is not { } cost) return;
         WeekText.Text = UsageFormatter.Cost(cost);
-        WeekLeft.Text = "tahmini";
+        WeekLeft.Text = Lang.T("tahmini");
     }
 
     static void Show(LimitWindow? window, string label, TextBlock percent, TextBlock left, DateTime now)

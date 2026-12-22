@@ -16,6 +16,7 @@ internal partial class PhoneDropView : UserControl
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     PhoneDrop? _drop;
     int _count;
+    string? _lastFile;
 
     public event Action<string>? FileReceived;
     public event Action? Closed;
@@ -23,6 +24,7 @@ internal partial class PhoneDropView : UserControl
     public PhoneDropView()
     {
         InitializeComponent();
+        Lang.Changed += () => Update(DateTimeOffset.UtcNow);
         _timer.Tick += (_, _) => Update(DateTimeOffset.UtcNow);
     }
 
@@ -48,7 +50,9 @@ internal partial class PhoneDropView : UserControl
         drop.Received += path => Dispatcher.InvokeAsync(() =>
         {
             if (_drop != drop) return;
-            CountText.Text = $"{++_count} dosya alındı · {Path.GetFileName(path)}";
+            _count++;
+            _lastFile = Path.GetFileName(path);
+            Update(DateTimeOffset.UtcNow);
             FileReceived?.Invoke(path);
         });
         drop.Changed += () => Dispatcher.InvokeAsync(() =>
@@ -62,7 +66,7 @@ internal partial class PhoneDropView : UserControl
         double scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
         Code.Width = Code.Height = code.PixelWidth * Math.Floor(116 * scale / code.PixelWidth) / scale;
         _count = 0;
-        CountText.Text = "0 dosya alındı";
+        _lastFile = null;
         Transfer.Visibility = Visibility.Visible;
         Update(DateTimeOffset.UtcNow);
         _timer.Start();
@@ -82,7 +86,8 @@ internal partial class PhoneDropView : UserControl
     {
         if (_drop == null) return;
         int seconds = Math.Max(0, (int)Math.Ceiling((_drop.StopsAt - now).TotalSeconds));
-        TimeText.Text = $"{seconds / 60}:{seconds % 60:00} sonra kapanır";
+        TimeText.Text = Lang.F("{0}:{1:00} sonra kapanır", seconds / 60, seconds % 60);
+        CountText.Text = Lang.F("{0} dosya alındı", _count) + (_lastFile == null ? "" : $" · {_lastFile}");
     }
 
     void Close_Click(object sender, RoutedEventArgs e) => Close();

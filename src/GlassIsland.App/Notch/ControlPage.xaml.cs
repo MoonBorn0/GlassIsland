@@ -9,6 +9,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using GlassIsland.App.Services;
+using GlassIsland.Core;
 using Windows.Devices.Radios;
 using Button = System.Windows.Controls.Button;
 using MouseEventArgs = System.Windows.Input.MouseEventArgs;
@@ -19,7 +20,6 @@ namespace GlassIsland.App.Notch;
 /// <summary>Kontrol merkezi: parlaklık, ses, Wi-Fi, Bluetooth, Rahatsız Etmeyin, ekran alıntısı, kilit ve güç.</summary>
 internal partial class ControlPage : UserControl
 {
-    static readonly SolidColorBrush OnBrush = Frozen(0xFF, 0x0A, 0x6C, 0xFF);
     static readonly SolidColorBrush DarkGlyph = Frozen(0xFF, 0x14, 0x16, 0x1C);
 
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
@@ -126,10 +126,10 @@ internal partial class ControlPage : UserControl
     static void SetTile(Button tile, TextBlock state, bool? on)
     {
         tile.IsEnabled = on != null;
-        state.Text = on switch { true => "Açık", false => "Kapalı", _ => "Yok" };
+        state.Text = on switch { true => Lang.T("Açık"), false => Lang.T("Kapalı"), _ => Lang.T("Yok") };
         if (on == true)
         {
-            tile.Background = OnBrush;
+            tile.SetResourceReference(BackgroundProperty, "AccentFillBrush");
             tile.Foreground = Brushes.White;
         }
         else

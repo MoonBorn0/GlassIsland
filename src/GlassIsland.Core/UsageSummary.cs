@@ -78,8 +78,8 @@ public static class UsageFormatter
 
     public static string PeriodName(UsagePeriod p) => p switch
     {
-        UsagePeriod.Week => "7 gün",
-        UsagePeriod.Month => "30 gün",
-        _ => "Bugün",
+        UsagePeriod.Week => Lang.T("7 gün"),
+        UsagePeriod.Month => Lang.T("30 gün"),
+        _ => Lang.T("Bugün"),
     };
 }

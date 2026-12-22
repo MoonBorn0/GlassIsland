@@ -25,24 +25,26 @@ public record SourceLimits(string Source, LimitWindow? FiveHour, LimitWindow? We
 public static class LimitFormatter
 {
     /// <summary>"%49" biçimi (0-100 arası yuvarlanır, 100'ü aşabilir).</summary>
-    public static string Percent(double used) => "%" + Math.Max(0, Math.Round(used)).ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+    public static string Percent(double used) => Lang.Percent(Math.Max(0, used));
 
     /// <summary>Kalan süre: "3 sa 12 dk", "45 dk", "2 gün 4 sa", "1 dk'dan az".</summary>
     public static string Remaining(DateTime resetsAtUtc, DateTime now)
     {
         var left = resetsAtUtc - now;
-        if (left.TotalMinutes < 1) return "1 dk'dan az";
-        if (left.TotalHours < 1) return $"{(int)left.TotalMinutes} dk";
-        if (left.TotalDays < 1) return left.Minutes == 0 ? $"{(int)left.TotalHours} sa" : $"{(int)left.TotalHours} sa {left.Minutes} dk";
-        return left.Hours == 0 ? $"{(int)left.TotalDays} gün" : $"{(int)left.TotalDays} gün {left.Hours} sa";
+        if (left.TotalMinutes < 1) return Lang.T("1 dk'dan az");
+        if (left.TotalHours < 1) return Lang.F("{0} dk", (int)left.TotalMinutes);
+        if (left.TotalDays < 1) return left.Minutes == 0
+            ? Lang.F("{0} sa", (int)left.TotalHours)
+            : Lang.F("{0} sa {1} dk", (int)left.TotalHours, left.Minutes);
+        return left.Hours == 0 ? Lang.F("{0} gün", (int)left.TotalDays) : Lang.F("{0} gün {1} sa", (int)left.TotalDays, left.Hours);
     }
 
     /// <summary>Tek satır özet: "5 sa %49 (3 sa 12 dk) · Hafta %12".</summary>
     public static string Summary(SourceLimits l, DateTime now)
     {
         var parts = new List<string>();
-        if (l.FiveHour is { } f) parts.Add($"5 sa {Percent(f.UsedPercent)} ({Remaining(f.ResetsAtUtc, now)})");
-        if (l.Week is { } w) parts.Add($"Hafta {Percent(w.UsedPercent)}");
+        if (l.FiveHour is { } f) parts.Add(Lang.F("5 sa {0} ({1})", Percent(f.UsedPercent), Remaining(f.ResetsAtUtc, now)));
+        if (l.Week is { } w) parts.Add(Lang.F("Hafta {0}", Percent(w.UsedPercent)));
         return string.Join(" · ", parts);
     }
 }

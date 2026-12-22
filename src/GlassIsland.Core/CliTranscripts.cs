@@ -68,12 +68,12 @@ public sealed class CodexTranscript : ITranscript
     {
         var last = _lastLine ?? lastWrite;
         if (State == AiState.Running && now - last <= Timeout)
-            return new("Codex", AiState.Running, "Codex çalışıyor", Tokens, last);
+            return new("Codex", AiState.Running, Lang.T("Codex çalışıyor"), Tokens, last);
         if (!_newCompletion) return null;
         _newCompletion = false;
         var end = _completed ?? lastWrite;
         if (now - end >= IslandStateMachine.AiFinishedDuration) return null;
-        return new("Codex", State!.Value, State == AiState.Error ? "Codex: hata" : "Codex bitti", Tokens, end);
+        return new("Codex", State!.Value, State == AiState.Error ? Lang.T("Codex: hata") : Lang.T("Codex bitti"), Tokens, end);
     }
 }
 
@@ -83,7 +83,7 @@ public sealed class GeminiTranscript : ITranscript
     public long Tokens { get; private set; }
 
     public AiStatus? ReadStatus(DateTime lastWrite, DateTime now) => now - lastWrite < ActiveWindow
-        ? new("Gemini", AiState.Running, "Gemini çalışıyor", Tokens, lastWrite) : null;
+        ? new("Gemini", AiState.Running, Lang.T("Gemini çalışıyor"), Tokens, lastWrite) : null;
 
     public void Add(string line)
     {
@@ -130,8 +130,8 @@ public sealed class CliActivityTracker(string source)
         _running = active.Count > 0;
         if (_running)
         {
-            var suffix = active.Count > 1 ? $" ({active.Count} oturum)" : "";
-            return new(source, AiState.Running, source + " çalışıyor" + suffix,
+            var suffix = active.Count > 1 ? Lang.F(" ({0} oturum)", active.Count) : "";
+            return new(source, AiState.Running, Lang.F("{0} çalışıyor", source) + suffix,
                 active.Sum(s => s.Tokens), active.Max(s => s.UpdatedAt));
         }
         if (all.Count > 0) return all.MaxBy(s => s.UpdatedAt);
@@ -139,6 +139,6 @@ public sealed class CliActivityTracker(string source)
 
         // Codex sessizce kapandıysa başarı bildirimi göstermeden eski durumu düşür.
         var end = source == "Codex" ? now - IslandStateMachine.AiFinishedDuration : now;
-        return new(source, AiState.Done, source + " bitti", null, end);
+        return new(source, AiState.Done, Lang.F("{0} bitti", source), null, end);
     }
 }

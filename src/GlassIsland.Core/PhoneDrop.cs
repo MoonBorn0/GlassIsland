@@ -4,6 +4,8 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Unicode;
 
 namespace GlassIsland.Core;
 
@@ -23,7 +25,7 @@ public sealed class PhoneDrop : IDisposable
     public PhoneDrop(string folder, IPAddress address, TimeProvider? time = null)
     {
         if (address.AddressFamily != AddressFamily.InterNetwork || address.Equals(IPAddress.Any))
-            throw new ArgumentException("Tek bir IPv4 adresi gerekli.", nameof(address));
+            throw new ArgumentException(Lang.T("Tek bir IPv4 adresi gerekli."), nameof(address));
         _folder = Path.GetFullPath(folder);
         _address = address;
         _time = time ?? TimeProvider.System;
@@ -365,25 +367,28 @@ public sealed class PhoneDrop : IDisposable
         if (body.Length > 0) await stream.WriteAsync(body, timeout.Token).ConfigureAwait(false);
     }
 
+    static readonly JavaScriptEncoder Js = JavaScriptEncoder.Create(UnicodeRanges.All);
+    const string Progress = "Math.floor(100 * e.loaded / e.total)";
+
     // Yönlendiren ilkesi "no-referrer" olsaydı bazı tarayıcılar Origin yerine "null" gönderirdi.
     string Page(string nonce) => $$"""
         <!doctype html>
-        <html lang="tr"><head><meta charset="utf-8">
+        <html lang="{{Lang.Culture.TwoLetterISOLanguageName}}"><head><meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="referrer" content="same-origin">
-        <title>Dosya gönder</title>
+        <title>{{Lang.T("Dosya gönder")}}</title>
         <style nonce="{{nonce}}">
         body { max-width: 32rem; margin: 3rem auto; padding: 0 1rem; font: 16px system-ui; color: #202124; background: #fff }
         @media (prefers-color-scheme: dark) { body { color: white; background: #161618 } }
         button { font: inherit; padding: .9rem; border: 0; border-radius: 12px; width: 100%; background: #1559ca; color: white }
         p { overflow-wrap: anywhere }
         </style></head><body>
-        <button id="choose">Dosya seç</button><input id="files" type="file" multiple hidden>
+        <button id="choose">{{Lang.T("Dosya seç")}}</button><input id="files" type="file" multiple hidden>
         <div id="list"></div>
         <script nonce="{{nonce}}">
         const choose = document.getElementById('choose'), files = document.getElementById('files');
-        const errors = {400:'Aktarım yarıda kaldı',404:'Oturum kapandı',411:'Boyut bilinmiyor',
-            413:'Dosya çok büyük',429:'Dosya sınırına ulaşıldı',500:'Kaydedilemedi',507:'Yeterli alan yok'};
+        const errors = {400:'{{Js.Encode(Lang.T("Aktarım yarıda kaldı"))}}',404:'{{Js.Encode(Lang.T("Oturum kapandı"))}}',411:'{{Js.Encode(Lang.T("Boyut bilinmiyor"))}}',
+            413:'{{Js.Encode(Lang.T("Dosya çok büyük"))}}',429:'{{Js.Encode(Lang.T("Dosya sınırına ulaşıldı"))}}',500:'{{Js.Encode(Lang.T("Kaydedilemedi"))}}',507:'{{Js.Encode(Lang.T("Yeterli alan yok"))}}'};
         choose.onclick = () => files.click();
         files.onchange = () => {
             const queue = Array.from(files.files);
@@ -396,14 +401,14 @@ public sealed class PhoneDrop : IDisposable
                 document.getElementById('list').appendChild(row);
                 const show = text => row.textContent = file.name + ' · ' + text;
                 if (file.size > {{MaxFile}}) { show(errors[413]); next(); return; }
-                show('%0');
+                show('{{Lang.Percent(0)}}');
                 const xhr = new XMLHttpRequest();
                 xhr.open('POST', 'upload?name=' + encodeURIComponent(file.name));
                 xhr.upload.onprogress = e => {
-                    if (e.lengthComputable && e.total) show('%' + Math.floor(100 * e.loaded / e.total));
+                    if (e.lengthComputable && e.total) show({{(Lang.English ? Progress + " + '%'" : "'%' + " + Progress)}});
                 };
                 xhr.onloadend = () => {
-                    show(xhr.status === 200 ? 'Gönderildi' : errors[xhr.status] || 'Bağlantı kesildi');
+                    show(xhr.status === 200 ? '{{Js.Encode(Lang.T("Gönderildi"))}}' : errors[xhr.status] || '{{Js.Encode(Lang.T("Bağlantı kesildi"))}}');
                     next();
                 };
                 xhr.send(file);

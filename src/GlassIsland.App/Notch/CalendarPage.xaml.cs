@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -16,8 +15,6 @@ namespace GlassIsland.App.Notch;
 
 internal partial class CalendarPage : UserControl
 {
-    static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
-    static readonly Brush Accent = new SolidColorBrush(Color.FromRgb(143, 184, 255));
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(15) };
     CalendarService? _calendar;
     DateTime _today, _month;
@@ -29,8 +26,8 @@ internal partial class CalendarPage : UserControl
         InitializeComponent();
         // Kaydedilen bağlantı Ctrl+Z ile geri getirilemesin.
         Input.Input.IsUndoEnabled = false;
-        foreach (char letter in "PSÇPCCP")
-            Weekdays.Children.Add(new TextBlock { Text = letter.ToString(), FontSize = 10, TextAlignment = TextAlignment.Center });
+        UpdateWeekdays();
+        Lang.Changed += () => { UpdateWeekdays(); Rebuild(DateTime.Now); };
         _timer.Tick += (_, _) =>
         {
             var now = DateTime.Now;
@@ -48,6 +45,13 @@ internal partial class CalendarPage : UserControl
             Input.RaiseEvent(new RoutedEventArgs(EditBox.EditEnded));
             return true;
         };
+    }
+
+    void UpdateWeekdays()
+    {
+        Weekdays.Children.Clear();
+        foreach (char letter in Lang.T("PSÇPCCP"))
+            Weekdays.Children.Add(new TextBlock { Text = letter.ToString(), FontSize = 10, TextAlignment = TextAlignment.Center });
     }
 
     public CalendarService Calendar
@@ -81,7 +85,7 @@ internal partial class CalendarPage : UserControl
         if (_month == default || (_selected == null && _month.Year == _today.Year && _month.Month == _today.Month))
             _month = new DateTime(now.Year, now.Month, 1);
         _today = now.Date;
-        MonthTitle.Content = _month.ToString("MMMM yyyy", Turkish);
+        MonthTitle.Content = _month.ToString("MMMM yyyy", Lang.Culture);
         var days = MonthGrid.Build(_month.Year, _month.Month);
         var events = _calendar.Events(days[0].ToDateTime(TimeOnly.MinValue), days[^1].ToDateTime(TimeOnly.MinValue).AddDays(1));
         Days.Children.Clear();
@@ -117,13 +121,11 @@ internal partial class CalendarPage : UserControl
     Button DayButton(DateTime date, bool any)
     {
         var content = new Grid { Width = 24, Height = 14 };
-        var number = new TextBlock { Text = date.Day.ToString(Turkish), TextAlignment = TextAlignment.Center, FontSize = 10 };
+        var number = new TextBlock { Text = date.Day.ToString(Lang.Culture), TextAlignment = TextAlignment.Center, FontSize = 10 };
         if (date == _today) number.Foreground = Brushes.Black;
-        content.Children.Add(new Border
-        {
-            Width = 14, CornerRadius = new CornerRadius(7), Child = number,
-            Background = date == _today ? Accent : Brushes.Transparent,
-        });
+        var circle = new Border { Width = 14, CornerRadius = new CornerRadius(7), Child = number };
+        if (date == _today) circle.SetResourceReference(Border.BackgroundProperty, "AccentBrush");
+        content.Children.Add(circle);
         if (any) content.Children.Add(new TextBlock
         {
             Text = "•", FontSize = 10, HorizontalAlignment = HorizontalAlignment.Right,
@@ -146,14 +148,14 @@ internal partial class CalendarPage : UserControl
     FrameworkElement Row(CalendarEvent item)
     {
         var date = _selected ?? (item.Start.Date < _today ? _today : item.Start.Date);
-        string day = date == _today ? "Bugün" : date == _today.AddDays(1) ? "Yarın" : date.ToString("d MMM ddd", Turkish);
-        string tip = item.Title + "\n" + item.Start.ToString("d MMMM yyyy dddd", Turkish);
+        string day = date == _today ? Lang.T("Bugün") : date == _today.AddDays(1) ? Lang.T("Yarın") : date.ToString("d MMM ddd", Lang.Culture);
+        string tip = item.Title + "\n" + item.Start.ToString("d MMMM yyyy dddd", Lang.Culture);
         if (!string.IsNullOrWhiteSpace(item.Location)) tip += "\n" + item.Location;
         var row = new DockPanel { Height = 25, ToolTip = tip, Background = Brushes.Transparent };
         row.Children.Add(new TextBlock { Text = day, Width = 63, FontSize = 10.5, Opacity = 0.65, VerticalAlignment = VerticalAlignment.Center });
         row.Children.Add(new TextBlock
         {
-            Text = item.AllDay ? "Tüm gün" : item.Start.ToString("HH:mm", Turkish),
+            Text = item.AllDay ? Lang.T("Tüm gün") : item.Start.ToString("HH:mm", Lang.Culture),
             Width = 49, FontSize = 11, VerticalAlignment = VerticalAlignment.Center,
         });
         row.Children.Add(new TextBlock

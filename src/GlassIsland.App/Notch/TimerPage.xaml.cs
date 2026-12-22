@@ -21,14 +21,14 @@ internal partial class TimerPage : UserControl
         Choices.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
         if (!on) return;
         TimeText.Text = Timer.Display(now);
-        ModeText.Text = (Timer.Paused ? "Duraklatıldı · " : "") + Timer.Mode switch
+        ModeText.Text = (Timer.Paused ? Lang.T("Duraklatıldı · ") : "") + Timer.Mode switch
         {
-            TimerMode.Focus => $"Pomodoro, {Timer.Round}. tur",
-            TimerMode.Break => "Mola",
-            TimerMode.Stopwatch => "Kronometre",
-            _ => "Zamanlayıcı",
+            TimerMode.Focus => Lang.F("Pomodoro, {0}. tur", Timer.Round),
+            TimerMode.Break => Lang.T("Mola"),
+            TimerMode.Stopwatch => Lang.T("Kronometre"),
+            _ => Lang.T("Zamanlayıcı"),
         };
-        PauseButton.Content = Timer.Paused ? "Devam et" : "Duraklat";
+        PauseButton.Content = Timer.Paused ? Lang.T("Devam et") : Lang.T("Duraklat");
         ExtendButton.Visibility = Timer.Mode == TimerMode.Stopwatch ? Visibility.Collapsed : Visibility.Visible;
     }
 
