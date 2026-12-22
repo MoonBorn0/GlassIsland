@@ -24,7 +24,9 @@ internal partial class EditBox : UserControl
     public Func<string, bool>? Submit { get; set; }
 
     /// <summary>Boşken görünen açıklama.</summary>
-    public string Placeholder { get => Hint.Text; set => Hint.Text = value; }
+    public string Placeholder { get => (string)GetValue(PlaceholderProperty); set => SetValue(PlaceholderProperty, value); }
+    public static readonly DependencyProperty PlaceholderProperty = DependencyProperty.Register(nameof(Placeholder), typeof(string), typeof(EditBox),
+        new PropertyMetadata("", (box, e) => ((EditBox)box).Hint.Text = (string)e.NewValue));
 
     public void FocusInput() => Keyboard.Focus(Input);
     public void Clear() => Input.Clear();
