@@ -50,18 +50,27 @@ public partial class BackgroundAppsPopup : Popup
             }
             catch (Exception) { TrayStatus.Text = "Tepsiye erişilemedi. Çalışan uygulamaları aşağıdan açabilirsiniz."; }
         };
-        Opened += async (_, _) =>
+    }
+
+    bool _scanned;
+
+    /// <summary>Çalışan uygulamalar ok ile açılır; ilk açılışta taranır.</summary>
+    async void ToggleRunning(object sender, RoutedEventArgs e)
+    {
+        bool show = Running.Visibility != Visibility.Visible;
+        Running.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        RunningChevron.Text = show ? "\uE70E" : "\uE70D";
+        if (!show || _scanned) return;
+        _scanned = true;
+        try
         {
-            try
-            {
-                var entries = await Task.Run(Scan);
-                if (!IsOpen) return;
-                Rows.ItemsSource = entries;
-                if (entries.Count == 0) Status.Text = "Uygun uygulama bulunamadı.";
-                else Status.Visibility = Visibility.Collapsed;
-            }
-            catch (Exception) { Status.Text = "Uygulamalar listelenemedi."; }
-        };
+            var entries = await Task.Run(Scan);
+            if (!IsOpen) return;
+            Rows.ItemsSource = entries;
+            if (entries.Count == 0) Status.Text = "Uygun uygulama bulunamadı.";
+            else Status.Visibility = Visibility.Collapsed;
+        }
+        catch (Exception) { Status.Text = "Uygulamalar listelenemedi."; }
     }
 
     void TrayOpen(object sender, RoutedEventArgs e) => ActivateTray(sender, false);

@@ -57,7 +57,14 @@
                 </ItemsControl>
             </ScrollViewer>
             <Border Height="1" Background="{DynamicResource DockTooltipBorder}" Margin="9,7"/>
-            <TextBlock Text="Çalışan uygulamalar" FontSize="14" FontWeight="SemiBold" Margin="9,4"/>
+            <Button Click="ToggleRunning" AutomationProperties.Name="Çalışan uygulamalar">
+                <DockPanel>
+                    <TextBlock x:Name="RunningChevron" DockPanel.Dock="Right" FontFamily="{StaticResource IconFont}"
+                               Text="&#xE70D;" FontSize="10" VerticalAlignment="Center"/>
+                    <TextBlock Text="Çalışan uygulamalar" FontSize="14" FontWeight="SemiBold"/>
+                </DockPanel>
+            </Button>
+            <StackPanel x:Name="Running" Visibility="Collapsed">
             <TextBlock x:Name="Status" Margin="9,4" Text="Uygulamalar aranıyor…" TextWrapping="Wrap"/>
             <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <ItemsControl x:Name="Rows">
@@ -75,7 +82,7 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </ScrollViewer>
-            <Border Height="1" Background="{DynamicResource DockTooltipBorder}" Margin="9,7"/>
+            </StackPanel>
         </StackPanel>
     </Border>
 </Popup>
