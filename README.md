@@ -93,6 +93,9 @@ dotnet build src/GlassIsland.App -c Release  # Windows uygulaması
 - **Zamanlayıcı:** hazır süreler, pomodoro (25 dk çalışma, 5 dk mola) ve kronometre. Kalan süre boştaki adada görünür. Süre dolunca Rahatsız Etmeyin açıkken de uyarır.
 - **Mikrofon ve kamera:** biri kullanılırken boştaki adada turuncu (mikrofon) ya da yeşil (kamera) nokta yanar.
 - **Bildirimler:** bildirim alanı menüsünden **Bildirimleri adada göster** açılırsa diğer uygulamaların yeni Windows bildirimleri 6 saniye adada görünür, tıklayınca uygulama açılır. Kapalı gelir. İçerik saklanmaz; Rahatsız Etmeyin açıkken gösterilmez.
+- **İndirmeler:** tarayıcı İndirilenler klasörüne indirirken adada dosya adı, inen boyut ve hız, bitince onay görünür; biten karta tıklayınca dosya klasöründe gösterilir. Yalnızca dosya adı ve boyutu okunur. Tarayıcı toplam boyutu yarım dosyaya yazmadığı için yüzde gösterilmez. Bildirim alanı menüsünden kapatılabilir.
+- **Görünüm:** bildirim alanı menüsündeki **Ada görünümü** ile beş vurgu rengi, üç boy, üç köşe yuvarlaklığı ve boştaki adada oturan küçük evcil hayvan (Filiz) seçilir. Hayvan kapalı gelir, Rahatsız Etmeyin açıkken uyur.
+- **Dil / Language:** ada, uyarılar ve menü Türkçe ya da İngilizce; yeniden başlatmadan değişir. Dock, Başlat ve başlatıcı şimdilik yalnızca Türkçedir.
 </details>
 
 <details>

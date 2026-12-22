@@ -350,7 +350,7 @@ public partial class IslandWindow : Window
         if (_page == IslandPage.Timer) TimerPage.Update(now);
         var local = now.ToLocalTime();
         PanelClock.Text = local.ToString("HH:mm");
-        PanelDate.Text = local.ToString("d MMMM dddd", Lang.Culture);
+        PanelDate.Text = local.ToString(Lang.English ? "dddd d MMMM" : "d MMMM dddd", Lang.Culture);
         MediaPage.Update(Machine.Media);
         int selected = _aiPeriod is { } p ? (int)p + 1 : 0;
         for (int i = 0; i < PeriodTabs.Children.Count; i++) PeriodTabs.Children[i].Opacity = i == selected ? 1 : 0.45;
@@ -430,7 +430,7 @@ public partial class IslandWindow : Window
                     AiState.Done => Lang.F("{0} bitti", ai.Source),
                     _ => Lang.F("{0}: hata", ai.Source),
                 };
-                AiTokens.Text = ai.Tokens is long t ? TokenFormatter.Format(t) + " token" : "";
+                AiTokens.Text = ai.Tokens is long t ? TokenFormatter.Format(t) + " " + Lang.T("token") : "";
 
                 var aiLimit = v.Limits?.FirstOrDefault(l =>
                     l.Primary != null && string.Equals(l.Source, ai.Source, StringComparison.OrdinalIgnoreCase));
