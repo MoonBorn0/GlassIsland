@@ -87,7 +87,7 @@ public partial class App : System.Windows.Application
         FrameworkElement? startAnchor = null;
         Action<FrameworkElement> openStart = anchor =>
         {
-            if (_start is { IsVisible: true })
+            if (_start is { IsVisible: true, Leaving: false })
             {
                 bool same = anchor == startAnchor;
                 _start.Close();

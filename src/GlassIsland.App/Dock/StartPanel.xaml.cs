@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using GlassIsland.App.Launcher;
 using GlassIsland.App.Native;
 using GlassIsland.Core;
@@ -18,6 +19,10 @@ internal partial class StartPanel : Window
 {
     readonly LauncherBackend _catalog;
     readonly Action _options;
+    bool _powerOpen;
+
+    /// <summary>Kapanış animasyonu sürüyor: Windows tuşu bu paneli açık saymasın.</summary>
+    internal bool Leaving { get; private set; }
 
     internal StartPanel(LauncherBackend catalog, bool light, Action options)
     {
@@ -30,6 +35,9 @@ internal partial class StartPanel : Window
             Foreground = Brushes.Black;
         }
         Query.CaretBrush = Foreground;
+        Account.Text = AccountName();
+        Initial.Text = Account.Text[..1].ToUpper();
+        Tray.Chosen += RunPower;
         // Sağ tık: uygulamanın kendi atlama listesi (Chrome → Yeni Gizli pencere, son dosyalar).
         var menu = JumpMenu.Create();
         Apps.ContextMenu = menu;
@@ -40,7 +48,7 @@ internal partial class StartPanel : Window
                 : null;
             if (item == null || !JumpMenu.Fill(menu, item.Id, Close)) e.Handled = true;
         };
-        Deactivated += (_, _) => { if (IsVisible) Close(); };
+        Deactivated += (_, _) => { if (IsVisible && !Leaving) Close(); };
     }
 
     internal async void Open(FrameworkElement anchor)
@@ -62,6 +70,8 @@ internal partial class StartPanel : Window
         Win32.SetWindowPos(handle, 0, left, bottom - height, width, height, 0x14);
         _catalog.Refresh();
         Populate();
+        Animate(Card, OpacityProperty, 0, 1, 140);
+        Animate(Slide, TranslateTransform.YProperty, 14, 0, 220);
         Show();
         Win32.SetWindowPos(handle, 0, left, bottom - height, width, height, 0x14);
         Win32.FocusWindow(handle);
@@ -70,7 +80,7 @@ internal partial class StartPanel : Window
         for (int n = 0; n < 30 && _catalog.Applications.Count == 0; n++)
         {
             await Task.Delay(200);
-            if (!IsVisible) return;
+            if (!IsVisible || Leaving) return;
             if (_catalog.Applications.Count > 0) Populate();
         }
         if (_catalog.Applications.Count == 0) Heading.Text = "Uygulama listesi alınamadı";
@@ -98,7 +108,12 @@ internal partial class StartPanel : Window
 
     void Keys(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape) Close();
+        if (e.Key == Key.Escape)
+        {
+            if (Tray.Back()) { }
+            else if (_powerOpen) { ShowPower(false); Query.Focus(); }
+            else Close();
+        }
         else if (e.Key == Key.Enter && (Query.IsKeyboardFocused || Apps.IsKeyboardFocusWithin)) Launch(Apps, e);
         else if (e.Key is Key.Up or Key.Down && Apps.Items.Count > 0 && Query.IsKeyboardFocused)
         {
@@ -126,31 +141,59 @@ internal partial class StartPanel : Window
 
     void Power(object sender, RoutedEventArgs e)
     {
-        var menu = new ContextMenu { PlacementTarget = (Button)sender };
-        void Add(string label, Action action)
-        {
-            var entry = new MenuItem { Header = label };
-            entry.Click += (_, _) => { Close(); action(); };
-            menu.Items.Add(entry);
-        }
-        Add("Kilitle", () => LockWorkStation());
-        Add("Yeniden başlat", () => ConfirmPower(true));
-        Add("Bilgisayarı kapat", () => ConfirmPower(false));
-        menu.IsOpen = true;
+        ShowPower(!_powerOpen);
+        if (_powerOpen) Tray.FocusFirst(); else Query.Focus();
     }
 
-    static void ConfirmPower(bool restart)
+    /// <summary>Güç bölümü ayrı menü değil: panelin altından açılır, liste yukarı çekilip soluklaşır.</summary>
+    void ShowPower(bool open)
     {
-        var question = restart ? "Bilgisayar yeniden başlatılsın mı?" : "Bilgisayar kapatılsın mı?";
-        if (MessageBox.Show(question, "GlassIsland", MessageBoxButton.YesNo, MessageBoxImage.Question,
-            MessageBoxResult.No) != MessageBoxResult.Yes) return;
-        try
-        {
-            using var process = Process.Start(new ProcessStartInfo(System.IO.Path.Combine(Environment.SystemDirectory, "shutdown.exe"),
-                restart ? "/r /t 0" : "/s /t 0") { CreateNoWindow = true, UseShellExecute = false });
-        }
+        _powerOpen = open;
+        Tray.Reset();
+        PowerHost.IsEnabled = open;
+        PowerButton.Tag = open ? "open" : null;
+        Tray.Measure(new Size(Math.Max(1, PowerHost.ActualWidth), double.PositiveInfinity));
+        Animate(PowerHost, HeightProperty, PowerHost.ActualHeight, open ? Tray.DesiredSize.Height : 0, 220);
+        Animate(Apps, OpacityProperty, Apps.Opacity, open ? .4 : 1, 220);
+    }
+
+    void RunPower(PowerAction action)
+    {
+        Close();
+        try { PowerActions.Run(action); }
         catch (Win32Exception ex) { MessageBox.Show(ex.Message, "GlassIsland"); }
     }
 
-    [DllImport("user32.dll")] static extern bool LockWorkStation();
+    /// <summary>Kapanırken kısa bir solma: ilk Close animasyonu başlatır, biten animasyon gerçekten kapatır.</summary>
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (e.Cancel || Leaving || !IsVisible) return;
+        Leaving = true;
+        e.Cancel = true;
+        Tray.Reset(); // solarken geri sayım bitmesin
+        IsHitTestVisible = false;
+        Animate(Slide, TranslateTransform.YProperty, 0, 10, 120);
+        Animate(Card, OpacityProperty, Card.Opacity, 0, 120, Close);
+    }
+
+    static void Animate(IAnimatable target, DependencyProperty property, double from, double to, int ms, Action? done = null)
+    {
+        var animation = new DoubleAnimation(from, to, TimeSpan.FromMilliseconds(ms))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+        };
+        if (done != null) animation.Completed += (_, _) => done();
+        target.BeginAnimation(property, animation);
+    }
+
+    static string AccountName()
+    {
+        var name = new System.Text.StringBuilder(256);
+        int size = name.Capacity;
+        return GetUserNameExW(3 /* NameDisplay */, name, ref size) && name.Length > 0 ? name.ToString() : Environment.UserName;
+    }
+
+    [DllImport("secur32.dll", CharSet = CharSet.Unicode)]
+    static extern bool GetUserNameExW(int format, System.Text.StringBuilder name, ref int size);
 }
