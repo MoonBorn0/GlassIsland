@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -40,14 +41,20 @@ internal partial class StartPanel : Window
         Tray.Chosen += RunPower;
         // Sağ tık: uygulamanın kendi atlama listesi (Chrome → Yeni Gizli pencere, son dosyalar).
         var menu = JumpMenu.Create();
-        Apps.ContextMenu = menu;
-        Apps.ContextMenuOpening += (_, e) =>
+        Apps.ContextMenu = Tiles.ContextMenu = menu;
+        void OpenMenu(object sender, ContextMenuEventArgs e)
         {
-            var item = (e.OriginalSource as DependencyObject) is { } source
-                ? ItemsControl.ContainerFromElement(Apps, source) is ListBoxItem { DataContext: LauncherItem found } ? found : null
-                : null;
-            if (item == null || !JumpMenu.Fill(menu, item.Id, Close)) e.Handled = true;
-        };
+            if (e.OriginalSource is not FrameworkElement { DataContext: LauncherItem item }) { e.Handled = true; return; }
+            MenuItem? remove = null;
+            if (sender == Tiles)
+            {
+                remove = new MenuItem { Header = "Sık kullanılanlardan kaldır" };
+                remove.Click += (_, _) => { _catalog.RemovePinned(item); Populate(); };
+            }
+            if (!JumpMenu.Fill(menu, item.Id, Close, remove)) e.Handled = true;
+        }
+        Apps.ContextMenuOpening += OpenMenu;
+        Tiles.ContextMenuOpening += OpenMenu;
         Deactivated += (_, _) => { if (IsVisible && !Leaving) Close(); };
     }
 
@@ -93,12 +100,41 @@ internal partial class StartPanel : Window
         var apps = _catalog.Applications;
         bool all = string.IsNullOrWhiteSpace(Query.Text);
         Hint.Visibility = Query.Text.Length == 0 ? Visibility.Visible : Visibility.Hidden;
-        Apps.ItemsSource = all ? apps.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToArray()
-            : LauncherSearch.Rank(apps, Query.Text, max: apps.Count);
+        if (all)
+        {
+            Tiles.ItemsSource = _catalog.Pinned(10);
+            var view = new ListCollectionView(apps.OrderBy(a => Letter(a.Name) != "#").ThenBy(a => a.Name.TrimStart(),
+                StringComparer.CurrentCultureIgnoreCase).ToArray());
+            view.GroupDescriptions.Add(new LetterGroups());
+            Apps.ItemsSource = view;
+        }
+        else Apps.ItemsSource = LauncherSearch.Rank(apps, Query.Text, max: apps.Count);
+        Frequent.Visibility = all && Tiles.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         Heading.Text = apps.Count == 0 ? "Uygulamalar yükleniyor…" : all ? "Tüm uygulamalar"
             : Apps.Items.Count == 0 ? "Sonuç bulunamadı" : "Arama sonuçları";
-        Apps.SelectedIndex = Apps.Items.Count > 0 ? 0 : -1;
+        // Seçim yalnızca aramada: boş panelde Enter alfabenin ilk uygulamasını açmasın.
+        Apps.SelectedIndex = !all && Apps.Items.Count > 0 ? 0 : -1;
         if (Apps.SelectedItem != null) Apps.ScrollIntoView(Apps.SelectedItem);
+    }
+
+    static string Letter(string name)
+    {
+        var text = name.TrimStart();
+        return text.Length > 0 && char.IsLetter(text[0]) ? char.ToUpper(text[0]).ToString() : "#";
+    }
+
+    /// <summary>Alfabetik listenin harf başlıkları.</summary>
+    sealed class LetterGroups : GroupDescription
+    {
+        public override object GroupNameFromItem(object item, int level, System.Globalization.CultureInfo culture) =>
+            Letter(((LauncherItem)item).Name);
+    }
+
+    void LaunchTile(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: LauncherItem item }) return;
+        Close();
+        _catalog.Activate(item);
     }
 
     void LoadIcon(object sender, RoutedEventArgs e)
@@ -155,6 +191,7 @@ internal partial class StartPanel : Window
         Tray.Measure(new Size(Math.Max(1, PowerHost.ActualWidth), double.PositiveInfinity));
         Animate(PowerHost, HeightProperty, PowerHost.ActualHeight, open ? Tray.DesiredSize.Height : 0, 220);
         Animate(Apps, OpacityProperty, Apps.Opacity, open ? .4 : 1, 220);
+        Animate(Frequent, OpacityProperty, Frequent.Opacity, open ? .4 : 1, 220);
     }
 
     void RunPower(PowerAction action)
