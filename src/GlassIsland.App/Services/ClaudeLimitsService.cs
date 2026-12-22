@@ -9,13 +9,14 @@ namespace GlassIsland.App.Services;
 
 /// <summary>
 /// Claude limitlerini Claude girişinin kendi anahtarıyla api/oauth/usage'dan 3 dakikada bir okur.
-/// Anahtar yoksa, süresi dolmuşsa ya da istek başarısızsa sessizce geçer (statusLine yolu yine çalışır).
+/// Süresi dolan anahtarı Claude Code'a yeniletir. Anahtar yoksa ya da istek başarısızsa sessizce geçer (statusLine yolu yine çalışır).
 /// </summary>
 internal sealed class ClaudeLimitsService(IslandWindow window) : IDisposable
 {
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
     Timer? _timer;
     int _busy;
+    DateTime _nextRenewal;
 
     public void Start() => _timer = new Timer(_ => _ = PollAsync(), null, TimeSpan.FromSeconds(2), TimeSpan.FromMinutes(3));
 
@@ -26,7 +27,13 @@ internal sealed class ClaudeLimitsService(IslandWindow window) : IDisposable
         {
             var path = Path.Combine(ClaudeWatcher.ConfigDir, ".credentials.json");
             if (!File.Exists(path)) return;
-            var token = ClaudeUsageApi.ReadAccessToken(await File.ReadAllTextAsync(path), DateTime.UtcNow);
+            var credentials = await File.ReadAllTextAsync(path);
+            if (ClaudeUsageApi.NeedsRenewal(credentials, DateTime.UtcNow) && DateTime.UtcNow >= _nextRenewal)
+            {
+                _nextRenewal = DateTime.UtcNow.AddMinutes(15);
+                if (await ClaudeKeyRenewer.RunAsync()) credentials = await File.ReadAllTextAsync(path);
+            }
+            var token = ClaudeUsageApi.ReadAccessToken(credentials, DateTime.UtcNow);
             if (token == null) return;
 
             using var req = new HttpRequestMessage(HttpMethod.Get, ClaudeUsageApi.Url);
@@ -43,7 +50,8 @@ internal sealed class ClaudeLimitsService(IslandWindow window) : IDisposable
                 window.Refresh();
             });
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException) { }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException
+            or System.ComponentModel.Win32Exception or InvalidOperationException) { }
         finally { Interlocked.Exchange(ref _busy, 0); }
     }
 

@@ -28,6 +28,19 @@ public static class ClaudeUsageApi
         catch (JsonException) { return null; }
     }
 
+    /// <summary>Anahtarın süresi dolmuş ama Claude Code'un yenileyebileceği bir giriş var mı?</summary>
+    public static bool NeedsRenewal(string credentialsJson, DateTime nowUtc)
+    {
+        if (ReadAccessToken(credentialsJson, nowUtc) != null) return false;
+        try
+        {
+            using var doc = JsonDocument.Parse(credentialsJson);
+            return doc.RootElement.TryGetProperty("claudeAiOauth", out var o) &&
+                   o.TryGetProperty("refreshToken", out var r) && r.ValueKind == JsonValueKind.String;
+        }
+        catch (JsonException) { return false; }
+    }
+
     public static SourceLimits? Parse(string json, DateTime nowUtc)
     {
         try

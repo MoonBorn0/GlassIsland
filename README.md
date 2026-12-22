@@ -134,7 +134,7 @@ Fareyle adanın üstüne gelip yapay zekâ sayfasını açınca her aracın duru
 
 - **Gemini (Antigravity):** 5 dakikada bir `agy usage --output-format json` (5 saatlik ve haftalık kota).
 - **Codex:** oturum kayıtlarından otomatik.
-- **Claude:** 3 dakikada bir Claude Code'un `/usage` ekranının kullandığı adresten, `.claude\.credentials.json` içindeki giriş anahtarıyla (anahtar yalnızca Anthropic'e gönderilir). Bu adres belgelenmemiştir; başarısız olursa terminaldeki `claude` oturumlarının durum satırı yedek olarak kullanılır.
+- **Claude:** 3 dakikada bir Claude Code'un `/usage` ekranının kullandığı adresten, `.claude\.credentials.json` içindeki giriş anahtarıyla (anahtar yalnızca Anthropic'e gönderilir). Anahtarın süresi dolduysa GlassIsland `claude -p /usage` komutunu çalıştırır, Claude Code girişini kendisi yeniler (token harcamaz). Bu adres belgelenmemiştir; başarısız olursa terminaldeki `claude` oturumlarının durum satırı yedek olarak kullanılır.
 </details>
 
 <details>

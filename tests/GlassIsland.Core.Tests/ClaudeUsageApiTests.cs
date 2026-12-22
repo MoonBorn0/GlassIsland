@@ -37,6 +37,20 @@ public class ClaudeUsageApiTests
         Assert.Null(ClaudeUsageApi.ReadAccessToken("{}", Now));
     }
 
+    [Fact]
+    public void Renewal_OnlyWhenExpiredAndRenewable()
+    {
+        long Ms(DateTime t) => new DateTimeOffset(t).ToUnixTimeMilliseconds();
+        string Cred(DateTime exp, string refresh) =>
+            "{\"claudeAiOauth\":{\"accessToken\":\"abc\"," + refresh + "\"expiresAt\":" + Ms(exp) + "}}";
+        const string refresh = "\"refreshToken\":\"r\",";
+        Assert.True(ClaudeUsageApi.NeedsRenewal(Cred(Now.AddHours(-10), refresh), Now));
+        Assert.False(ClaudeUsageApi.NeedsRenewal(Cred(Now.AddHours(1), refresh), Now));
+        Assert.False(ClaudeUsageApi.NeedsRenewal(Cred(Now.AddHours(-10), ""), Now));
+        Assert.False(ClaudeUsageApi.NeedsRenewal("{}", Now));
+        Assert.False(ClaudeUsageApi.NeedsRenewal("not json", Now));
+    }
+
     [Theory]
     [InlineData(950, "950")]
     [InlineData(8_240, "8.2K")]
