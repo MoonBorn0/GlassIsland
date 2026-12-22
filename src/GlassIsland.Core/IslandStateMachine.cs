@@ -4,7 +4,7 @@ public record MediaInfo(string Title, string Artist, bool IsPlaying);
 
 public enum LevelKind { Volume, Brightness }
 
-public enum IslandViewKind { Idle, Media, Ai, Battery, Level, LimitAlert, Permission, Timer, Reminder, Device, Notice, Update }
+public enum IslandViewKind { Idle, Media, Ai, Battery, Level, LimitAlert, Permission, Timer, Reminder, Device, Notice, Update, Download }
 
 /// <summary>Ana görünümün yanında küçük baloncukta gösterilen ikinci etkinlik (müzik ya da başka bir yapay zeka).</summary>
 public record IslandSecondary(MediaInfo? Media = null, AiStatus? Ai = null);
@@ -29,9 +29,11 @@ public record IslandView(
     ConnectedDevice? Device = null,
     AppUpdate? Update = null,
     string? Reminder = null,
-    AppNotice? Notice = null);
+    AppNotice? Notice = null,
+    DownloadInfo? Download = null,
+    DownloadInfo? DownloadCard = null);
 
-/// <summary>Adada o an neyin görüneceğine karar verir. Öncelik: Permission > Level > Battery > Timer > Reminder > Device > Notice > LimitAlert > Update > Ai > Media > Idle.</summary>
+/// <summary>Adada o an neyin görüneceğine karar verir. Öncelik: Permission > Level > Battery > Timer > Reminder > Device > Notice > LimitAlert > Update > Download > Ai > Media > Idle.</summary>
 public sealed class IslandStateMachine
 {
     public static readonly TimeSpan LevelDuration = TimeSpan.FromSeconds(2);
@@ -174,6 +176,24 @@ public sealed class IslandStateMachine
         _reminderUntil = null;
     }
 
+    DownloadInfo? _download, _downloadCard;
+    DateTime _downloadUntil;
+
+    /// <summary>Süren indirme. Yenisi kısa süre kart olarak, sonra boştaki adada boyutuyla görünür.</summary>
+    public void SetDownload(DownloadInfo? download, DateTime now)
+    {
+        if (download != null && _download?.Name != download.Name && !_doNotDisturb) (_downloadCard, _downloadUntil) = (download, now + PeekDuration);
+        else if (_downloadCard is { Done: false }) _downloadCard = download;
+        _download = download;
+    }
+
+    public void DownloadFinished(DownloadInfo download, DateTime now)
+    {
+        if (!_doNotDisturb) (_downloadCard, _downloadUntil) = (download, now + PeekDuration);
+    }
+
+    public void DismissDownload() => _downloadCard = null;
+
     readonly Queue<AppNotice> _notices = new();
     DateTime? _noticeUntil;
 
@@ -207,7 +227,7 @@ public sealed class IslandStateMachine
         var limits = _limits.Values.Select(l => l.Live(now)).OfType<SourceLimits>()
                                    .OrderBy(l => l.Source, StringComparer.OrdinalIgnoreCase).ToList();
         var usage = _usage.Values.OrderBy(u => u.Source, StringComparer.OrdinalIgnoreCase).ToList();
-        var view = Pick(now, alert) with { Limits = limits, Usage = usage, System = _system, TimerText = Timer.Display(now), Capture = _capture.Any ? _capture : null };
+        var view = Pick(now, alert) with { Limits = limits, Usage = usage, System = _system, TimerText = Timer.Display(now), Capture = _capture.Any ? _capture : null, Download = _download };
         return view with { Tucked = ShouldTuck(view, now) };
     }
 
@@ -262,6 +282,8 @@ public sealed class IslandStateMachine
             return new IslandView(IslandViewKind.LimitAlert, LimitAlert: alert);
         if (!_doNotDisturb && _update is { } u && now < u.Until)
             return new IslandView(IslandViewKind.Update, Update: u.Update);
+        if (!_doNotDisturb && _downloadCard is { } card && now < _downloadUntil)
+            return new IslandView(IslandViewKind.Download, DownloadCard: card);
         var ais = ActiveAi(now);
         if (ais.Count == 0 || _media == null) _mediaInFront = false;
         if (_mediaInFront && _media is { } front && ais[0].State != AiState.Waiting)

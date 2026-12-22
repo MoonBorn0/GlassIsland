@@ -28,6 +28,17 @@ public sealed record AppSettings
     /// <summary>Adada haber verilen son yeni sürüm.</summary>
     public string NotifiedVersion { get; set; } = "";
 
+    /// <summary>Arayüz dili: "en" İngilizce, boş Türkçe.</summary>
+    public string Language { get; set; } = "";
+    /// <summary>Vurgu rengi, ada boyu ve köşe yuvarlaklığı (bkz. <see cref="IslandLook"/>); boşsa varsayılan.</summary>
+    public string Accent { get; set; } = "";
+    public string IslandSize { get; set; } = "";
+    public string IslandCorners { get; set; } = "";
+    /// <summary>Boştaki adada küçük evcil hayvan.</summary>
+    public bool Pet { get; set; }
+    /// <summary>İndirilenler klasöründeki tarayıcı indirmelerini adada göster.</summary>
+    public bool ShowDownloads { get; set; } = true;
+
     /// <summary>Diğer uygulamaların Windows bildirimlerini adada göster.</summary>
     public bool IslandNotifications { get; set; }
 

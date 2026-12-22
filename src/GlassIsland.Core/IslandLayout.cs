@@ -18,7 +18,7 @@ public static class IslandLayout
     public static bool IsPanelOpen(IslandViewKind kind, bool hovered) => hovered && kind is not (IslandViewKind.LimitAlert or IslandViewKind.Reminder or IslandViewKind.Notice or IslandViewKind.Update or IslandViewKind.Permission);
 
     /// <summary>Çentiğin boyu. Tam ekran bir uygulama öndeyken boştaki çentik ince bir çizgiye iner (film ve oyunu kapatmasın).</summary>
-    public static (double Width, double Height) SizeFor(IslandView view, bool hovered, bool fullscreen)
+    public static (double Width, double Height) SizeFor(IslandView view, bool hovered, bool fullscreen, bool pet = false)
     {
         if (IsPanelOpen(view.Kind, hovered)) return (PanelWidth, PanelHeight);
         double extra = view.Secondary != null ? SecondaryWidth : 0;
@@ -30,8 +30,8 @@ public static class IslandLayout
             IslandViewKind.LimitAlert => (340, 40),
             IslandViewKind.Reminder or IslandViewKind.Notice => (400, 56),
             IslandViewKind.Permission => (PanelWidth, PanelHeight),
-            IslandViewKind.Timer or IslandViewKind.Device or IslandViewKind.Update => (300, 40),
-            _ => fullscreen ? (56, 6) : (150 + (view.TimerText != null ? 58 : 0) + (view.Capture != null ? 26 : 0), 32),
+            IslandViewKind.Timer or IslandViewKind.Device or IslandViewKind.Update or IslandViewKind.Download => (300, 40),
+            _ => fullscreen ? (56, 6) : (150 + (view.TimerText != null ? 58 : 0) + (view.Capture != null ? 26 : 0) + (view.Download != null ? 80 : 0) + (pet ? 30 : 0), 32),
         };
     }
 
