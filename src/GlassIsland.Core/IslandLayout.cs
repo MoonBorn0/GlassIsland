@@ -68,4 +68,4 @@ public static class IslandLayout
     };
 }
 
-public enum IslandPage { Media, Controls, Sound, Ai, Shelf, Clipboard, Notes, Timer }
+public enum IslandPage { Media, Controls, Sound, Ai, Shelf, Clipboard, Notes, Calendar, World, Timer }

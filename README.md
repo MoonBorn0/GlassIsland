@@ -81,14 +81,18 @@ dotnet build src/GlassIsland.App -c Release  # Windows uygulaması
 </details>
 
 <details>
-<summary><b>Ses, dosya rafı, pano, notlar ve zamanlayıcı</b></summary>
+<summary><b>Ses, dosya rafı, pano, notlar, takvim, hava ve zamanlayıcı</b></summary>
 
 - **Ses:** ses çalan her uygulamanın sesi ayrı ayrı ayarlanır ya da kapatılır; alttaki düğme çıkış cihazını değiştirir.
 - **Dosya rafı:** dosyaları adaya sürükleyip bırakın, sonra raftan başka bir uygulamaya sürükleyin. Çift tıklama dosyayı açar. Raf yalnızca yolları tutar; dosyalar taşınmaz, kopyalanmaz, raftan kaldırınca silinmez.
+- **Telefondan dosya alma:** rafta **Telefondan al**'a basın, karekodu telefonun kamerasıyla okutun, açılan sayfadan dosya seçin. Dosyalar İndirilenler'e yeni adla kaydedilir ve rafa eklenir; hiçbiri kendiliğinden açılmaz. Alıcı yalnızca siz başlatınca çalışır, 5 dakika dosya gelmezse (en geç 20 dakikada) kapanır, dosya başına sınır 1 GB'tır. Telefon ve bilgisayar aynı ağda olmalıdır. İlk kullanımda Windows Güvenlik Duvarı izin sorabilir. Aktarım yerel ağda şifresizdir (HTTP); ortak ağlarda kullanmayın.
 - **Pano:** kopyalanan son 20 metin; tıklayınca yeniden kopyalanır, 10 taneye kadar sabitlenebilir. Yalnızca bellekte durur. Parola yöneticilerinin gizli işaretlediği metinler alınmaz. Bildirim alanı menüsünden kapatılabilir.
-- **Notlar:** kutuya tıklayıp yazın, **Enter** ekler, **Esc** bitirir. Tıklanan not yapıldı sayılıp alta iner. Notlar yalnızca bu bilgisayarda, `%APPDATA%\GlassIsland\notes.json` dosyasında durur.
+- **Notlar:** kutuya tıklayıp yazın, **Enter** ekler, **Esc** bitirir. Tıklanan not yapıldı sayılıp alta iner. Notlar yalnızca bu bilgisayarda, `%APPDATA%\GlassIsland\notes.json` dosyasında durur. Hatırlatma için nota `@18:30`, `@yarın 9:00`, `@10dk` ya da `@2saat` ekleyin veya satırdaki zile basın; saati gelince ada Rahatsız Etmeyin açıkken de haber verir.
+- **Takvim:** ay görünümü ve yaklaşan etkinlikler. Kendi takviminizin `https` bağlantısını ya da bir `.ics` dosyasının yolunu yapıştırın; vermeden hiçbir yere bağlanmaz. Bağlantı yalnızca bu bilgisayarda, Windows hesabınıza bağlı şifrelenmiş olarak saklanır.
+- **Hava ve saatler:** seçtiğiniz şehirlerin saati (internetsiz) ve yazdığınız tek bir şehrin havası. Konum algılanmaz, şehir yazılmadan istek gönderilmez. Hava verisi [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0), şehir araması [GeoNames](https://www.geonames.org/) verisidir; şehir adı ve koordinatları Open-Meteo'ya gönderilir, sunucu kayıtlarında 90 güne kadar kalabilir.
 - **Zamanlayıcı:** hazır süreler, pomodoro (25 dk çalışma, 5 dk mola) ve kronometre. Kalan süre boştaki adada görünür. Süre dolunca Rahatsız Etmeyin açıkken de uyarır.
 - **Mikrofon ve kamera:** biri kullanılırken boştaki adada turuncu (mikrofon) ya da yeşil (kamera) nokta yanar.
+- **Bildirimler:** bildirim alanı menüsünden **Bildirimleri adada göster** açılırsa diğer uygulamaların yeni Windows bildirimleri 6 saniye adada görünür, tıklayınca uygulama açılır. Kapalı gelir. İçerik saklanmaz; Rahatsız Etmeyin açıkken gösterilmez.
 </details>
 
 <details>

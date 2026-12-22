@@ -123,6 +123,7 @@ public partial class IslandWindow : Window
         };
 
         ShelfPage.Shelf = Shelf;
+        Closed += (_, _) => ShelfPage.StopReceiving();
         ClipboardPage.History = Clipboard;
         NotesPage.Notes = Notes;
         AddHandler(Notch.EditBox.EditRequested, new RoutedEventHandler((_, e) => BeginEdit((Notch.EditBox)e.OriginalSource)));
@@ -251,7 +252,7 @@ public partial class IslandWindow : Window
 
     // ---------- Sayfalı panel ----------
 
-    static readonly string[] PageTitles = { "Müzik", "Kontrol merkezi", "Ses", "Yapay zekâ", "Dosya rafı", "Pano", "Notlar", "Zamanlayıcı" };
+    static readonly string[] PageTitles = { "Müzik", "Kontrol merkezi", "Ses", "Yapay zekâ", "Dosya rafı", "Pano", "Notlar", "Takvim", "Hava ve saatler", "Zamanlayıcı" };
 
     /// <param name="direction">Kayma yönü: 1 sağdan, -1 soldan, 0 animasyonsuz.</param>
     void SetPage(IslandPage page, int direction)
@@ -261,6 +262,8 @@ public partial class IslandWindow : Window
         ControlPage.Visibility = page == IslandPage.Controls ? Visibility.Visible : Visibility.Collapsed;
         SoundPage.Visibility = page == IslandPage.Sound ? Visibility.Visible : Visibility.Collapsed;
         NotesPage.Visibility = page == IslandPage.Notes ? Visibility.Visible : Visibility.Collapsed;
+        CalendarPage.Visibility = page == IslandPage.Calendar ? Visibility.Visible : Visibility.Collapsed;
+        WorldPage.Visibility = page == IslandPage.World ? Visibility.Visible : Visibility.Collapsed;
         AiPage.Visibility = page == IslandPage.Ai ? Visibility.Visible : Visibility.Collapsed;
         ShelfPage.Visibility = page == IslandPage.Shelf ? Visibility.Visible : Visibility.Collapsed;
         ClipboardPage.Visibility = page == IslandPage.Clipboard ? Visibility.Visible : Visibility.Collapsed;
@@ -312,6 +315,8 @@ public partial class IslandWindow : Window
         ControlPage.Active = _panelOpen && _page == IslandPage.Controls;
         SoundPage.Active = _panelOpen && _page == IslandPage.Sound;
         NotesPage.Active = _panelOpen && _page == IslandPage.Notes;
+        CalendarPage.Active = _panelOpen && _page == IslandPage.Calendar;
+        WorldPage.Active = _panelOpen && _page == IslandPage.World;
         ShelfPage.Active = _panelOpen && _page == IslandPage.Shelf;
         ClipboardPage.Active = _panelOpen && _page == IslandPage.Clipboard;
         if (!_panelOpen) return;
