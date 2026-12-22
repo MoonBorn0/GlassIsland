@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -949,7 +950,7 @@ public partial class LauncherWindow : Window
         try { late = await _backend.SearchMoreAsync(query, MaxResults); }
         catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); return; }
         if (late.Count == 0 || !IsVisible || !_inSearchMode || SearchBox.Text.Trim() != query) return;
-        ShowResults(LauncherSearch.Combine(found, late, MaxResults), keepSelection: true);
+        ShowResults(LauncherSearch.Combine(found.Where(i => !_backend.StaysOpen(i)).ToArray() /* bekleme satırı */, late, MaxResults), keepSelection: true);
     }
 
     void ShowResults(IReadOnlyList<LauncherItem> found, bool keepSelection)
@@ -1336,6 +1337,7 @@ public partial class LauncherWindow : Window
 
     double ComputeTargetHeight()
     {
+        ContentStack.UpdateLayout(); // yalnızca satırlar değiştiyse Measure eski boyu verir
         ContentStack.Measure(new Size(PanelWidth, double.PositiveInfinity));
         double desired = Math.Ceiling(ContentStack.DesiredSize.Height);
         return Math.Clamp(desired, MinPanelHeight, _maxPanelHeight);

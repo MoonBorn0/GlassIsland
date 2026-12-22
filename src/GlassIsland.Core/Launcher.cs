@@ -28,6 +28,8 @@ public static class LauncherSearch
             .Where(hit => hit.score > 0)
             .OrderByDescending(hit => hit.score)
             .ThenByDescending(hit => launchCounts?.GetValueOrDefault(hit.item.Id) ?? 0)
+            // Eşitlikte GlassIsland'ın kendi işleri önde: hiç açılmamış uygulamaların arkasında kaybolmasın.
+            .ThenBy(hit => hit.item.Kind is LauncherItemKind.Workspace or LauncherItemKind.Command ? 0 : 1)
             .ThenBy(hit => hit.item.Kind)
             .ThenBy(hit => hit.item.Name.Length)
             .Take(max)

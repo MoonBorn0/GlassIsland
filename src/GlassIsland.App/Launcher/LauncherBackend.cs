@@ -24,7 +24,7 @@ public sealed class LauncherBackend : ILauncherBackend
     ];
 
     const string SavePrefix = "düzen ";
-    const string SaveId = "save:";
+    const string SaveId = "save:"; // adsız hâli yalnızca bilgi satırıdır, seçilince bir şey yapmaz
 
     readonly AppSettings _settings;
     readonly WorkspaceService _workspaces;
@@ -89,6 +89,8 @@ public sealed class LauncherBackend : ILauncherBackend
                 _workspaces.List.Find(name) == null ? "Çalışma düzeni" : "Aynı adlı düzenin yerine geçer")];
         if (query.Equals(SavePrefix.Trim(), StringComparison.CurrentCultureIgnoreCase))
             return [new(SaveId, "Düzenin adını yaz", LauncherItemKind.Command, "Örnek: düzen Ders")];
+        if (_settings.Currency && _rates.Current == null && QuickAnswers.NeedsRates(query))
+            return [new(SaveId, "Kurlar indiriliyor…", LauncherItemKind.Command, "Merkez Bankası'ndan, ilk seferde 10 saniye kadar sürebilir")];
         var found = LauncherSearch.Rank(_apps.Concat(_windows.Values.Select(w => w.Item)).Concat(Workspaces)
             .Concat(Commands.Select(c => new LauncherItem(c.Name, c.Name, LauncherItemKind.Command, c.Detail))), query, _history.Counts, max);
         return Answer(query) is { } answer ? LauncherSearch.Combine(found, [answer], max) : found;
@@ -104,12 +106,13 @@ public sealed class LauncherBackend : ILauncherBackend
 
     public async Task<IReadOnlyList<LauncherItem>> SearchMoreAsync(string query, int max = 8)
     {
-        if (SaveName(query) != null) return [];
+        if (SaveName(query) != null || query.Equals(SavePrefix.Trim(), StringComparison.CurrentCultureIgnoreCase)) return [];
         if (QuickAnswers.NeedsRates(query))
         {
             if (!_settings.Currency) return [];
             await _rates.RefreshAsync();
-            return Answer(query) is { } answer ? [answer] : [];
+            if (Answer(query) is { } answer) return [answer];
+            return _rates.Current == null ? [new(SaveId, "Kurlar indirilemedi", LauncherItemKind.Command, "Bir dakika sonra yeniden dene")] : [];
         }
         return _settings.FileSearch && Answer(query) == null ? await FileIndex.SearchAsync(query, max) : [];
     }

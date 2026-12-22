@@ -11,7 +11,7 @@ internal sealed class RatesService(string file)
 {
     const string Url = "https://www.tcmb.gov.tr/kurlar/today.xml";
     static readonly TimeSpan Fresh = TimeSpan.FromHours(6), Retry = TimeSpan.FromMinutes(1);
-    static readonly HttpClient Http = new(new HttpClientHandler { UseCookies = false }) { Timeout = TimeSpan.FromSeconds(6) };
+    static readonly HttpClient Http = new(new HttpClientHandler { UseCookies = false }) { Timeout = TimeSpan.FromSeconds(25) }; // sunucu ilk bağlantıda 10 saniye bekletebiliyor
 
     public static string DefaultPath => Path.Combine(Path.GetDirectoryName(AppSettings.DefaultPath)!, "rates.xml");
 
