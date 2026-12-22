@@ -4,7 +4,7 @@
         xmlns:dock="clr-namespace:GlassIsland.App.Dock"
         Title="GlassIsland Başlat" WindowStyle="None" AllowsTransparency="True"
         Background="Transparent" Foreground="White" ShowInTaskbar="False" Topmost="True"
-        ResizeMode="NoResize" Width="388" Height="540" PreviewKeyDown="Keys">
+        ResizeMode="NoResize" Width="520" Height="660" PreviewKeyDown="Keys">
     <Window.Resources>
         <Style TargetType="ScrollBar">
             <Setter Property="Width" Value="8"/>
@@ -59,20 +59,70 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="AppTile" TargetType="Button">
+            <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Window}}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Surface" Background="Transparent" CornerRadius="12" Padding="0,11" RenderTransformOrigin=".5,.5">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="#28808080"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="#355498EA"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Surface" Property="RenderTransform">
+                                    <Setter.Value><ScaleTransform ScaleX=".95" ScaleY=".95"/></Setter.Value>
+                                </Setter>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
     <Border x:Name="Card" Background="#FA191C24" CornerRadius="18" Padding="16,16,16,12"
             BorderThickness="1" BorderBrush="#558693A9" RenderTransformOrigin=".5,1">
         <Border.RenderTransform><TranslateTransform x:Name="Slide"/></Border.RenderTransform>
         <DockPanel>
-            <Border DockPanel.Dock="Top" Background="#167D8694" CornerRadius="10" Padding="12,10">
-                <Grid>
-                    <TextBlock x:Name="Hint" Opacity=".65" Text="Uygulamalarda ara"/>
-                    <TextBox x:Name="Query" BorderThickness="0" Background="Transparent"
-                             Foreground="{Binding Foreground, ElementName=Heading}" FontSize="14"
-                             AutomationProperties.Name="Uygulamalarda ara" TextChanged="Filter"/>
-                </Grid>
+            <Border DockPanel.Dock="Top" Background="#1E808080" CornerRadius="12" Padding="14,11">
+                <DockPanel>
+                    <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE721;" FontSize="14" Opacity=".7"
+                               Margin="0,0,11,0" VerticalAlignment="Center"/>
+                    <Grid>
+                        <TextBlock x:Name="Hint" Opacity=".6" FontSize="14" Text="Uygulamalarda ara"/>
+                        <TextBox x:Name="Query" BorderThickness="0" Background="Transparent" Padding="0" Margin="-2,0,0,0"
+                                 Foreground="{Binding Foreground, ElementName=Heading}" FontSize="14"
+                                 AutomationProperties.Name="Uygulamalarda ara" TextChanged="Filter"/>
+                    </Grid>
+                </DockPanel>
             </Border>
-            <TextBlock x:Name="Heading" DockPanel.Dock="Top" Margin="6,15,0,8" FontWeight="SemiBold" FontSize="15"/>
+            <StackPanel x:Name="Frequent" DockPanel.Dock="Top">
+                <TextBlock Margin="6,16,0,6" FontWeight="SemiBold" FontSize="13" Text="Sık kullanılanlar"/>
+                <ItemsControl x:Name="Tiles" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Columns="5"/></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Style="{StaticResource AppTile}" Click="LaunchTile" AutomationProperties.Name="{Binding Name}">
+                                <StackPanel>
+                                    <Image Width="36" Height="36" Loaded="LoadIcon"/>
+                                    <TextBlock Text="{Binding Name}" FontSize="12" Margin="4,8,4,0" MaxWidth="84"
+                                               TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+            <TextBlock x:Name="Heading" DockPanel.Dock="Top" Margin="6,14,0,6" FontWeight="SemiBold" FontSize="13"/>
             <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button Content="&#xE771;" Click="Options" ToolTip="GlassIsland seçenekleri"
@@ -92,7 +142,17 @@
                 <dock:PowerTray x:Name="Tray" VerticalAlignment="Top" Margin="0,10,0,0"/>
             </Border>
             <ListBox x:Name="Apps" BorderThickness="0" Background="Transparent"
-                     Foreground="{Binding Foreground, ElementName=Heading}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                     Foreground="{Binding Foreground, ElementName=Heading}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel">
+                <ListBox.GroupStyle>
+                    <GroupStyle>
+                        <GroupStyle.HeaderTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" Opacity=".55" Margin="10,8,0,4"/>
+                            </DataTemplate>
+                        </GroupStyle.HeaderTemplate>
+                    </GroupStyle>
+                </ListBox.GroupStyle>
                 <ListBox.ItemContainerStyle>
                     <Style TargetType="ListBoxItem">
                         <Setter Property="Cursor" Value="Hand"/>
@@ -107,7 +167,7 @@
                                             <Setter TargetName="Row" Property="Background" Value="#355498EA"/>
                                         </Trigger>
                                         <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="Row" Property="Background" Value="#407693BA"/>
+                                            <Setter TargetName="Row" Property="Background" Value="#28808080"/>
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
