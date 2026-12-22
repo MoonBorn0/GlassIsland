@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -23,7 +24,11 @@ namespace GlassIsland.App;
 /// </summary>
 public partial class DockWindow : Window
 {
-    const double DockHorizontalPadding = 10.0;
+    DockStyle _style;
+    DockMetrics Metrics => DockGeometry.Metrics(_style);
+    // Çentikte çalışanlarla yalnızca sabitlenmiş olanların arasındaki çizgi.
+    readonly Border _groupDivider = new() { Width = 1, Height = 26, Margin = new Thickness(0, 0, TileGap, 0) };
+    int _dividerIndex = -1;
     const double TileWidth = 44.0;
     const double TileHeight = 50.0;
     const double TileGap = 4.0;
@@ -40,7 +45,7 @@ public partial class DockWindow : Window
 
     // Otomatik gizleme: 0 = ekranın altına kaymış (tıklanmaz), 1 = görünür.
     // Gizliyken alt kenarda ortada duran ince cam tutamak; açılırken dock'a dönüşür.
-    const double HandleWidth = 56.0, HandleHeight = 6.0;
+    const double HandleHeight = 6.0;
     double _sheenBase = 1.0;
     static readonly TimeSpan HideDelay = TimeSpan.FromMilliseconds(650);
     double _reveal, _revealTarget;
@@ -96,6 +101,9 @@ public partial class DockWindow : Window
         public string Id { get; }
         public DockItem Item { get; set; }
         public Button TileButton { get; }
+        public Border? Chip { get; set; }
+        public TextBlock NameText { get; } = new() { FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+        public TextBlock TitleText { get; } = new() { FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
         public Image IconImage { get; }
         public TextBlock FallbackText { get; }
         public ScaleTransform IconScale { get; }
@@ -170,6 +178,7 @@ public partial class DockWindow : Window
     public DockWindow(AppSettings settings, IDockBackend backend)
     {
         _settings = settings;
+        _style = DockLook.StyleFor(settings.FloatingDock, anyRunning: false);
         _backend = backend;
         InitializeComponent();
 
@@ -329,13 +338,13 @@ public partial class DockWindow : Window
         var target = PresentationSource.FromVisual(this)?.CompositionTarget;
         double sx = target?.TransformToDevice.M11 ?? 1.0, sy = target?.TransformToDevice.M22 ?? 1.0;
 
-        double handleHalf = (HandleWidth / 2 + 10) * sx, center = (r.Left + r.Right) / 2.0;
+        double handleHalf = (Metrics.HandleWidth / 2 + 10) * sx, center = (r.Left + r.Right) / 2.0;
         bool atEdge = (p.X >= r.Left && p.X < r.Right && p.Y >= r.Bottom - 2)
             || (Math.Abs(p.X - center) <= handleHalf && p.Y >= r.Bottom - (HandleHeight + 6) * sy && p.Y < r.Bottom);
         // Gizliyken ve fare alt kenarda değilken başka bir şeye bakmaya gerek yok (saniyede 25 kez çalışır).
         if (_revealTarget == 0 && !atEdge) return;
         var dock = new Rect(r.Left + _dockBounds.X * sx, r.Top + (_dockBounds.Y - HoverOverflow) * sy,
-            _dockBounds.Width * sx, (_dockBounds.Height + HoverOverflow + DockGeometry.BottomMargin) * sy);
+            _dockBounds.Width * sx, (_dockBounds.Height + HoverOverflow + Metrics.Bottom) * sy);
         dock.Inflate(6 * sx, 6 * sy);
         bool overDock = _revealTarget > 0 && dock.Contains(p.X, p.Y);
         // Dock'tan açılan Başlat/tepsi/saat panelleri kendi pencerelerimiz: açıkken dock da açık kalsın.
@@ -360,6 +369,7 @@ public partial class DockWindow : Window
         double t = show ? 1 : 0;
         if (_revealTarget == t) return;
         _revealTarget = t;
+        if (show && _style == DockStyle.Notch) RefreshStatus(false, true);
         // Açılırken her şeyin üstüne al: tıklama asla arkadaki pencereye geçmesin.
         if (show) Win32.SetWindowPos(_hwnd, -1 /* HWND_TOPMOST */, 0, 0, 0, 0, 0x13 /* NOSIZE | NOMOVE | NOACTIVATE */);
         StartAnimation();
@@ -376,11 +386,23 @@ public partial class DockWindow : Window
         var dividerBrush = light ? DividerLightBrush : DividerDarkBrush;
         var rimBrush = light ? _lightRimBrush : _darkRimBrush;
 
+        bool islands = _style == DockStyle.Islands;
+        bool flat = islands || _style == DockStyle.Notch;
+        double padding = Metrics.Padding;
+        DockContent.Margin = new Thickness(padding, 0, padding, 0);
+        LeftDivider.Visibility = RightDivider.Visibility = islands ? Visibility.Collapsed : Visibility.Visible;
+        double separation = islands ? 2 * padding + DockGeometry.IslandGap : 0;
+        LeftGroupPanel.Margin = new Thickness(0, 0, separation, 0);
+        RightGroupPanel.Margin = new Thickness(separation, 0, 0, 0);
+        _groupDivider.Background = dividerBrush;
+
         Foreground = primaryFg;
         ShapeFill.Fill = _settings.Acrylic
             ? (light ? LightAcrylicFill : DarkAcrylicFill)
             : (light ? LightOpaqueFill : DarkOpaqueFill);
-        _sheenBase = light ? 0.45 : 1.0;
+        if (flat && !light)
+            ShapeFill.Fill = Frozen(Color.FromArgb(_settings.Acrylic ? (byte)0xEB : (byte)0xFF, 0x0A, 0x0B, 0x0F));
+        _sheenBase = flat ? 0 : light ? 0.45 : 1.0;
         ShapeSheen.Opacity = _sheenBase;
         ShapeRim.Stroke = rimBrush;
 
@@ -438,6 +460,10 @@ public partial class DockWindow : Window
 
         RefreshClock(force: false);
         RefreshStatus(force: false, animateWidthOnChange: true);
+        if (_style == DockStyle.Notch)
+            foreach (var tile in _orderedTiles)
+                if (tile.Item.Active && tile.Item.Running && RefreshChip(tile))
+                    SetTargetWidth(ComputeTargetWidth());
     }
 
     void RefreshClock(bool force)
@@ -466,7 +492,8 @@ public partial class DockWindow : Window
         int vol = Math.Clamp(status.VolumePercent, 0, 100);
         int? bat = status.BatteryPercent is int b ? Math.Clamp(b, 0, 100) : null;
 
-        string sig = $"{(light ? 'L' : 'D')}|{vol}|{(status.Muted ? 1 : 0)}|{(status.NetworkUp ? 1 : 0)}|{(status.Wifi ? 1 : 0)}|{bat?.ToString(CultureInfo.InvariantCulture) ?? "-"}|{(status.Charging ? 1 : 0)}";
+        bool hideClock = _style == DockStyle.Notch && IslandWindow.ShowsClock && IslandWindow.ClockMonitor == _monitor;
+        string sig = $"{hideClock}|{(light ? 'L' : 'D')}|{vol}|{(status.Muted ? 1 : 0)}|{(status.NetworkUp ? 1 : 0)}|{(status.Wifi ? 1 : 0)}|{bat?.ToString(CultureInfo.InvariantCulture) ?? "-"}|{(status.Charging ? 1 : 0)}";
         if (!force && sig == _lastStatusSignature) return;
         _lastStatusSignature = sig;
 
@@ -494,10 +521,13 @@ public partial class DockWindow : Window
         VolumeGlyph.Text = status.Muted ? "\uE74F" : "\uE767";
         VolumeGlyph.Foreground = status.Muted ? mutedFg : primaryFg;
 
+        var clock = hideClock ? Visibility.Collapsed : Visibility.Visible;
+        bool clockChanged = ClockButton.Visibility != clock;
+        ClockButton.Visibility = clock;
         bool hadBattery = BatteryPanel.Visibility == Visibility.Visible;
         if (bat is int pct)
         {
-            BatteryPanel.Visibility = Visibility.Visible;
+            BatteryPanel.Visibility = clock;
             var level = status.Charging ? Color.FromRgb(0x34, 0xC7, 0x59)
                 : pct <= 20 ? Color.FromRgb(0xFF, 0x45, 0x3A)
                 : light ? Color.FromRgb(0x1C, 0x1C, 0x1E) : Color.FromRgb(0xF2, 0xF2, 0xF4);
@@ -524,17 +554,32 @@ public partial class DockWindow : Window
         StatusButton.ToolTip = tip;
 
         bool hasBattery = BatteryPanel.Visibility == Visibility.Visible;
-        if (animateWidthOnChange && (hadBattery != hasBattery))
+        if (animateWidthOnChange && (clockChanged || hadBattery != hasBattery || _style == DockStyle.Islands))
             SetTargetWidth(ComputeTargetWidth());
     }
 
     static Color Lighten(Color c, double t) => Color.FromRgb(
         (byte)(c.R + (255 - c.R) * t), (byte)(c.G + (255 - c.G) * t), (byte)(c.B + (255 - c.B) * t));
 
+    /// <summary>Uygulama açılıp kapandıkça çentik ile üç ada arasında geçer.</summary>
+    void SetStyle(DockStyle style)
+    {
+        if (style == _style) return;
+        CancelInteractions();
+        CloseContextMenu();
+        _hoverBandOff?.Stop();
+        _hoverBand = null;
+        AppsScrollViewer.ScrollToLeftEnd();
+        _style = style;
+        ApplyTheme();
+        RefreshStatus(force: false, animateWidthOnChange: false);
+    }
+
     void RefreshItems(bool animateWidth)
     {
         if (_dragging) return;
         var items = SafeGetItems();
+        SetStyle(DockLook.StyleFor(_settings.FloatingDock, items.Any(i => i.Running)));
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var nextOrder = new List<DockTileVisual>(items.Count);
 
@@ -567,7 +612,11 @@ public partial class DockWindow : Window
                 _tilesById.Remove(stale[i]);
         }
 
-        bool orderChanged = nextOrder.Count != _orderedTiles.Count;
+        int divider = -1;
+        if (_style == DockStyle.Notch)
+            (nextOrder, divider) = DockLook.RunningFirst(nextOrder, tile => tile.Item.Running);
+        bool orderChanged = divider != _dividerIndex || nextOrder.Count != _orderedTiles.Count;
+        _dividerIndex = divider;
         if (!orderChanged)
         {
             for (int i = 0; i < nextOrder.Count; i++)
@@ -590,7 +639,10 @@ public partial class DockWindow : Window
             _orderedTiles.AddRange(nextOrder);
             AppsPanel.Children.Clear();
             for (int i = 0; i < _orderedTiles.Count; i++)
+            {
+                if (i == divider) AppsPanel.Children.Add(_groupDivider);
                 AppsPanel.Children.Add(_orderedTiles[i].TileButton);
+            }
         }
 
         if (_previewTile != null && (!_previewTile.Item.Running ||
@@ -811,6 +863,47 @@ public partial class DockWindow : Window
         }
     }
 
+    bool RefreshChip(DockTileVisual tile)
+    {
+        string title = "";
+        var windows = _backend.Windows(tile.Item, _monitor);
+        if (windows.Count > 0)
+        {
+            var buffer = new System.Text.StringBuilder(512);
+            Win32.GetWindowText(windows[0], buffer, buffer.Capacity);
+            title = buffer.ToString().Trim();
+            if (string.Equals(title, tile.Item.Name, StringComparison.OrdinalIgnoreCase)) title = "";
+        }
+
+        var grid = (Grid)tile.TileButton.Content;
+        if (tile.Chip == null)
+        {
+            tile.Chip = new Border
+            {
+                Height = 44, CornerRadius = new CornerRadius(14),
+                Padding = new Thickness(6 + IconSize + 10, 0, 14, 0),
+                Child = new StackPanel
+                {
+                    MaxWidth = 170, VerticalAlignment = VerticalAlignment.Center,
+                    Children = { tile.NameText, tile.TitleText }
+                }
+            };
+            grid.Children.Insert(0, tile.Chip);
+        }
+        tile.Chip.Visibility = Visibility.Visible;
+        tile.Chip.Background = _settings.LightGlass ? LightHoverBrush : DarkHoverBrush;
+        tile.NameText.Foreground = Foreground;
+        tile.NameText.Text = tile.Item.Name;
+        tile.TitleText.Foreground = _settings.LightGlass ? LightMutedForeground : DarkMutedForeground;
+        tile.TitleText.Text = title;
+        tile.TitleText.Visibility = title.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        tile.Chip.Measure(new Size(double.PositiveInfinity, TileHeight));
+        double width = Math.Ceiling(tile.Chip.DesiredSize.Width);
+        if (width == grid.Width) return false;
+        tile.TileButton.Width = grid.Width = width;
+        return true;
+    }
+
     void ApplyTileVisualState(DockTileVisual visual)
     {
         bool light = _settings.LightGlass;
@@ -820,7 +913,21 @@ public partial class DockWindow : Window
         System.Windows.Automation.AutomationProperties.SetName(visual.TileButton, item.Name);
         visual.FallbackText.Foreground = light ? LightForeground : DarkForeground;
 
-        if (!item.Running)
+        bool notch = _style == DockStyle.Notch;
+        bool chip = notch && item.Running && item.Active;
+        bool small = notch && !item.Running;
+        var host = (Grid)visual.IconImage.Parent;
+        host.Width = host.Height = visual.IconImage.Width = visual.IconImage.Height = small ? 26 : IconSize;
+        host.HorizontalAlignment = chip ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+        host.Margin = new Thickness(chip ? 6 : 0, small ? 10 : 5, 0, 0);
+        if (chip) RefreshChip(visual);
+        else
+        {
+            if (visual.Chip != null) visual.Chip.Visibility = Visibility.Collapsed;
+            visual.TileButton.Width = ((Grid)visual.TileButton.Content).Width = small ? 34 : TileWidth;
+        }
+
+        if (!item.Running || chip)
         {
             visual.IndicatorPanel.Visibility = Visibility.Collapsed;
             return;
@@ -1083,17 +1190,17 @@ public partial class DockWindow : Window
 
     double ComputeTargetWidth()
     {
-        var measureSize = new Size(double.PositiveInfinity, DockGeometry.DockHeight);
+        var measureSize = new Size(double.PositiveInfinity, Metrics.Height);
         LeftGroupPanel.Measure(measureSize);
         RightGroupPanel.Measure(measureSize);
 
         double leftW = Math.Ceiling(LeftGroupPanel.DesiredSize.Width);
         double rightW = Math.Ceiling(RightGroupPanel.DesiredSize.Width);
-        double appsW = _orderedTiles.Count == 0
-            ? 0.0
-            : _orderedTiles.Count * TileWidth + (_orderedTiles.Count - 1) * TileGap;
+        double appsW = _dividerIndex < 0 ? 0 : _groupDivider.Width + TileGap;
+        foreach (var tile in _orderedTiles)
+            appsW += tile.TileButton.Width + tile.TileButton.Margin.Right;
 
-        double desired = DockHorizontalPadding * 2.0 + leftW + appsW + rightW;
+        double desired = Metrics.Padding * 2.0 + leftW + appsW + rightW;
         double maxW = DockGeometry.MaxDockWidthFor(GetCanvasWidth());
         double minW = Math.Min(DockGeometry.MinDockWidth, maxW);
         return Math.Clamp(desired, minW, maxW);
@@ -1104,6 +1211,7 @@ public partial class DockWindow : Window
         StopAnimation();
         _curWidth = _targetWidth = width;
         ApplyLayout(forceRegion: true);
+        if (_reveal != _revealTarget && IsEffectivelyVisible) StartAnimation();
     }
 
     void SetTargetWidth(double targetW)
@@ -1174,20 +1282,28 @@ public partial class DockWindow : Window
 
         double canvasW = GetCanvasWidth();
         double canvasH = GetCanvasHeight();
-        var layout = DockGeometry.ComputeLayout(canvasW, canvasH, _curWidth);
+        var layout = DockGeometry.ComputeLayout(canvasW, canvasH, _curWidth, Metrics);
         _dockBounds = new Rect(layout.DockX, layout.DockY, layout.DockWidth, layout.DockHeight);
 
         // Açılma: tutamak hem genişler hem uzar, cam koyulaşır, içerik sonradan belirir.
         double t = _reveal;
-        double shapeW = HandleWidth + (layout.DockWidth - HandleWidth) * t;
+        double shapeW = Metrics.HandleWidth + (layout.DockWidth - Metrics.HandleWidth) * t;
         double shapeH = HandleHeight + (layout.DockHeight - HandleHeight) * t;
         double shapeBottom = canvasH + (layout.DockY + layout.DockHeight - canvasH) * t;
         var shape = layout with
         {
             DockX = (canvasW - shapeW) / 2.0, DockY = shapeBottom - shapeH, DockWidth = shapeW, DockHeight = shapeH,
-            CornerRadius = Math.Min(DockGeometry.CornerRadius, Math.Min(shapeW, shapeH) / 2.0),
+            CornerRadius = layout.CornerRadius,
         };
-        var geo = DockGeometry.BuildGeometry(shape);
+        var geo = _style switch
+        {
+            DockStyle.Notch => DockGeometry.Notch(shape, outline: false),
+            // Grup kenar boşluğu karşı kapsülün iç payını ve aralığı da içerir.
+            DockStyle.Islands => DockGeometry.Islands(shape,
+                LeftGroupPanel.DesiredSize.Width - DockGeometry.IslandGap,
+                RightGroupPanel.DesiredSize.Width - DockGeometry.IslandGap, t),
+            _ => DockGeometry.BuildGeometry(shape),
+        };
         double glass = 0.78 + 0.22 * t;
         ShapeFill.Opacity = glass;
         ShapeRim.Opacity = glass;
@@ -1196,7 +1312,7 @@ public partial class DockWindow : Window
 
         ShapeFill.Data = geo;
         ShapeSheen.Data = geo;
-        ShapeRim.Data = geo;
+        ShapeRim.Data = _style == DockStyle.Notch ? DockGeometry.Notch(shape, outline: true) : geo;
         // 2 px çizgiyi şekle kırpmak tam 1 px iç kenar ışığı verir (pencere bölgesi tarafından kesilmez).
         ShapeRim.Clip = geo;
 
@@ -1207,12 +1323,11 @@ public partial class DockWindow : Window
         // Yanlardan kırp (genişlik animasyonu), üstten büyüyen simge taşabilsin.
         DockContainer.Clip = t >= 0.999
             ? new RectangleGeometry(new Rect(0, -HoverOverflow, layout.DockWidth, layout.DockHeight + HoverOverflow))
-            : new RectangleGeometry(new Rect(shape.DockX - layout.DockX, shape.DockY - layout.DockY, shapeW, shapeH),
-                shape.CornerRadius, shape.CornerRadius);
+            : new GeometryGroup { Children = { geo }, Transform = new TranslateTransform(-layout.DockX, -layout.DockY) };
         DockContainer.Opacity = Math.Clamp((t - 0.35) / 0.45, 0.0, 1.0);
         DockContainer.IsHitTestVisible = t >= 0.6;
 
-        UpdateRegion(force: forceRegion);
+        UpdateRegion(force: forceRegion || _style == DockStyle.Islands);
     }
 
     /// <summary>Pencere bölgesini üstüne gelinen simgenin üstüne doğru genişletir ki büyüyen simge dock'tan taşabilsin.</summary>
@@ -1223,6 +1338,8 @@ public partial class DockWindow : Window
         {
             var b = tile.TransformToAncestor(RootCanvas).TransformBounds(new Rect(tile.RenderSize));
             _hoverBand = new Rect(b.X - 10, b.Y - HoverOverflow, b.Width + 20, b.Height + HoverOverflow);
+            if (_style == DockStyle.Islands)
+                _hoverBand = Rect.Intersect(_hoverBand.Value, new Rect(0, 0, GetCanvasWidth(), _dockBounds.Top));
         }
         catch (InvalidOperationException) { _hoverBand = null; }
         UpdateRegion(force: true);

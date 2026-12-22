@@ -15,6 +15,8 @@ public sealed record AppSettings
     public bool TaskbarTint { get; set; }
     /// <summary>Altta GlassIsland dock'u göster; Windows görev çubuğu otomatik gizlenir.</summary>
     public bool Dock { get; set; }
+    /// <summary>Dock eski görünümünde kalsın: alttan biraz yukarıda yüzen yarı saydam cam.</summary>
+    public bool FloatingDock { get; set; }
     /// <summary>Dock açıkken ana ekrandaki Windows görev çubuğunu tamamen gizle.</summary>
     public bool ReplaceTaskbar { get; set; }
     /// <summary>Rahatsız etme: adada yeni olaylar kendiliğinden açılmaz, ses/parlaklık/pil çalışmaya devam eder.</summary>

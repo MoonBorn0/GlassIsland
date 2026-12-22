@@ -49,6 +49,7 @@ internal sealed class TrayIcon : IDisposable
             _settings.ReplaceTaskbar = v;
             if (v) _settings.Dock = true;
         }));
+        menu.Items.Add(Toggle("Dock'un eski görünümü (yüzen cam)", () => _settings.FloatingDock, v => _settings.FloatingDock = v));
         menu.Items.Add(Toggle("Windows ses kutusunu gizle", () => _settings.HideNativeOsd, v => _settings.HideNativeOsd = v));
         menu.Items.Add(Toggle("Pano geçmişi (yalnızca bellekte)", () => _settings.ClipboardHistory, v => _settings.ClipboardHistory = v));
         menu.Items.Add(Toggle("Yeni sürümü haber ver", () => _settings.CheckUpdates, v => _settings.CheckUpdates = v));

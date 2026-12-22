@@ -2,7 +2,11 @@ using System;
 using System.Windows;
 using System.Windows.Media;
 
+using GlassIsland.Core;
+
 namespace GlassIsland.App;
+
+internal readonly record struct DockMetrics(double Height, double Bottom, double Radius, double Padding, double HandleWidth);
 
 /// <summary>Altta ortada yüzen cam dock çubuğunun tek karelik yerleşim hesabı.</summary>
 internal readonly record struct DockGeometryLayout(
@@ -13,14 +17,22 @@ internal readonly record struct DockGeometryLayout(
     double CornerRadius);
 
 /// <summary>
-/// Yüzen dock çubuğunun yuvarlak dikdörtgen geometrisini ve ekran altı hizalamasını üretir.
+/// Dock çubuğunun geometrisini ve ekran altı hizalamasını üretir.
 /// </summary>
 internal static class DockGeometry
 {
     public const double WindowHeight = 140.0;
+    // DockBar pencere yerleşimi için bu sabitleri kullanır.
     public const double DockHeight = 56.0;
     public const double BottomMargin = 8.0;
-    public const double CornerRadius = 18.0;
+    public const double IslandGap = 10;
+
+    public static DockMetrics Metrics(DockStyle style) => style switch
+    {
+        DockStyle.Notch => new(58, 0, 24, 14, 160),
+        DockStyle.Islands => new(DockHeight, BottomMargin, 28, 10, 100),
+        _ => new(DockHeight, BottomMargin, 18, 10, 56),
+    };
     public const double MinDockWidth = 360.0;
     public const double ScreenHorizontalMargin = 80.0;
 
@@ -30,7 +42,7 @@ internal static class DockGeometry
         return Math.Min(available, Math.Max(2.0, canvasWidth));
     }
 
-    public static DockGeometryLayout ComputeLayout(double canvasWidth, double canvasHeight, double dockWidth)
+    public static DockGeometryLayout ComputeLayout(double canvasWidth, double canvasHeight, double dockWidth, DockMetrics metrics)
     {
         double safeCanvasW = Math.Max(2.0, canvasWidth);
         double safeCanvasH = Math.Max(2.0, canvasHeight);
@@ -38,15 +50,52 @@ internal static class DockGeometry
         double maxW = MaxDockWidthFor(safeCanvasW);
         double minW = Math.Min(MinDockWidth, maxW);
         double w = Math.Clamp(dockWidth, minW, maxW);
-        double h = Math.Min(DockHeight, safeCanvasH);
+        double h = Math.Min(metrics.Height, safeCanvasH);
         double x = (safeCanvasW - w) / 2.0;
-        double y = Math.Max(0.0, safeCanvasH - BottomMargin - h);
-        double r = Math.Min(CornerRadius, Math.Min(w, h) / 2.0);
+        double y = Math.Max(0.0, safeCanvasH - metrics.Bottom - h);
+        double r = Math.Min(metrics.Radius, Math.Min(w, h) / 2.0);
 
         return new DockGeometryLayout(x, y, w, h, r);
     }
 
-    public static PathGeometry BuildGeometry(in DockGeometryLayout layout)
+    public static PathGeometry Notch(DockGeometryLayout shape, bool outline)
+    {
+        var geo = NotchGeometry.Build(shape.DockX + shape.DockWidth / 2, shape.DockWidth,
+            shape.DockHeight, shape.CornerRadius, 14, outline).Clone();
+        geo.Transform = new MatrixTransform(1, 0, 0, -1, 0, shape.DockY + shape.DockHeight);
+        geo.Freeze();
+        return geo;
+    }
+
+    public static PathGeometry Islands(DockGeometryLayout shape, double left, double right, double reveal)
+    {
+        // Her kapsül kendi çizgisinden büyür. Dar ekranlarda aradaki boşlukları koru.
+        double gap = 8 + (IslandGap - 8) * reveal;
+        double available = Math.Max(0, shape.DockWidth - 2 * gap);
+        left = 14 + (left - 14) * reveal;
+        right = 14 + (right - 14) * reveal;
+        double scale = Math.Min(1, available / (left + right + 2));
+        left *= scale;
+        right *= scale;
+        var geo = new PathGeometry();
+        Add(shape.DockX, left);
+        Add(shape.DockX + left + gap, available - left - right);
+        Add(shape.DockX + shape.DockWidth - right, right);
+        geo.Freeze();
+        return geo;
+
+        void Add(double x, double width) =>
+            geo.Figures.Add(RoundedFigure(shape with { DockX = x, DockWidth = width }));
+    }
+
+    public static PathGeometry BuildGeometry(DockGeometryLayout layout)
+    {
+        var geo = new PathGeometry(new[] { RoundedFigure(layout) });
+        geo.Freeze();
+        return geo;
+    }
+
+    static PathFigure RoundedFigure(in DockGeometryLayout layout)
     {
         double x = layout.DockX;
         double y = layout.DockY;
@@ -72,9 +121,6 @@ internal static class DockGeometry
             segs.Add(new LineSegment(new Point(x, y + r), isStroked: true));
         segs.Add(new ArcSegment(new Point(x + r, y), sz, 0, isLargeArc: false, SweepDirection.Clockwise, isStroked: true));
 
-        var fig = new PathFigure(new Point(x + r, y), segs, closed: true) { IsFilled = true };
-        var geo = new PathGeometry(new[] { fig });
-        geo.Freeze();
-        return geo;
+        return new PathFigure(new Point(x + r, y), segs, closed: true) { IsFilled = true };
     }
 }
