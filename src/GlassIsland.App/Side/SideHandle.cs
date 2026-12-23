@@ -24,7 +24,7 @@ internal sealed class SideHandle : Window, IDisposable
     readonly FileShelf _shelf;
     readonly NoteList _notes;
     readonly CalendarService _calendar;
-    readonly Border _line;
+    readonly Border _line, _grip;
     readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
     SidePanel? _panel;
     bool _light, _english, _enabled;
@@ -43,15 +43,12 @@ internal sealed class SideHandle : Window, IDisposable
         Background = Brushes.Transparent;
         Width = Wide;
         Height = Tall;
-        var arrow = SideUi.Glyph("\uE76C", 11);
-        arrow.Foreground = new SolidColorBrush(Color.FromRgb(0x10, 0x1C, 0x33));
+        // Panelin camı ve çerçevesi; ortadaki çizgi koyu pencerelerin üstünde de kulbu belli eder.
+        _grip = new Border { Width = 3, Height = 40, CornerRadius = new CornerRadius(1.5), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         _line = new Border
         {
-            Width = Line, CornerRadius = new CornerRadius(0, 9, 9, 0), HorizontalAlignment = HorizontalAlignment.Left,
-            // Hem koyu hem açık pencerelerin üstünde seçilsin: mavi zemin, koyu ok ve çerçeve.
-            Background = new SolidColorBrush(Color.FromArgb(0xF0, 0x8F, 0xB8, 0xFF)),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0x90, 0x10, 0x1C, 0x33)), BorderThickness = new Thickness(0, 1, 1, 1),
-            Child = arrow,
+            Width = Line, CornerRadius = new CornerRadius(0, 10, 10, 0), HorizontalAlignment = HorizontalAlignment.Left,
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0xB0, 0x86, 0x93, 0xA9)), BorderThickness = new Thickness(0, 1, 1, 1), Child = _grip,
         };
         // Yalnızca görünen kulp fareyi yakalar; kalanı arkadaki pencereye geçer. Fare gelince alan genişler.
         var area = new Border { Width = Line, HorizontalAlignment = HorizontalAlignment.Left, Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)), Child = _line, Cursor = System.Windows.Input.Cursors.Hand };
@@ -85,6 +82,8 @@ internal sealed class SideHandle : Window, IDisposable
             _panel = null;
         }
         (_light, _english, _enabled) = (settings.LightGlass, Lang.English, settings.SidePanel);
+        _line.Background = _light ? Brushes.WhiteSmoke : new SolidColorBrush(Color.FromArgb(0xFA, 0x19, 0x1C, 0x24));
+        _grip.Background = new SolidColorBrush(_light ? Color.FromArgb(0xB0, 0, 0, 0) : Color.FromArgb(0xD8, 0xFF, 0xFF, 0xFF));
         var name = Lang.T("Kenar çubuğunu aç");
         AutomationProperties.SetName(this, name);
         Title = name;
