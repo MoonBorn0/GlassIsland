@@ -16,10 +16,10 @@ using Screen = System.Windows.Forms.Screen;
 
 namespace GlassIsland.App.Side;
 
-/// <summary>Ana ekranın sol kenarındaki ince kulp ve açtığı panel. Tıklanınca ya da içeri çekilince paneli açar.</summary>
+/// <summary>Ana ekranın sol kenarındaki kulp ve açtığı panel. Tıklanınca ya da içeri çekilince paneli açar.</summary>
 internal sealed class SideHandle : Window, IDisposable
 {
-    const double Wide = 16, Tall = 104, Line = 4;
+    const double Wide = 26, Tall = 124, Line = 14;
     readonly SideStore _store = new(SideStore.DefaultPath);
     readonly FileShelf _shelf;
     readonly NoteList _notes;
@@ -43,17 +43,21 @@ internal sealed class SideHandle : Window, IDisposable
         Background = Brushes.Transparent;
         Width = Wide;
         Height = Tall;
+        var arrow = SideUi.Glyph("\uE76C", 11);
+        arrow.Foreground = new SolidColorBrush(Color.FromRgb(0x10, 0x1C, 0x33));
         _line = new Border
         {
-            Width = Line, CornerRadius = new CornerRadius(0, 3, 3, 0), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 8),
-            Background = new SolidColorBrush(Color.FromArgb(0xB0, 0xC8, 0xCE, 0xDA)),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0x60, 0, 0, 0)), BorderThickness = new Thickness(0, 1, 1, 1),
+            Width = Line, CornerRadius = new CornerRadius(0, 9, 9, 0), HorizontalAlignment = HorizontalAlignment.Left,
+            // Hem koyu hem açık pencerelerin üstünde seçilsin: mavi zemin, koyu ok ve çerçeve.
+            Background = new SolidColorBrush(Color.FromArgb(0xF0, 0x8F, 0xB8, 0xFF)),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0x90, 0x10, 0x1C, 0x33)), BorderThickness = new Thickness(0, 1, 1, 1),
+            Child = arrow,
         };
-        // Yalnızca ince şerit fareyi yakalar; kalanı arkadaki pencereye geçer. Fare gelince alan genişler.
-        var area = new Border { Width = Line + 2, HorizontalAlignment = HorizontalAlignment.Left, Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)), Child = _line, Cursor = System.Windows.Input.Cursors.Hand };
+        // Yalnızca görünen kulp fareyi yakalar; kalanı arkadaki pencereye geçer. Fare gelince alan genişler.
+        var area = new Border { Width = Line, HorizontalAlignment = HorizontalAlignment.Left, Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)), Child = _line, Cursor = System.Windows.Input.Cursors.Hand };
         Content = area;
-        area.MouseEnter += (_, _) => { area.Width = Wide; _line.Width = 8; };
-        area.MouseLeave += (_, _) => { area.Width = Line + 2; _line.Width = Line; };
+        area.MouseEnter += (_, _) => { area.Width = Wide; _line.Width = 22; };
+        area.MouseLeave += (_, _) => { area.Width = Line; _line.Width = Line; };
         area.MouseLeftButtonDown += (_, e) => { _pressed = e.GetPosition(this).X; area.CaptureMouse(); };
         area.MouseMove += (_, e) => { if (_pressed is { } from && e.GetPosition(this).X - from > 8) { area.ReleaseMouseCapture(); OpenPanel(); } };
         area.LostMouseCapture += (_, _) => _pressed = null;

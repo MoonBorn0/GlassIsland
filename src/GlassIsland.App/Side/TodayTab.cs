@@ -15,7 +15,7 @@ using UserControl = System.Windows.Controls.UserControl;
 
 namespace GlassIsland.App.Side;
 
-/// <summary>Kenar çubuğunun Bugün sekmesi: sıradaki ders, sınavlar, takvim, notlar ve ders programı.</summary>
+/// <summary>Kenar çubuğunun Bugün sekmesi: sıradaki ders, sınavlar, yapışkan notlar, takvim, notlar ve ders programı.</summary>
 internal sealed class TodayTab : UserControl, ISideTab
 {
     static readonly SolidColorBrush WarningDark = Freeze(Color.FromRgb(0xFF, 0xB5, 0x47));
@@ -36,6 +36,8 @@ internal sealed class TodayTab : UserControl, ISideTab
     readonly StackPanel _addSection = new(), _nextSection = new(), _examsSection = new(),
         _calendarSection = new(), _notesSection = new(), _notesList = new(), _lessonsSection = new();
 
+    readonly StickySection _sticky;
+
     readonly StackPanel _narrowStack = new(), _wideLeft = new(), _wideRight = new();
     readonly ScrollViewer _narrowScroll;
     readonly Grid _wideGrid = new();
@@ -51,6 +53,7 @@ internal sealed class TodayTab : UserControl, ISideTab
     public TodayTab(SideContext context)
     {
         _context = context;
+        _sticky = new StickySection(context);
 
         _addInput = SideUi.Input(Lang.T("Ders ya da sınav ekle"), SubmitAdd, out _addBox);
         _addInput.Margin = new Thickness(0, 0, 0, 2);
@@ -94,6 +97,7 @@ internal sealed class TodayTab : UserControl, ISideTab
     public void Shown()
     {
         _shown = true;
+        _sticky.Start();
         _timer.Start();
         var now = DateTime.Now;
         if (_lastDay != now.Date)
@@ -110,6 +114,7 @@ internal sealed class TodayTab : UserControl, ISideTab
     public void Hidden()
     {
         _shown = false;
+        _sticky.Stop();
         _timer.Stop();
     }
 
@@ -119,22 +124,22 @@ internal sealed class TodayTab : UserControl, ISideTab
         _layoutSet = true;
         _wide = wide;
         var focused = _addBox.IsKeyboardFocused ? _addBox : _noteBox.IsKeyboardFocused ? _noteBox : null;
-        Detach(_addSection, _nextSection, _examsSection, _calendarSection, _notesSection, _lessonsSection);
+        Detach(_addSection, _nextSection, _examsSection, _sticky, _calendarSection, _notesSection, _lessonsSection);
         if (wide)
         {
             Add(_wideLeft, _addSection, _nextSection, _examsSection, _lessonsSection);
-            Add(_wideRight, _calendarSection, _notesSection);
+            Add(_wideRight, _sticky, _calendarSection, _notesSection);
             Content = _wideGrid;
         }
         else
         {
-            Add(_narrowStack, _addSection, _nextSection, _examsSection, _calendarSection, _notesSection, _lessonsSection);
+            Add(_narrowStack, _addSection, _nextSection, _examsSection, _sticky, _calendarSection, _notesSection, _lessonsSection);
             Content = _narrowScroll;
         }
         focused?.Focus();
     }
 
-    public bool Back() => false;
+    public bool Back() => _sticky.Back();
 
     void OnStoreChanged()
     {

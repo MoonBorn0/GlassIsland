@@ -42,7 +42,7 @@ internal partial class SidePanel : Window
             // Uygulamanın açık mavisi beyazda okunmuyor.
             Resources["AccentBrush"] = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x1F, 0x5F, 0xC4));
         }
-        _context = new SideContext(store, shelf, notes, calendar, Leave, PickFolder);
+        _context = new SideContext(store, shelf, notes, calendar, Leave, PickFolder, PickFile);
         AddTab("projects", Lang.T("Projeler"), c => new ProjectsTab(c));
         AddTab("files", Lang.T("Dosyalar"), c => new FilesTab(c));
         AddTab("today", Lang.T("Bugün"), c => new TodayTab(c));
@@ -151,12 +151,20 @@ internal partial class SidePanel : Window
 
     string? PickFolder(string title)
     {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = title };
+        return Pick(dialog) ? dialog.FolderName : null;
+    }
+
+    string? PickFile(string title, string filter)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = title, Filter = filter };
+        return Pick(dialog) ? dialog.FileName : null;
+    }
+
+    bool Pick(Microsoft.Win32.CommonDialog dialog)
+    {
         _hold = true;
-        try
-        {
-            var dialog = new Microsoft.Win32.OpenFolderDialog { Title = title };
-            return dialog.ShowDialog(this) == true ? dialog.FolderName : null;
-        }
+        try { return dialog.ShowDialog(this) == true; }
         finally
         {
             _hold = false;

@@ -19,12 +19,14 @@ public sealed class SideStoreTests : IDisposable
             d.ProjectRoots.Add(@"C:\Projeler");
             d.Lessons.Add(new("Fizik", DayOfWeek.Monday, new(9, 0), new(10, 30), "B204"));
             d.Exams.Add(new("Fizik", new(2027, 1, 12, 14, 0, 0), true));
+            d.StickyNotes.Add(@"C:\Notlar\isler.md");
             d.Tab = "files";
             d.Wide = true;
         });
         var again = new SideStore(FilePath).Data;
         Assert.Equal(1, changed);
         Assert.Equal([@"C:\Projeler"], again.ProjectRoots);
+        Assert.Equal([@"C:\Notlar\isler.md"], again.StickyNotes);
         Assert.Equal(store.Data.Lessons, again.Lessons);
         Assert.Equal(store.Data.Exams, again.Exams);
         Assert.Equal("files", again.Tab);

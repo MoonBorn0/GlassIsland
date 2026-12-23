@@ -13,6 +13,8 @@ public sealed record SideData
 {
     public List<string> ProjectRoots { get; init; } = new();
     public List<string> FavoriteFolders { get; init; } = new();
+    /// <summary>Yapışkan not olarak gösterilen .md dosyaları.</summary>
+    public List<string> StickyNotes { get; init; } = new();
     public List<Lesson> Lessons { get; init; } = new();
     public List<Exam> Exams { get; init; } = new();
     /// <summary>Son açık sekme.</summary>
@@ -41,7 +43,7 @@ public sealed class SideStore
             Data = new SideData
             {
                 ProjectRoots = Clean(saved.ProjectRoots), FavoriteFolders = Clean(saved.FavoriteFolders),
-                Lessons = Clean(saved.Lessons), Exams = Clean(saved.Exams), Tab = saved.Tab ?? "", Wide = saved.Wide,
+                Lessons = Clean(saved.Lessons), Exams = Clean(saved.Exams), StickyNotes = Clean(saved.StickyNotes), Tab = saved.Tab ?? "", Wide = saved.Wide,
             };
             Data.Lessons.RemoveAll(l => string.IsNullOrWhiteSpace(l.Name));
             Data.Exams.RemoveAll(e => string.IsNullOrWhiteSpace(e.Name));

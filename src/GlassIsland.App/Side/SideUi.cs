@@ -31,8 +31,9 @@ internal interface ISideTab
 /// <summary>Sekmelerin ihtiyaç duyduğu ortak şeyler.</summary>
 /// <param name="Close">Paneli kapatır (bir uygulama ya da klasör açılınca çağrılır).</param>
 /// <param name="PickFolder">Klasör seçme penceresi (başlık verilir); açıkken panel kapanmaz. Vazgeçilirse null.</param>
+/// <param name="PickFile">Aynısı dosya için (başlık, "Ad|*.uzantı").</param>
 internal sealed record SideContext(SideStore Store, FileShelf Shelf, NoteList Notes, CalendarService Calendar,
-    Action Close, Func<string, string?> PickFolder);
+    Action Close, Func<string, string?> PickFolder, Func<string, string, string?> PickFile);
 
 /// <summary>Sekmelerin ortak görünümü. Yazı rengi pencereden miras alınır, zeminler yarı saydam gridir: koyu ve açık camda çalışır.</summary>
 internal static class SideUi
