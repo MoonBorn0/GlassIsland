@@ -39,6 +39,8 @@ internal partial class SidePanel : Window
         {
             Card.Background = Brushes.WhiteSmoke;
             Foreground = Brushes.Black;
+            // Uygulamanın açık mavisi beyazda okunmuyor.
+            Resources["AccentBrush"] = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x1F, 0x5F, 0xC4));
         }
         _context = new SideContext(store, shelf, notes, calendar, Leave, PickFolder);
         AddTab("projects", Lang.T("Projeler"), c => new ProjectsTab(c));
