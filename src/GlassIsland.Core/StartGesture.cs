@@ -6,16 +6,19 @@ public sealed class StartGesture
     int _candidate;
     bool _chord;
 
-    public bool Update(int key, bool down, bool modifierHeld = false)
+    /// <param name="repeat">Tuş zaten basılıydı: basılı tutarken gelen yineleme.</param>
+    public bool Update(int key, bool down, bool modifierHeld = false, bool repeat = false)
     {
         if (key is not (0x5B or 0x5C))
         {
-            if (_candidate != 0) _chord = true;
+            // Yalnızca basış: hızlı yazarken önceki harfin bırakılması birleşim değildir.
+            if (down && _candidate != 0) _chord = true;
             return false;
         }
         if (down)
         {
-            if (_candidate == 0)
+            // Bırakılışı görülmemiş eski basış (Win+L, yönetici penceresi) yenisini yutmasın.
+            if (_candidate == 0 || (key == _candidate && !repeat))
             {
                 _candidate = key;
                 _chord = modifierHeld;
