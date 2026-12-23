@@ -737,8 +737,9 @@ internal partial class SettingsWindow : Window
     void BuildAi()
     {
         ButtonRow(Lang.T("Claude Code kancaları"),
-            Lang.T("İzin isteklerini ve oturum durumunu adada gösterir."),
-            () => HookSetup.ClaudeInstalled(_settings.HookKey) ? Lang.T("Kaldır") : Lang.T("Kur"),
+            Lang.T("İzin isteklerini, soruları ve oturum durumunu adada gösterir."),
+            () => HookSetup.ClaudeInstalled(_settings.HookKey) ? Lang.T("Kaldır")
+                : HookSetup.ClaudeNeedsUpdate(_settings.HookKey) ? Lang.T("Güncelle") : Lang.T("Kur"),
             () =>
             {
                 bool installed = HookSetup.ClaudeInstalled(_settings.HookKey);

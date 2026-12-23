@@ -20,7 +20,7 @@ namespace GlassIsland.App;
 public partial class IslandWindow : Window
 {
     // XAML'deki ölçüler; pencere bunun _size katıdır.
-    const double BaseWidth = 500, BaseHeight = 200;
+    const double BaseWidth = 500, BaseHeight = 344;
     const double MaxEar = 10;
 
     static readonly SolidColorBrush DoneBrush = Frozen(Color.FromRgb(0x6E, 0xE7, 0x9C));
@@ -107,7 +107,7 @@ public partial class IslandWindow : Window
 
         _panels = new FrameworkElement[]
         {
-            IdlePanel, MediaCompact, PagesPanel, AiPanel, LevelPanel, BatteryPanel, LimitAlertPanel, PermissionPage, TimerPanel, ReminderPanel, NoticePanel, DevicePanel, UpdatePanel, DownloadPanel
+            IdlePanel, MediaCompact, PagesPanel, AiPanel, LevelPanel, BatteryPanel, LimitAlertPanel, PermissionPage, QuestionPage, TimerPanel, ReminderPanel, NoticePanel, DevicePanel, UpdatePanel, DownloadPanel
         };
 
         var (initW, initH) = IslandLayout.SizeFor(_view, false, false);
@@ -135,7 +135,9 @@ public partial class IslandWindow : Window
         AiPage.Activated += status => AiActivated?.Invoke(status);
 
         PermissionPage.Answered += (ticket, answer) => Machine.Permissions.Answer(ticket, answer, DateTime.UtcNow);
+        QuestionPage.Answered += (ticket, choices) => Machine.Permissions.Answer(ticket, choices, DateTime.UtcNow);
         PermissionPage.TerminalRequested += AnswerInTerminal;
+        QuestionPage.TerminalRequested += AnswerInTerminal;
         SessionPage.Activated += session => SessionActivated?.Invoke(session);
 
         ShelfPage.Shelf = Shelf;
@@ -618,9 +620,10 @@ public partial class IslandWindow : Window
             case IslandViewKind.Permission:
                 Machine.Permissions.MarkShown(v.Permission!, now);
                 bool canAnswer = Machine.Permissions.CanAnswer(v.Permission!, now);
-                PermissionPage.Update(v.Permission!, Machine.Permissions.Count, canAnswer);
+                if (v.Permission!.Request.Questions != null) QuestionPage.Update(v.Permission, Machine.Permissions.Count, canAnswer);
+                else PermissionPage.Update(v.Permission, Machine.Permissions.Count, canAnswer);
                 mainAccent = RimAccent.Orange;
-                panel = PermissionPage;
+                panel = v.Permission.Request.Questions != null ? QuestionPage : PermissionPage;
                 break;
 
             case IslandViewKind.LimitAlert:

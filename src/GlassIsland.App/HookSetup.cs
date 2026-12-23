@@ -12,6 +12,8 @@ internal static class HookSetup
     internal static bool ClaudeInstalled(string key) => Installed(() => ClaudeHookInstaller.IsInstalled(ReadSettings(ClaudeSettings), key));
     internal static bool CodexInstalled(string key) => Installed(() => ClaudeHookInstaller.IsCodexInstalled(ReadSettings(CodexHooks), key));
 
+    internal static bool ClaudeNeedsUpdate(string key) => Installed(() => ClaudeHookInstaller.NeedsUpdate(ReadSettings(ClaudeSettings), key));
+
     static bool Installed(Func<bool> read)
     {
         try { return read(); }
@@ -35,7 +37,7 @@ internal static class HookSetup
             : ClaudeHookInstaller.Install(json, key, out keptForeignStatusLine), () =>
         {
             var message = remove ? Lang.T("Claude Code kancaları kaldırıldı.")
-                : Lang.T("Claude Code kancaları kuruldu. İzin istekleri artık adada da görünür. Açık Claude Code oturumlarını yeniden başlatın.");
+                : Lang.T("Claude Code kancaları kuruldu. İzin istekleri ve sorular artık adada da görünür. Açık Claude Code oturumlarını yeniden başlatın.");
             if (keptForeignStatusLine)
                 message += "\n" + Lang.T("Claude limitlerini göstermek için GlassIsland durum satırı gerekir. Mevcut durum satırınız değiştirilmedi.");
             return message;

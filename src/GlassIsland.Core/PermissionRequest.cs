@@ -10,15 +10,17 @@ public enum PermissionAnswer { None, Allow, Deny }
 
 /// <summary>Claude Code ya da Codex'in PermissionRequest kancasından gelen izin isteği.</summary>
 /// <param name="Text">Adada gösterilen metin: aracın çalıştıracağı her şey, kısaltılmadan.</param>
+/// <param name="Questions">Claude'un çoktan seçmeli soruları; izin isteğinde null.</param>
 /// <param name="Input">tool_input'un ham hali; aynı işin bittiğini PostToolUse kancasından tanımak için.</param>
 public sealed record PermissionRequest(string Source, string SessionId, string? AgentId, string Tool,
-    string Text, string? Folder, string? TranscriptPath, string Input)
+    string Text, string? Folder, string? TranscriptPath, string Input,
+    IReadOnlyList<UserQuestion>? Questions = null)
 {
     /// <summary>Bundan uzun istekler adada okunamaz; terminale bırakılır.</summary>
     public const int MaxText = 20_000;
 
-    /// <summary>Yanıtı evet/hayır olmayan araçlar: soru ve plan onayı terminalde yanıtlanır.</summary>
-    static readonly string[] Interactive = ["AskUserQuestion", "ExitPlanMode"];
+    /// <summary>Yanıtı evet/hayır olmayan araçlar. Soru kendi kartıyla gelir, plan onayı terminalde kalır.</summary>
+    public const string QuestionTool = "AskUserQuestion", PlanTool = "ExitPlanMode";
 
     /// <summary>Yalnızca açıklama ya da süre taşıyan alanlar; ne çalışacağını değiştirmez.</summary>
     static readonly string[] Harmless = ["description", "timeout"];
@@ -36,13 +38,15 @@ public sealed record PermissionRequest(string Source, string SessionId, string? 
             if (Read("hook_event_name") != "PermissionRequest") return false;
             var session = Read("session_id");
             var tool = Read("tool_name");
-            if (string.IsNullOrWhiteSpace(session) || string.IsNullOrWhiteSpace(tool) || Interactive.Contains(tool)) return false;
+            if (string.IsNullOrWhiteSpace(session) || string.IsNullOrWhiteSpace(tool) || tool == PlanTool) return false;
             if (!root.TryGetProperty("tool_input", out var input) || input.ValueKind != JsonValueKind.Object) return false;
-            var text = Visible(Describe(input));
+            IReadOnlyList<UserQuestion>? questions = null;
+            if (tool == QuestionTool && (source != "Claude" || (questions = UserQuestion.Read(input)) == null)) return false;
+            var text = questions != null ? string.Join("\n", questions.Select(q => q.Text)) : Visible(Describe(input));
             if (text.Length is 0 or > MaxText) return false;
             var folder = Read("cwd")?.TrimEnd('/', '\\').Split('/', '\\').LastOrDefault();
             request = new(source, session, Read("agent_id"), Visible(tool), text,
-                string.IsNullOrWhiteSpace(folder) ? null : Visible(folder), Read("transcript_path"), input.GetRawText());
+                string.IsNullOrWhiteSpace(folder) ? null : Visible(folder), Read("transcript_path"), input.GetRawText(), questions);
             return true;
         }
         catch (JsonException) { return false; }
@@ -77,6 +81,11 @@ public sealed record PermissionRequest(string Source, string SessionId, string? 
         }
         return text.ToString();
     }
+
+    /// <summary>Biten karta göre kancanın yanıtı.</summary>
+    public static string Reply(PermissionTicket ticket, PermissionAnswer answer) =>
+        ticket.Request.Questions == null ? Reply(answer)
+        : answer == PermissionAnswer.Allow && ticket.Choices is { } choices ? UserQuestion.Reply(ticket.Request, choices) : "";
 
     /// <summary>Kancanın yanıtı. Boş metin "karar yok" demektir; araç normal sorusunu gösterir.</summary>
     public static string Reply(PermissionAnswer answer) => answer switch
