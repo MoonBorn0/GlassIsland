@@ -5,7 +5,7 @@ namespace GlassIsland.Core;
 
 public record ClaudeHook(string SessionId, string Event, string? TranscriptPath = null,
     string? NotificationType = null, string? Message = null,
-    string? AgentId = null, string? Tool = null, string? Input = null)
+    string? AgentId = null, string? Tool = null, string? Input = null, string? LastMessage = null)
 {
     public static bool TryParse(string json, [NotNullWhen(true)] out ClaudeHook? hook)
     {
@@ -21,7 +21,8 @@ public record ClaudeHook(string SessionId, string Event, string? TranscriptPath 
             var name = Read("hook_event_name");
             if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(name)) return false;
             hook = new(id, name, Read("transcript_path"), Read("notification_type"), Read("message"),
-                Read("agent_id"), Read("tool_name"), root.TryGetProperty("tool_input", out var input) ? input.GetRawText() : null);
+                Read("agent_id"), Read("tool_name"), root.TryGetProperty("tool_input", out var input) ? input.GetRawText() : null,
+                Read("last_assistant_message"));
             return true;
         }
         catch (JsonException) { return false; }
@@ -58,6 +59,7 @@ public sealed class ClaudeHookTracker
     readonly Dictionary<string, (DateTime Since, string? Path)> _waiting = new();
     readonly Dictionary<string, DateTime> _stopped = new();
     readonly Dictionary<string, long> _windows = new();
+    readonly Dictionary<string, string> _messages = new();
     long _lastWindow;
 
     public long FocusWindow => _waiting.OrderByDescending(w => w.Value.Since)
@@ -79,6 +81,7 @@ public sealed class ClaudeHookTracker
             case "UserPromptSubmit":
                 if (window != 0) _lastWindow = _windows[id] = window;
                 _stopped.Remove(id);
+                _messages.Remove(id);
                 break;
             case "PreToolUse":
             case "PostToolUse":
@@ -86,9 +89,11 @@ public sealed class ClaudeHookTracker
                 break;
             case "Stop":
                 _stopped[id] = now;
+                if (hook.LastMessage != null) _messages[id] = hook.LastMessage;
                 break;
             case "SessionEnd":
                 _windows.Remove(id);
+                _messages.Remove(id);
                 break;
             case "SubagentStop":
                 break;
@@ -102,6 +107,9 @@ public sealed class ClaudeHookTracker
 
     /// <summary>Oturumun son istem yazılan penceresi; bilinmiyorsa 0.</summary>
     public long WindowOf(string id) => _windows.GetValueOrDefault(id);
+
+    /// <summary>Stop kancasının verdiği son mesaj; yeni istem yazılınca silinir.</summary>
+    public string? MessageOf(string id) => _messages.GetValueOrDefault(id);
 
     public bool IsStopped(string id) => _stopped.ContainsKey(id);
 

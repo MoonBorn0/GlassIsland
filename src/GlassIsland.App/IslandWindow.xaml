@@ -85,6 +85,7 @@
                         <TextBlock x:Name="PanelDate" FontSize="12" Opacity="0.7" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         <!-- Yapay zekâ sayfasında tarihin yerine: kalan limit ya da dönemin token ve maliyeti -->
                         <StackPanel x:Name="PeriodTabs" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                            <Button Style="{StaticResource GlyphButton}" FontFamily="Segoe UI" FontSize="11.5" Height="22" Width="66" Content="{local:T 'Oturumlar'}" Click="PeriodTab_Click"/>
                             <Button Style="{StaticResource GlyphButton}" FontFamily="Segoe UI" FontSize="11.5" Height="22" Width="44" Content="{local:T 'Limit'}" Click="PeriodTab_Click"/>
                             <Button Style="{StaticResource GlyphButton}" FontFamily="Segoe UI" FontSize="11.5" Height="22" Width="50" Content="{local:T 'Bugün'}" Click="PeriodTab_Click"/>
                             <Button Style="{StaticResource GlyphButton}" FontFamily="Segoe UI" FontSize="11.5" Height="22" Width="48" Content="{local:T '7 gün'}" Click="PeriodTab_Click"/>
@@ -98,6 +99,7 @@
                         <notch:ControlPage x:Name="ControlPage" Visibility="Collapsed"/>
                         <notch:SoundPage x:Name="SoundPage" Visibility="Collapsed"/>
                         <notch:AiPage x:Name="AiPage" Visibility="Collapsed"/>
+                        <notch:SessionList x:Name="SessionPage" Visibility="Collapsed"/>
                         <notch:ShelfPage x:Name="ShelfPage" Visibility="Collapsed"/>
                         <notch:ClipboardPage x:Name="ClipboardPage" Visibility="Collapsed"/>
                         <notch:NotesPage x:Name="NotesPage" Visibility="Collapsed"/>

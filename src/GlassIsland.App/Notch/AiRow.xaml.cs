@@ -26,13 +26,7 @@ internal partial class AiRow : UserControl
         Cursor = status != null ? Cursors.Hand : null;
         Ring.UpdateRemainingWithIcon(Source, limits?.Primary?.RemainingPercent, lightGlass);
         Dot.Visibility = status != null ? Visibility.Visible : Visibility.Collapsed;
-        Dot.Fill = status?.State switch
-        {
-            AiState.Running => RunningBrush,
-            AiState.Waiting => WaitingBrush,
-            AiState.Done => DoneBrush,
-            _ => ErrorBrush,
-        };
+        if (status != null) Dot.Fill = BrushFor(status.State);
         StatusText.Text = status == null ? Lang.T("Boşta") : !string.IsNullOrWhiteSpace(status.Text) ? status.Text : status.State switch
         {
             AiState.Running => Lang.T("Çalışıyor"),
@@ -43,6 +37,14 @@ internal partial class AiRow : UserControl
         Show(limits?.FiveHour, Lang.T("5 sa"), FiveText, FiveLeft, now);
         Show(limits?.Week, Lang.T("Hafta"), WeekText, WeekLeft, now);
     }
+
+    internal static SolidColorBrush BrushFor(AiState state) => state switch
+    {
+        AiState.Running => RunningBrush,
+        AiState.Waiting => WaitingBrush,
+        AiState.Done => DoneBrush,
+        _ => ErrorBrush,
+    };
 
     /// <summary>Limitlerin yerine dönemin token sayısını ve fiyatı biliniyorsa tahmini API maliyetini gösterir.</summary>
     public void ShowUsage(PeriodUsage usage)

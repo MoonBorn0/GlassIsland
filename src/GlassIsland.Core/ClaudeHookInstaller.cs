@@ -98,6 +98,11 @@ public static class ClaudeHookInstaller
             && HasPermission(hooks, ClaudePermission(key));
     }
 
+    /// <summary>Kancaların bir kısmı var ama eksik ya da eski: güncellenmesi gerekir.</summary>
+    public static bool NeedsUpdate(string? json, string key) => !IsInstalled(json, key)
+        && Parse(json)["hooks"] is JsonObject hooks && (Events.Any(name => hooks[name] is JsonArray groups && ContainsHook(groups))
+            || hooks[PermissionEvent] is JsonArray asks && asks.OfType<JsonObject>().Any(g => g["hooks"] is JsonArray list && list.Any(h => OursPermission(h, ClaudePermissionUrl))));
+
     public static string Install(string? json, string key) => Install(json, key, out _);
 
     public static string Install(string? json, string key, out bool keptForeignStatusLine)

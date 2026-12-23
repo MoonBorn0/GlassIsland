@@ -64,6 +64,9 @@ public partial class IslandWindow : Window
     /// <summary>Kullanıcı izin isteğini terminalde yanıtlamak istedi.</summary>
     public event Action<PermissionRequest>? PermissionTerminalRequested;
 
+    /// <summary>Kullanıcı oturum listesinde bir oturumun penceresini istedi.</summary>
+    public event Action<AiSession>? SessionActivated;
+
     internal FileShelf Shelf { get; } = new(FileShelf.DefaultPath);
     internal ClipboardHistory Clipboard { get; } = new();
     internal NoteList Notes { get; } = new(NoteList.DefaultPath);
@@ -132,11 +135,8 @@ public partial class IslandWindow : Window
         AiPage.Activated += status => AiActivated?.Invoke(status);
 
         PermissionPage.Answered += (ticket, answer) => Machine.Permissions.Answer(ticket, answer, DateTime.UtcNow);
-        PermissionPage.TerminalRequested += ticket =>
-        {
-            Machine.Permissions.Dismiss(ticket);
-            PermissionTerminalRequested?.Invoke(ticket.Request);
-        };
+        PermissionPage.TerminalRequested += AnswerInTerminal;
+        SessionPage.Activated += session => SessionActivated?.Invoke(session);
 
         ShelfPage.Shelf = Shelf;
         Closed += (_, _) => ShelfPage.StopReceiving();
@@ -157,6 +157,12 @@ public partial class IslandWindow : Window
 
         _leaveCheck.Tick += (_, _) => CheckLeave();
         _tick = new DispatcherTimer(TimeSpan.FromMilliseconds(200), DispatcherPriority.Background, (_, _) => OnTick(), Dispatcher);
+    }
+
+    void AnswerInTerminal(PermissionTicket ticket)
+    {
+        Machine.Permissions.Dismiss(ticket);
+        PermissionTerminalRequested?.Invoke(ticket.Request);
     }
 
     static SolidColorBrush Frozen(Color c)
@@ -283,6 +289,9 @@ public partial class IslandWindow : Window
         if (open && !_panelOpen)
         {
             ExpandTabs(false, animate: false);
+            SessionPage.ShowList();
+            // Claude bekliyor ya da yeni bitirdiyse asıl merak edilen oturumlardır.
+            if (v.Ai is { State: not AiState.Running }) _aiSessions = true;
             SetPage(IslandLayout.PageFor(v.Kind, _page), 0);
         }
         // İçeri çekilmiş görünüm: fare üstünde değilse yalnızca pil ve saat görünür.
@@ -330,12 +339,13 @@ public partial class IslandWindow : Window
         NotesPage.Visibility = page == IslandPage.Notes ? Visibility.Visible : Visibility.Collapsed;
         CalendarPage.Visibility = page == IslandPage.Calendar ? Visibility.Visible : Visibility.Collapsed;
         WorldPage.Visibility = page == IslandPage.World ? Visibility.Visible : Visibility.Collapsed;
-        AiPage.Visibility = page == IslandPage.Ai ? Visibility.Visible : Visibility.Collapsed;
+        AiPage.Visibility = page == IslandPage.Ai && !_aiSessions ? Visibility.Visible : Visibility.Collapsed;
+        SessionPage.Visibility = page == IslandPage.Ai && _aiSessions ? Visibility.Visible : Visibility.Collapsed;
         ShelfPage.Visibility = page == IslandPage.Shelf ? Visibility.Visible : Visibility.Collapsed;
         ClipboardPage.Visibility = page == IslandPage.Clipboard ? Visibility.Visible : Visibility.Collapsed;
         TimerPage.Visibility = page == IslandPage.Timer ? Visibility.Visible : Visibility.Collapsed;
         PageTitle.Text = PageTitles[(int)page];
-        PeriodTabs.Visibility = AiPage.Visibility;
+        PeriodTabs.Visibility = page == IslandPage.Ai ? Visibility.Visible : Visibility.Collapsed;
         PanelDate.Visibility = page == IslandPage.Ai ? Visibility.Collapsed : Visibility.Visible;
         MarkTabs();
         if (direction == 0) return;
@@ -360,6 +370,8 @@ public partial class IslandWindow : Window
 
     /// <summary>Yapay zekâ sayfasında gösterilen dönem; null ise kalan limitler.</summary>
     UsagePeriod? _aiPeriod;
+    /// <summary>Yapay zekâ sayfasında limitlerin yerine oturum listesi açık.</summary>
+    bool _aiSessions;
 
     bool _tabsExpanded;
 
@@ -389,7 +401,10 @@ public partial class IslandWindow : Window
     void PeriodTab_Click(object sender, RoutedEventArgs e)
     {
         int index = PeriodTabs.Children.IndexOf((UIElement)sender);
-        _aiPeriod = index == 0 ? null : (UsagePeriod)(index - 1);
+        _aiSessions = index == 0;
+        if (!_aiSessions) _aiPeriod = index == 1 ? null : (UsagePeriod)(index - 2);
+        SessionPage.ShowList();
+        SetPage(IslandPage.Ai, 0);
         Refresh();
     }
 
@@ -415,8 +430,9 @@ public partial class IslandWindow : Window
         PanelClock.Text = local.ToString("HH:mm");
         PanelDate.Text = local.ToString(Lang.English ? "dddd d MMMM" : "d MMMM dddd", Lang.Culture);
         MediaPage.Update(Machine.Media);
-        int selected = _aiPeriod is { } p ? (int)p + 1 : 0;
+        int selected = _aiSessions ? 0 : _aiPeriod is { } p ? (int)p + 2 : 1;
         for (int i = 0; i < PeriodTabs.Children.Count; i++) PeriodTabs.Children[i].Opacity = i == selected ? 1 : 0.45;
+        if (_page == IslandPage.Ai && _aiSessions) SessionPage.Update(Machine.Sessions.List(), now);
         AiPage.Update(Machine.AiStatuses(now), v.Limits ?? Array.Empty<SourceLimits>(), v.Usage ?? Array.Empty<SourceUsage>(),
             _aiPeriod, _settings.LightGlass, now);
     }
@@ -601,7 +617,8 @@ public partial class IslandWindow : Window
 
             case IslandViewKind.Permission:
                 Machine.Permissions.MarkShown(v.Permission!, now);
-                PermissionPage.Update(v.Permission!, Machine.Permissions.Count, Machine.Permissions.CanAnswer(v.Permission!, now));
+                bool canAnswer = Machine.Permissions.CanAnswer(v.Permission!, now);
+                PermissionPage.Update(v.Permission!, Machine.Permissions.Count, canAnswer);
                 mainAccent = RimAccent.Orange;
                 panel = PermissionPage;
                 break;
