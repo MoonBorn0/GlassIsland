@@ -138,6 +138,16 @@
                         </StackPanel>
                 </Grid>
 
+                <!-- Chrome'daki canlı video -->
+                <StackPanel x:Name="VideoPanel" Visibility="Collapsed" VerticalAlignment="Top">
+                    <Border x:Name="VideoFrame" Background="Black" HorizontalAlignment="Center" Margin="0,8,0,0"/>
+                    <DockPanel x:Name="VideoStrip" Height="30" HorizontalAlignment="Center">
+                        <Button x:Name="VideoDismiss" DockPanel.Dock="Right" Style="{StaticResource SmallIconButton}" Margin="6,0,0,0"
+                                Content="×" ToolTip="{local:T 'Bu videoyu gizle'}" Click="VideoDismiss_Click"/>
+                        <TextBlock x:Name="VideoCaption" FontSize="12" Opacity="0.75" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    </DockPanel>
+                </StackPanel>
+
                 <!-- Ses / parlaklık -->
                 <Grid x:Name="LevelPanel" Visibility="Collapsed" Height="40" VerticalAlignment="Top">
                     <Grid.ColumnDefinitions>

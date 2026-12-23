@@ -1,10 +1,11 @@
 namespace GlassIsland.Core;
 
 public record MediaInfo(string Title, string Artist, bool IsPlaying);
+public sealed record VideoInfo(string Title, double Aspect);
 
 public enum LevelKind { Volume, Brightness }
 
-public enum IslandViewKind { Idle, Media, Ai, Battery, Level, LimitAlert, Permission, Timer, Reminder, Device, Notice, Update, Download }
+public enum IslandViewKind { Idle, Media, Ai, Battery, Level, LimitAlert, Permission, Timer, Reminder, Device, Notice, Update, Download, Video }
 
 /// <summary>Ana görünümün yanında küçük baloncukta gösterilen ikinci etkinlik (müzik ya da başka bir yapay zeka).</summary>
 public record IslandSecondary(MediaInfo? Media = null, AiStatus? Ai = null);
@@ -31,9 +32,10 @@ public record IslandView(
     string? Reminder = null,
     AppNotice? Notice = null,
     DownloadInfo? Download = null,
-    DownloadInfo? DownloadCard = null);
+    DownloadInfo? DownloadCard = null,
+    VideoInfo? Video = null);
 
-/// <summary>Adada o an neyin görüneceğine karar verir. Öncelik: Permission > Level > Battery > Timer > Reminder > Device > Notice > LimitAlert > Update > Download > Ai > Media > Idle.</summary>
+/// <summary>Adada o an neyin görüneceğine karar verir. Öncelik: Permission > Level > Battery > Timer > Reminder > Device > Notice > LimitAlert > Update > Download > Video > Ai > Media > Idle.</summary>
 public sealed class IslandStateMachine
 {
     public static readonly TimeSpan LevelDuration = TimeSpan.FromSeconds(2);
@@ -58,6 +60,9 @@ public sealed class IslandStateMachine
 
     CaptureUse _capture = CaptureUse.None;
     public void SetCapture(CaptureUse capture) => _capture = capture;
+
+    VideoInfo? _video;
+    public void SetVideo(VideoInfo? video) => _video = video;
 
     MediaInfo? _media;
     /// <summary>Son bilinen parça (ada başka bir şey gösterirken müzik sayfası için).</summary>
@@ -317,6 +322,8 @@ public sealed class IslandStateMachine
         if (!_doNotDisturb && _downloadCard is { } card && now < _downloadUntil)
             return new IslandView(IslandViewKind.Download, DownloadCard: card);
         var ais = _showAi ? ActiveAi(now) : [];
+        if (_video is { } video)
+            return new IslandView(IslandViewKind.Video, Ai: ais.FirstOrDefault(a => a.State == AiState.Waiting), Video: video);
         if (ais.Count == 0 || _media == null) _mediaInFront = false;
         if (_mediaInFront && _media is { } front && ais[0].State != AiState.Waiting)
             return new IslandView(IslandViewKind.Media, Media: front, Secondary: new IslandSecondary(Ai: ais[0]));

@@ -53,6 +53,7 @@ public partial class App
 
         When(() => settings.Uses(IslandPage.Media), () => { var s = new MediaService(window); s.Start(); return s; },
             () => { window.Machine.SetMedia(null); window.SetArtwork(null); });
+        When(() => settings.UsesEvent(BarItems.Video) && settings.Uses(IslandPage.Media), () => { var s = new ChromeVideoService(window); s.Start(); return s; }, () => window.SetVideo(null));
         When(() => settings.UsesEvent(BarItems.Level), () =>
         {
             var s = new VolumeService(window, () => { if (settings.HideNativeOsd) hider.HideSoon(); });

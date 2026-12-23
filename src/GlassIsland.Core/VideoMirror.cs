@@ -1,0 +1,24 @@
+namespace GlassIsland.Core;
+
+public static class VideoMirror
+{
+    public static bool TitleMatches(string windowTitle, string mediaTitle) =>
+        !string.IsNullOrWhiteSpace(mediaTitle) && Normalize(windowTitle).Contains(Normalize(mediaTitle), StringComparison.OrdinalIgnoreCase);
+
+    static string Normalize(string value) => string.Join(' ', (value ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+    public static bool IsCovered(int visiblePoints, int totalPoints) => totalPoints > 0 && visiblePoints * 2 < totalPoints;
+
+    public static (int Left, int Top, int Right, int Bottom)? Clip(
+        (int Left, int Top, int Right, int Bottom) video,
+        (int Left, int Top, int Right, int Bottom) page)
+    {
+        int width = video.Right - video.Left, height = video.Bottom - video.Top;
+        if (width < 120 || height < 68) return null;
+        var clip = (Left: Math.Max(video.Left, page.Left), Top: Math.Max(video.Top, page.Top),
+            Right: Math.Min(video.Right, page.Right), Bottom: Math.Min(video.Bottom, page.Bottom));
+        long inside = Math.Max(0, clip.Right - clip.Left) * (long)Math.Max(0, clip.Bottom - clip.Top);
+        if (inside * 2 < (long)width * height || clip.Right <= clip.Left || clip.Bottom <= clip.Top) return null;
+        return clip;
+    }
+}

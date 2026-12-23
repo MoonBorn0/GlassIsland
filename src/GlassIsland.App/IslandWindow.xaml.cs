@@ -14,6 +14,7 @@ using System.Windows.Media.Media3D;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using GlassIsland.App.Native;
+using GlassIsland.App.Services;
 using GlassIsland.Core;
 
 namespace GlassIsland.App;
@@ -68,6 +69,9 @@ public partial class IslandWindow : Window
     /// <summary>Kullanıcı oturum listesinde bir oturumun penceresini istedi.</summary>
     public event Action<AiSession>? SessionActivated;
 
+    /// <summary>Kullanıcı adadaki videoyu × düğmesiyle gizledi.</summary>
+    internal event Action? VideoDismissed;
+
     internal FileShelf Shelf { get; } = new(FileShelf.DefaultPath);
     internal ClipboardHistory Clipboard { get; } = new();
     internal NoteList Notes { get; } = new(NoteList.DefaultPath);
@@ -87,6 +91,8 @@ public partial class IslandWindow : Window
     RimAccent _rimAccent;
     TimeSpan _lastFrame;
     IslandView _view = new(IslandViewKind.Idle);
+    ChromeVideo? _video;
+    Notch.VideoThumbnail? _videoThumbnail;
     FrameworkElement? _shownPanel;
     readonly FrameworkElement[] _panels;
     PathGeometry? _currentGeometry;
@@ -108,7 +114,7 @@ public partial class IslandWindow : Window
 
         _panels = new FrameworkElement[]
         {
-            IdlePanel, MediaCompact, PagesPanel, AiPanel, LevelPanel, BatteryPanel, LimitAlertPanel, PermissionPage, QuestionPage, TimerPanel, ReminderPanel, NoticePanel, DevicePanel, UpdatePanel, DownloadPanel
+            IdlePanel, MediaCompact, PagesPanel, AiPanel, VideoPanel, LevelPanel, BatteryPanel, LimitAlertPanel, PermissionPage, QuestionPage, TimerPanel, ReminderPanel, NoticePanel, DevicePanel, UpdatePanel, DownloadPanel
         };
 
         var (initW, initH) = IslandLayout.SizeFor(_view, false, false);
@@ -141,7 +147,12 @@ public partial class IslandWindow : Window
         // Şekil boşken yapılan ilk yerleşim 0x0 kırpma bırakıyor ve boy değişene kadar çizilmiyor; bu yüzden şimdiden ver.
         ApplySize();
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => Dispatcher.BeginInvoke(PositionWindow);
-        Closed += (_, _) => ClockMonitor = _monitor = 0;
+        Closed += (_, _) =>
+        {
+            ClockMonitor = _monitor = 0;
+            _videoThumbnail?.Dispose();
+            _videoThumbnail = null;
+        };
 
         _leaveCheck.Tick += (_, _) => CheckLeave();
         _tick = new DispatcherTimer(TimeSpan.FromMilliseconds(200), DispatcherPriority.Background, (_, _) => OnTick(), Dispatcher);
@@ -269,6 +280,7 @@ public partial class IslandWindow : Window
             _away = away;
             if (away)
             {
+                _videoThumbnail?.Hide();
                 _hovered = false;
                 EndEdit(returnFocus: false);
                 ClockMonitor = 0;
@@ -298,6 +310,7 @@ public partial class IslandWindow : Window
         ApplyView(v, now, kindChanged);
         var (w, h) = IslandLayout.SizeFor(v, hovered, _fullscreen, _settings.Pet);
         SetTarget(w, h);
+        UpdateVideoThumbnail();
     }
 
     /// <summary>Bu ekranda önde tam ekran bir uygulama var: boştaki çentik ince çizgiye iner.</summary>
@@ -682,6 +695,19 @@ public partial class IslandWindow : Window
                 panel = DownloadPanel;
                 break;
 
+            case IslandViewKind.Video:
+                var video = v.Video!;
+                var (vw, vh) = IslandLayout.VideoSize(video.Aspect);
+                VideoFrame.Width = vw;
+                VideoFrame.Height = vh;
+                VideoStrip.Width = Math.Max(vw, 200);
+                VideoCaption.Text = v.Ai is { State: AiState.Waiting } waitingAi
+                    ? Lang.F("{0} onay bekliyor", waitingAi.Source)
+                    : video.Title;
+                if (v.Ai is { State: AiState.Waiting }) mainAccent = RimAccent.Orange;
+                panel = VideoPanel;
+                break;
+
             case IslandViewKind.Permission:
                 Machine.Permissions.MarkShown(v.Permission!, now);
                 bool canAnswer = Machine.Permissions.CanAnswer(v.Permission!, now);
@@ -715,7 +741,7 @@ public partial class IslandWindow : Window
         if (v.Kind != IslandViewKind.Media) SetEqualizer(false);
         if (_panelOpen) panel = PagesPanel;
         ClockMonitor = panel == IdlePanel ? _monitor : 0;
-        Island.Cursor = v.Kind is IslandViewKind.LimitAlert or IslandViewKind.Reminder or IslandViewKind.Notice or IslandViewKind.Update
+        Island.Cursor = v.Kind is IslandViewKind.Video or IslandViewKind.LimitAlert or IslandViewKind.Reminder or IslandViewKind.Notice or IslandViewKind.Update
             || v.DownloadCard is { Done: true } ? Cursors.Hand : null;
 
         bool bubbleWaiting = ApplySecondary(v.Secondary, !_panelOpen);
@@ -790,6 +816,7 @@ public partial class IslandWindow : Window
             p.Visibility = Visibility.Collapsed;
         }
         _shownPanel = panel;
+        if (panel != VideoPanel) _videoThumbnail?.Hide();
         if (panel == null) return;
         // BeginTime dolana kadar temel değer geçerli: 1 kalırsa içerik bir an görünüp kayboluyor, sonra yeniden beliriyor.
         panel.Opacity = 0;
@@ -907,6 +934,7 @@ public partial class IslandWindow : Window
         {
             CompositionTarget.Rendering -= OnRendering;
             _animating = false;
+            UpdateVideoThumbnail();
         }
     }
 
@@ -925,6 +953,74 @@ public partial class IslandWindow : Window
         Island.Height = _curH;
 
         UpdateRegion();
+        if (!_animating) UpdateVideoThumbnail();
+    }
+
+    internal void SetVideo(ChromeVideo? video)
+    {
+        _video = video;
+        if (video == null)
+        {
+            Machine.SetVideo(null);
+            _videoThumbnail?.Hide();
+        }
+        else
+        {
+            int width = video.Source.Right - video.Source.Left;
+            int height = video.Source.Bottom - video.Source.Top;
+            double aspect = width > 0 && height > 0 ? (double)width / height : 16.0 / 9;
+            Machine.SetVideo(new VideoInfo(video.Title, aspect));
+        }
+        Refresh();
+    }
+
+    void UpdateVideoThumbnail()
+    {
+        if (_video == null || _shownPanel != VideoPanel || _animating || _away || _hwnd == IntPtr.Zero)
+        {
+            _videoThumbnail?.Hide();
+            return;
+        }
+        try
+        {
+            UpdateLayout();
+            if (VideoFrame.ActualWidth <= 0 || VideoFrame.ActualHeight <= 0)
+            {
+                _videoThumbnail?.Hide();
+                return;
+            }
+            var transform = VideoFrame.TransformToAncestor(this);
+            var topLeft = transform.Transform(new Point(0, 0));
+            var bottomRight = transform.Transform(new Point(VideoFrame.ActualWidth, VideoFrame.ActualHeight));
+            var dpi = VisualTreeHelper.GetDpi(this);
+            var destination = new Win32.RECT
+            {
+                Left = (int)Math.Round(topLeft.X * dpi.DpiScaleX),
+                Top = (int)Math.Round(topLeft.Y * dpi.DpiScaleY),
+                Right = (int)Math.Round(bottomRight.X * dpi.DpiScaleX),
+                Bottom = (int)Math.Round(bottomRight.Y * dpi.DpiScaleY),
+            };
+            if (destination.Right <= destination.Left || destination.Bottom <= destination.Top)
+            {
+                _videoThumbnail?.Hide();
+                return;
+            }
+            _videoThumbnail ??= new Notch.VideoThumbnail(_hwnd);
+            _videoThumbnail.Show(_video.Window, _video.Source, destination);
+        }
+        catch
+        {
+            _videoThumbnail?.Hide();
+        }
+    }
+
+    void VideoDismiss_Click(object sender, RoutedEventArgs e)
+    {
+        _video = null;
+        Machine.SetVideo(null);
+        _videoThumbnail?.Hide();
+        Refresh();
+        VideoDismissed?.Invoke();
     }
 
     void UpdateRegion(bool force = false)
@@ -992,6 +1088,7 @@ public partial class IslandWindow : Window
     void Island_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         if (IsInsideButton(e.OriginalSource as DependencyObject)) return;
+        if (_view.Kind == IslandViewKind.Video && _video != null) { Win32.FocusWindow(_video.Window); e.Handled = true; return; }
         if (_view is { Kind: IslandViewKind.Update, Update: { } update })
         {
             Machine.DismissUpdate();

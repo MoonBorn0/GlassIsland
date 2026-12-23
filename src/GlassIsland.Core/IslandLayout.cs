@@ -16,13 +16,25 @@ public static class IslandLayout
     /// <summary>Kapalı görünümde ikinci etkinliğin (müzik ya da başka bir yapay zeka) sağda kapladığı yer.</summary>
     public const double SecondaryWidth = 34;
 
+    public static (double Width, double Height) VideoSize(double aspect)
+    {
+        if (aspect <= 0 || double.IsNaN(aspect) || double.IsInfinity(aspect)) aspect = 16.0 / 9;
+        double height = Math.Min(203, 360 / aspect);
+        return (height * aspect, height);
+    }
+
     /// <summary>Fare üstündeyken panel açılır; limit uyarısı, hatırlatma, bildirim, yeni sürüm ve izin isteği kapatılana kadar kendi görünümünde kalır.</summary>
-    public static bool IsPanelOpen(IslandViewKind kind, bool hovered) => hovered && kind is not (IslandViewKind.LimitAlert or IslandViewKind.Reminder or IslandViewKind.Notice or IslandViewKind.Update or IslandViewKind.Permission);
+    public static bool IsPanelOpen(IslandViewKind kind, bool hovered) => hovered && kind is not (IslandViewKind.Video or IslandViewKind.LimitAlert or IslandViewKind.Reminder or IslandViewKind.Notice or IslandViewKind.Update or IslandViewKind.Permission);
 
     /// <summary>Çentiğin boyu. Tam ekran bir uygulama öndeyken boştaki çentik ince bir çizgiye iner (film ve oyunu kapatmasın).</summary>
     public static (double Width, double Height) SizeFor(IslandView view, bool hovered, bool fullscreen, bool pet = false)
     {
         if (IsPanelOpen(view.Kind, hovered)) return (PanelWidth, PanelHeight);
+        if (view.Kind == IslandViewKind.Video)
+        {
+            var (pictureWidth, pictureHeight) = VideoSize(view.Video?.Aspect ?? 16.0 / 9);
+            return (Math.Max(pictureWidth, 200) + 20, 8 + pictureHeight + 30);
+        }
         double extra = view.Secondary != null ? SecondaryWidth : 0;
         return view.Kind switch
         {
@@ -66,7 +78,7 @@ public static class IslandLayout
     {
         var page = kind switch
         {
-            IslandViewKind.Media => IslandPage.Media,
+            IslandViewKind.Media or IslandViewKind.Video => IslandPage.Media,
             IslandViewKind.Ai => IslandPage.Ai,
             IslandViewKind.Timer => IslandPage.Timer,
             _ => last,
