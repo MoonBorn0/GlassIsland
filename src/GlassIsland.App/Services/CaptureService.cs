@@ -76,7 +76,8 @@ internal sealed class CaptureService(IslandWindow window) : IDisposable
     {
         _disposed = true;
         _timer?.Dispose();
-        _camera.Dispose();
+        // İzleyici zamanlayıcının iş parçacığında kuruldu; arayüz iş parçacığından durdurulamaz.
+        System.Threading.Tasks.Task.Run(_camera.Dispose);
     }
 
     /// <summary>Kamera açıldıkça ve kapandıkça Windows'un gönderdiği raporları tutar. İzleyici kurulamazsa kamera noktası çıkmaz.</summary>
@@ -85,9 +86,15 @@ internal sealed class CaptureService(IslandWindow window) : IDisposable
     {
         volatile uint[] _streaming = [];
         IActivityMonitor? _monitor;
+        readonly object _gate = new();
         bool _tried;
 
         public void EnsureStarted()
+        {
+            lock (_gate) Start();
+        }
+
+        void Start()
         {
             if (_tried) return;
             _tried = true;
@@ -123,9 +130,13 @@ internal sealed class CaptureService(IslandWindow window) : IDisposable
 
         public void Dispose()
         {
-            try { _monitor?.Stop(); }
-            catch (COMException) { }
-            _monitor = null;
+            lock (_gate)
+            {
+                _tried = true; // kapandıktan sonra gelen son tur yeniden kurmasın
+                try { _monitor?.Stop(); }
+                catch (COMException) { }
+                _monitor = null;
+            }
         }
     }
 
