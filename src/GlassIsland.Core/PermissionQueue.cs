@@ -8,6 +8,8 @@ public sealed class PermissionTicket(PermissionRequest request, DateTime addedAt
     public PermissionRequest Request { get; } = request;
     public DateTime AddedAt { get; } = addedAt;
     public Task<PermissionAnswer> Answered => _answer.Task;
+    /// <summary>Soru kartında her soru için seçilenler; yalnızca kullanıcı gönderince dolar.</summary>
+    public IReadOnlyList<IReadOnlyCollection<int>>? Choices { get; internal set; }
     internal void Complete(PermissionAnswer answer) => _answer.TrySetResult(answer);
 }
 
@@ -57,9 +59,24 @@ public sealed class PermissionQueue
     /// <summary>Kullanıcının düğmeyle verdiği karar. Kart yeni belirdiyse ya da artık önde değilse yok sayılır.</summary>
     public bool Answer(PermissionTicket ticket, PermissionAnswer answer, DateTime now)
     {
+        if (ticket.Request.Questions != null) return false; // sorunun yanıtı izin değil, seçimdir
+        return Complete(ticket, answer, now);
+    }
+
+    /// <summary>Kullanıcının sorulara verdiği yanıtlar. Yanıtsız soru varsa gönderilmez.</summary>
+    public bool Answer(PermissionTicket ticket, IReadOnlyList<IReadOnlyCollection<int>> choices, DateTime now)
+    {
+        if (ticket.Request.Questions is not { } questions || choices.Count != questions.Count
+            || !questions.Zip(choices).All(p => p.First.Accepts(p.Second))) return false;
+        return Complete(ticket, PermissionAnswer.Allow, now, choices);
+    }
+
+    bool Complete(PermissionTicket ticket, PermissionAnswer answer, DateTime now, IReadOnlyList<IReadOnlyCollection<int>>? choices = null)
+    {
         lock (_gate)
         {
             if (!CanAnswer(ticket, now)) return false;
+            ticket.Choices = choices;
             _pending.Remove(ticket);
         }
         ticket.Complete(answer);
@@ -80,7 +97,8 @@ public sealed class PermissionQueue
         {
             "SessionEnd" => true,
             "Stop" or "UserPromptSubmit" or "SubagentStop" => t.Request.AgentId == hook.AgentId,
-            "PostToolUse" => t.Request.AgentId == hook.AgentId && t.Request.Tool == hook.Tool && t.Request.Input == hook.Input,
+            "PostToolUse" => t.Request.AgentId == hook.AgentId && t.Request.Tool == hook.Tool
+                && (t.Request.Questions != null || t.Request.Input == hook.Input), // yanıtlanan sorunun girdisine yanıtlar eklenir
             _ => false,
         });
     }

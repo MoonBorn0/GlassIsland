@@ -14,7 +14,7 @@ namespace GlassIsland.App.Services;
 internal sealed class StatusServer : IDisposable
 {
     public const int Port = 47821;
-    const int MaxBody = 64 * 1024, MaxPermissionBody = 1024 * 1024;
+    const int MaxBody = 64 * 1024, MaxHookBody = 1024 * 1024;
     const string Help = "GlassIsland durum adresi.\nPOST /status  {\"source\":\"Araç\",\"state\":\"running|done|error\",\"text\":\"...\",\"tokens\":123}\n";
 
     readonly IslandWindow _window;
@@ -61,7 +61,7 @@ internal sealed class StatusServer : IDisposable
             return;
         }
         // Rahatsız Etmeyin açıkken kart çıkmaz; isteği bekletmek yalnızca aracı oyalardı.
-        if (_window.Machine.DoNotDisturb || ReadBody(req, MaxPermissionBody) is not { } body
+        if (_window.Machine.DoNotDisturb || ReadBody(req, MaxHookBody) is not { } body
             || !PermissionRequest.TryParse(source, body, out var request))
         {
             Reply(ctx, 200, "");
@@ -73,7 +73,7 @@ internal sealed class StatusServer : IDisposable
         catch (TimeoutException) { queue.Dismiss(ticket); }
         var answer = await ticket.Answered;
         if (answer != PermissionAnswer.None && source == "Claude") _claude.PermissionAnswered(request.SessionId);
-        Reply(ctx, 200, PermissionRequest.Reply(answer), "application/json; charset=utf-8");
+        Reply(ctx, 200, PermissionRequest.Reply(ticket, answer), "application/json; charset=utf-8");
     }
 
     /// <summary>Gövde sınırı aşarsa null.</summary>
@@ -99,7 +99,7 @@ internal sealed class StatusServer : IDisposable
             }
             if (req.HttpMethod == "POST" && path is "/status" or "/claude-hook" or "/claude-statusline")
             {
-                if (ReadBody(req, MaxBody) is not { } body) { Reply(ctx, 413, "Gövde çok büyük\n"); return; }
+                if (ReadBody(req, path == "/claude-hook" ? MaxHookBody : MaxBody) is not { } body) { Reply(ctx, 413, "Gövde çok büyük\n"); return; }
                 if (path == "/claude-statusline")
                 {
                     var line = ClaudeStatusLine.Parse(body, DateTime.UtcNow, out var limits);

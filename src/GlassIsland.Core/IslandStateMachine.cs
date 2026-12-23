@@ -50,6 +50,9 @@ public sealed class IslandStateMachine
     /// <summary>Claude ve Codex'in adada yanıt bekleyen izin istekleri.</summary>
     public PermissionQueue Permissions { get; } = new();
 
+    /// <summary>Claude ve Codex oturumları; yapay zekâ sayfasındaki liste.</summary>
+    public AiSessionBook Sessions { get; } = new();
+
     /// <summary>Zamanlayıcı, pomodoro ve kronometre.</summary>
     public IslandTimer Timer { get; } = new();
 

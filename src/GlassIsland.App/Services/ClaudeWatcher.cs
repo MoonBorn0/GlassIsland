@@ -65,6 +65,7 @@ internal sealed class ClaudeWatcher : IDisposable
 
     void Publish(DateTime now, bool stopped = false)
     {
+        _window.Machine.Sessions.Update("Claude", ClaudeActivityTracker.List(_sessions, _hooks, now), now);
         if (_tracker.Update(_sessions, _hooks, now, stopped) is { } status)
             _window.Dispatcher.BeginInvoke(() => { _window.Machine.SetAi(status); _window.Refresh(); });
     }
@@ -87,6 +88,7 @@ internal sealed class ClaudeWatcher : IDisposable
             lock (_gate) waiting = _hooks.Waiting.ToHashSet(StringComparer.OrdinalIgnoreCase);
             var cutoff = now - ClaudeActivityTracker.PendingWindow;
             var sessions = new Dictionary<string, ClaudeSession>(StringComparer.OrdinalIgnoreCase);
+            var interrupted = new List<string>();
             var writes = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
             var mainWrites = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
             foreach (var group in all.GroupBy(f => ClaudeSessionKey.For(f.FullName), StringComparer.OrdinalIgnoreCase))
@@ -96,16 +98,22 @@ internal sealed class ClaudeWatcher : IDisposable
                 if (newest.LastWriteTimeUtc < cutoff && !waiting.Contains(id)) continue;
                 long tokens = 0;
                 bool pending = false;
+                string? folder = null, message = null;
                 foreach (var f in group)
                 {
                     writes[f.FullName] = f.LastWriteTimeUtc;
                     if (f.Name.Equals(id + ".jsonl", StringComparison.OrdinalIgnoreCase))
                         mainWrites[id] = f.LastWriteTimeUtc;
                     var tf = Read(f.FullName, now);
+                    if (f.Name.Equals(id + ".jsonl", StringComparison.OrdinalIgnoreCase))
+                    {
+                        (folder, message) = (tf.Data.Folder, tf.Data.LastMessage);
+                        if (tf.Data.Interrupted) interrupted.Add(id);
+                    }
                     tokens += tf.Usage.Fresh;
                     if (f == newest) pending = tf.Pending;
                 }
-                sessions[id] = new ClaudeSession(newest.LastWriteTimeUtc, pending, tokens);
+                sessions[id] = new ClaudeSession(newest.LastWriteTimeUtc, pending, tokens, folder, message);
             }
 
             // Disk okurken kancaları bekletme. Yalnızca taramada gördüğümüz yolları kullan.
@@ -114,9 +122,12 @@ internal sealed class ClaudeWatcher : IDisposable
                 _sessions = sessions;
                 now = DateTime.UtcNow;
                 _hooks.Refresh(now, LastWrite);
+                foreach (var id in interrupted) _hooks.Answered(id);
                 Publish(now);
             }
             _window.Machine.Permissions.Refresh(LastWrite);
+            // Terminalde Esc kanca göndermez; kart açık kalmasın.
+            foreach (var id in interrupted) _window.Machine.Permissions.Observe(new ClaudeHook(id, "Stop"));
 
             DateTime? LastWrite(string id, string? path) => path != null && writes.TryGetValue(path.Replace('/', '\\'), out var time)
                 ? time : mainWrites.GetValueOrDefault(id);

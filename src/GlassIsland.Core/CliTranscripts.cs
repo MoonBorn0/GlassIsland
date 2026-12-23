@@ -8,6 +8,10 @@ public sealed class CodexTranscript : ITranscript
     public long Tokens { get; private set; }
     public AiState? State { get; private set; }
     public SourceLimits? Limits { get; private set; }
+    /// <summary>Oturumun açıldığı klasörün adı.</summary>
+    public string? Folder { get; private set; }
+    /// <summary>Biten işin son mesajı.</summary>
+    public string? LastMessage { get; private set; }
     DateTime? _lastLine;
     DateTime? _completed;
     bool _newCompletion;
@@ -21,18 +25,22 @@ public sealed class CodexTranscript : ITranscript
             var time = root.Field("timestamp");
             _lastLine = time.ValueKind == JsonValueKind.String && time.TryGetDateTimeOffset(out var stamp)
                 ? stamp.UtcDateTime : null;
-            if (root.Field("type") is not { ValueKind: JsonValueKind.String } type || !type.ValueEquals("event_msg")) return;
+            if (root.Field("type") is not { ValueKind: JsonValueKind.String } type) return;
             var payload = root.Field("payload");
+            if (type.ValueEquals("session_meta")) Folder ??= FolderName.Of(payload.Field("cwd"));
+            if (!type.ValueEquals("event_msg")) return;
             switch (payload.Field("type").GetString())
             {
                 case "task_started":
                     State = AiState.Running;
+                    LastMessage = null;
                     _newCompletion = false;
                     break;
                 case "task_complete":
                     State = payload.Field("error").ValueKind is JsonValueKind.Null or JsonValueKind.Undefined
                         ? AiState.Done : AiState.Error;
                     _completed = _lastLine;
+                    LastMessage = payload.Field("last_agent_message") is { ValueKind: JsonValueKind.String } text ? text.GetString() : null;
                     _newCompletion = true;
                     break;
                 case "token_count":
@@ -62,6 +70,15 @@ public sealed class CodexTranscript : ITranscript
             }
         }
         if (five != null || week != null) Limits = new("Codex", five, week, at);
+    }
+
+    /// <summary>Oturum listesindeki satır; henüz iş verilmediyse null.</summary>
+    public AiSession? ReadSession(string id, DateTime lastWrite, DateTime now)
+    {
+        if (State is not { } state) return null;
+        var last = _lastLine ?? lastWrite;
+        if (state == AiState.Running && now - last > Timeout) state = AiState.Done; // sessizce kapanmış
+        return new("Codex", id, Folder, state, last, LastMessage);
     }
 
     public AiStatus? ReadStatus(DateTime lastWrite, DateTime now)
@@ -97,6 +114,12 @@ public sealed class GeminiTranscript : ITranscript
         catch (JsonException) { }
         catch (InvalidOperationException) { }
     }
+}
+
+static class FolderName
+{
+    public static string? Of(JsonElement path) => path.ValueKind == JsonValueKind.String
+        && path.GetString()!.TrimEnd('/', '\\').Split('/', '\\').Last() is { Length: > 0 } name ? name : null;
 }
 
 static class TranscriptFields

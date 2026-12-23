@@ -33,6 +33,15 @@ public sealed class TranscriptAccumulator : ITranscript
     /// <summary>Son anlamlı kayıt Claude'un devam edeceğini gösteriyor mu (araç çağrısı ya da kullanıcı mesajı)?</summary>
     public bool Pending { get; private set; }
 
+    /// <summary>Oturumun açıldığı klasörün adı (sonradan değişen çalışma klasörü değil).</summary>
+    public string? Folder { get; private set; }
+
+    /// <summary>Claude'un işi bitirirken yazdığı son metin; yeni istem gelince silinir.</summary>
+    public string? LastMessage { get; private set; }
+
+    /// <summary>Kullanıcı son işi yarıda kesti (ör. soruyu ya da izni Esc ile kapattı).</summary>
+    public bool Interrupted { get; private set; }
+
     public void Add(string line)
     {
         if (string.IsNullOrWhiteSpace(line)) return;
@@ -44,9 +53,11 @@ public sealed class TranscriptAccumulator : ITranscript
             if (!root.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String) return;
             var kind = type.GetString();
             root.TryGetProperty("message", out var msg);
-            if (kind == "user") { Pending = !IsInterrupt(msg); return; }
+            Folder ??= FolderName.Of(root.Field("cwd"));
+            if (kind == "user") { Interrupted = IsInterrupt(msg); Pending = !Interrupted; LastMessage = null; return; }
             if (kind != "assistant" || msg.ValueKind != JsonValueKind.Object) return;
             Pending = HasBlock(msg, "tool_use");
+            LastMessage = msg.Field("stop_reason") is { ValueKind: JsonValueKind.String } stop && stop.ValueEquals("end_turn") ? TextOf(msg) ?? LastMessage : null;
             if (!msg.TryGetProperty("usage", out var usage) || usage.ValueKind != JsonValueKind.Object) return;
             // Claude Code aynı mesajı içerik parçası başına ayrı satıra yazar: kimliğe göre tekilleştir.
             if (msg.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String && !_seen.Add(id.GetString()!)) return;
@@ -68,6 +79,14 @@ public sealed class TranscriptAccumulator : ITranscript
             if (b.ValueKind == JsonValueKind.Object && b.TryGetProperty("type", out var t) && t.ValueKind == JsonValueKind.String && t.GetString() == blockType)
                 return true;
         return false;
+    }
+
+    static string? TextOf(JsonElement msg)
+    {
+        if (msg.Field("content") is not { ValueKind: JsonValueKind.Array } content) return null;
+        var parts = content.EnumerateArray().Select(b => b.Field("text")).Where(t => t.ValueKind == JsonValueKind.String).Select(t => t.GetString());
+        var text = string.Join("\n\n", parts);
+        return text.Length > 0 ? text : null;
     }
 
     static bool IsInterrupt(JsonElement msg)

@@ -64,6 +64,7 @@ internal sealed class CliWatcher(IslandWindow window) : IDisposable
         var today = now.ToLocalTime().Date;
         var seen = new HashSet<string>();
         FileInfo? newest = null;
+        var open = new List<AiSession>();
         for (int i = 0; i < CodexDays; i++)
         {
             var day = today.AddDays(-i);
@@ -75,9 +76,11 @@ internal sealed class CliWatcher(IslandWindow window) : IDisposable
                 if (!_codexGrowth.IsActive(file.FullName, LengthOf(file), isNew: i <= 1, now)) continue;
                 seen.Add(file.FullName);
                 var data = Read(file, _rollouts);
+                if (data?.ReadSession(file.Name, file.LastWriteTimeUtc, now) is { } session) open.Add(session);
                 if (data?.ReadStatus(file.LastWriteTimeUtc, now) is { } status) yield return status;
             }
         }
+        window.Machine.Sessions.Update("Codex", open, now);
         // Codex kapalıyken de yalnızca en son yazılan kaydı izlemeye devam et.
         if (newest != null && seen.Add(newest.FullName)) Read(newest, _rollouts);
         foreach (var path in _rollouts.Keys.Where(p => !seen.Contains(p))) _rollouts.Remove(path);

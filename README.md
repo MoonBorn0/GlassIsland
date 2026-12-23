@@ -23,7 +23,7 @@ Windows'un görev çubuğunun yerini alan, koyu cam görünümlü, akıcı anima
 | 🏝️ **Dinamik Ada** | Ekranın üst kenarına yapışık bir çentik: boştayken pil ve saat, bir şey olunca müzik, ses/parlaklık ya da yapay zekâ durumu. Fareyle üstüne gelince müzik, kontrol merkezi ve yapay zekâ sayfaları açılır. |
 | 🧊 **Cam Dock** | Windows görev çubuğunun yerini alır. Her monitörde ayrı çalışır, alta gelince ince bir tutamaçtan açılır, pencere önizlemesi ve sürükle-bırak sıralama vardır. |
 | 🖱️ **Uygulamaların kendi menüleri** | Sağ tıkta uygulamanın atlama listesi: Chrome → *Yeni Gizli pencere*, son kapatılanlar; Not Defteri → son dosyalar; Terminal → profiller. |
-| 🤖 **Yapay zekâ kontrol merkezi** | Claude Code, Codex ve Gemini (Antigravity) çalışırken / onay beklerken / bitince adada görünür. Adanın yapay zekâ sayfasında kalan kullanım limitleri halkalarla izlenir, limit dolmadan uyarı gelir. |
+| 🤖 **Yapay zekâ kontrol merkezi** | Claude Code, Codex ve Gemini (Antigravity) çalışırken / onay beklerken / bitince adada görünür. Claude'un çoktan seçmeli sorularını adadan yanıtlayabilir, biten işin son mesajını ve sizi bekleyen oturumları görebilirsiniz. Adanın yapay zekâ sayfasında kalan kullanım limitleri halkalarla izlenir, limit dolmadan uyarı gelir. |
 | ⚡ **Başlatıcı (Ctrl+Space)** | Uygulama, pencere ve dosya arama; hesap, birim ve döviz çevirme; sık kullanılanlar, canlı CPU/RAM ve medya kartları. |
 | 🗂️ **Çalışma düzenleri** | "Ders" ya da "Kod" gibi bir düzen seçince uygulamalar açılır ve kaydettiğiniz yerlere yerleşir. |
 | ✂️ **Ekran görüntüsü (Ctrl+PrtScn)** | Alan seçin; kopyalayın, dosya rafına atın ya da görüntüdeki yazıyı alın. |
@@ -130,7 +130,9 @@ dotnet build src/GlassIsland.App -c Release  # Windows uygulaması
 <details>
 <summary><b>Yapay zekâ limitleri</b></summary>
 
-Fareyle adanın üstüne gelip yapay zekâ sayfasını açınca her aracın durumu, 5 saatlik ve haftalık limitinden kalan yüzde ve sıfırlanmasına kalan süre görünür. Üstteki **Bugün / 7 gün / 30 gün** seçenekleri token sayısını ve Claude için API fiyatlarıyla hesaplanan tahmini maliyeti gösterir.
+Fareyle adanın üstüne gelip yapay zekâ sayfasını açınca her aracın durumu, 5 saatlik ve haftalık limitinden kalan yüzde ve sıfırlanmasına kalan süre görünür. **Oturumlar** sekmesi açık Claude ve Codex oturumlarını proje klasörünün adıyla sıralar: önce sizi bekleyenler, sonra çalışanlar, sonra son bir saatte bitenler. Biten oturumda **Son mesaj** yanıtın tamamını açar; mesaj yalnızca bellekte tutulur ve kapalı adada görünmez. Satıra tıklayınca, kancalar kuruluysa ve oturumun penceresi biliniyorsa o pencere öne gelir.
+
+Üstteki **Bugün / 7 gün / 30 gün** seçenekleri token sayısını ve Claude için API fiyatlarıyla hesaplanan tahmini maliyeti gösterir.
 
 - **Gemini (Antigravity):** 5 dakikada bir `agy usage --output-format json` (5 saatlik ve haftalık kota).
 - **Codex:** oturum kayıtlarından otomatik.
@@ -160,10 +162,11 @@ Claude Code konuşma kayıtlarını `%USERPROFILE%\.claude\projects\` altına `.
 
 Kancalar kuruluyken Claude Code'un izin istekleri adada açılır: çalışacak komutun tamamı, **İzin ver**, **Reddet** ve **Terminalde yanıtla** düğmeleri görünür. Codex için aynı sayfadan **Codex izin kancası**nı kurun ve Codex'te `/hooks` yazıp kancayı bir kez onaylayın.
 
+- Claude çoktan seçmeli bir soru sorarsa kart soruyu, bütün seçenekleri ve açıklamalarını gösterir. Hiçbiri önceden seçili gelmez; yanıt yalnızca **Gönder** deyince gider. Listede olmayan bir yanıt yazmak için **Terminalde yanıtla** deyin.
 - 90 saniye yanıt verilmezse ya da GlassIsland kapalıysa karar verilmez; araç kendi sorusunu gösterir. Hiçbir şey kendiliğinden onaylanmaz.
 - Claude'un ana oturumunda soru terminalde de görünür, ilk yanıt geçerlidir. Codex ve arka plandaki alt ajanlar önce adayı bekler; hemen terminale geçmek için **Terminalde yanıtla** deyin.
 - Kart belirdikten sonraki 0,6 saniyede tıklama sayılmaz. Uzun komutlarda **İzin ver**, metnin sonuna inilince açılır. Görünmez karakterler `\u202E` gibi yazılır.
-- Soru soran araçlar, plan onayı ve 20.000 karakterden uzun istekler terminalde kalır. Rahatsız Etmeyin açıkken kart çıkmaz.
+- Plan onayı, okunamayan sorular ve 20.000 karakterden uzun istekler terminalde kalır. Rahatsız Etmeyin açıkken kart çıkmaz.
 - Kancalar, GlassIsland'ın ürettiği bir anahtar taşır; anahtarsız istekler reddedilir.
 </details>
 

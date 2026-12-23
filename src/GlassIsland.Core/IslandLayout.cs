@@ -11,6 +11,8 @@ public static class IslandLayout
 
     /// <summary>Üstüne gelince açılan sayfalı panel.</summary>
     public const double PanelWidth = 460, PanelHeight = 196;
+    /// <summary>Claude'un sorusu: dört seçenek açıklamalarıyla sığsın diye daha uzun.</summary>
+    public const double QuestionHeight = 340;
     /// <summary>Kapalı görünümde ikinci etkinliğin (müzik ya da başka bir yapay zeka) sağda kapladığı yer.</summary>
     public const double SecondaryWidth = 34;
 
@@ -29,7 +31,7 @@ public static class IslandLayout
             IslandViewKind.Battery => (220, 40),
             IslandViewKind.LimitAlert => (340, 40),
             IslandViewKind.Reminder or IslandViewKind.Notice => (400, 56),
-            IslandViewKind.Permission => (PanelWidth, PanelHeight),
+            IslandViewKind.Permission => (PanelWidth, view.Permission?.Request.Questions != null ? QuestionHeight : PanelHeight),
             IslandViewKind.Timer or IslandViewKind.Device or IslandViewKind.Update or IslandViewKind.Download => (300, 40),
             _ => fullscreen ? (56, 6) : (150 + (view.TimerText != null ? 58 : 0) + (view.Capture != null ? 26 : 0) + (view.Download != null ? 80 : 0) + (pet ? 30 : 0), 32),
         };

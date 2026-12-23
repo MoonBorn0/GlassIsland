@@ -48,6 +48,8 @@ public partial class App
             Win32.FocusWindow(claude.FocusWindow);
         };
 
+        window.SessionActivated += session => Win32.FocusWindow(claude.WindowOf(session.Id));
+
         window.Machine.Permissions.Changed += () => window.Dispatcher.BeginInvoke(window.Refresh);
         window.PermissionTerminalRequested += request =>
         {

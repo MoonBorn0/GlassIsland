@@ -125,6 +125,13 @@ public static partial class Lang
         ["Yarın {0:0}° / {1:0}°"] = "Tomorrow {0:0}° / {1:0}°",
         ["Bu şehir listede yok"] = "City not listed",
         ["En fazla 6 şehir eklenebilir"] = "Up to 6 cities allowed",
+        ["{0} soruyor"] = "{0} asks",
+        ["Birden çok seçilebilir"] = "Select one or more",
+        ["Gönder"] = "Send",
+        ["Seni bekliyor"] = "Needs you",
+        ["Son mesaj"] = "Last message",
+        ["Açık oturum yok"] = "No open sessions",
+        ["Penceresini öne getir"] = "Bring its window to the front",
         ["Şehir zaten ekli"] = "City already added",
     };
 }
