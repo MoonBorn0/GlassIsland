@@ -181,9 +181,9 @@ public sealed class DockBackend : IDockBackend, IDisposable
 
     static ImageSource? LoadIcon(DockApp app)
     {
-        if (app.AppId != null && ShellIcon.Load(@"shell:AppsFolder\" + app.AppId) is { } image) return image;
-        return (app.Shortcut == null ? null : ShellIcon.Load(app.Shortcut))
-            ?? (app.Exe == null ? null : ShellIcon.Load(app.Exe));
+        if (app.AppId != null && ShellIcon.Load(@"shell:AppsFolder\" + app.AppId, 48) is { } image) return image;
+        return (app.Shortcut == null ? null : ShellIcon.Load(app.Shortcut, 48))
+            ?? (app.Exe == null ? null : ShellIcon.Load(app.Exe, 48));
     }
 
     public event Action? Changed;

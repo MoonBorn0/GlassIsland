@@ -79,7 +79,7 @@ public partial class DockWindow
             var offset = (TranslateTransform)button.RenderTransform;
             offset.X = delta.X;
             offset.Y = Math.Clamp(delta.Y, -HoverOverflow + 6, 3);
-            ShowHoverBand(button);
+            ShowHoverBand();
             int from = _orderedTiles.IndexOf(tile);
             var (start, pins) = DragGroup(tile);
             int to = DropIndex(from, start, delta.X);

@@ -519,8 +519,7 @@ public partial class DockWindow : Window
         int vol = Math.Clamp(status.VolumePercent, 0, 100);
         int? bat = status.BatteryPercent is int b ? Math.Clamp(b, 0, 100) : null;
 
-        bool hideClock = _style == DockStyle.Notch && IslandWindow.ShowsClock && IslandWindow.ClockMonitor == _monitor;
-        string sig = $"{hideClock}|{(light ? 'L' : 'D')}|{vol}|{(status.Muted ? 1 : 0)}|{(status.NetworkUp ? 1 : 0)}|{(status.Wifi ? 1 : 0)}|{bat?.ToString(CultureInfo.InvariantCulture) ?? "-"}|{(status.Charging ? 1 : 0)}";
+        string sig = $"{(light ? 'L' : 'D')}|{vol}|{(status.Muted ? 1 : 0)}|{(status.NetworkUp ? 1 : 0)}|{(status.Wifi ? 1 : 0)}|{bat?.ToString(CultureInfo.InvariantCulture) ?? "-"}|{(status.Charging ? 1 : 0)}";
         if (!force && sig == _lastStatusSignature) return;
         _lastStatusSignature = sig;
 
@@ -548,14 +547,14 @@ public partial class DockWindow : Window
         VolumeGlyph.Text = status.Muted ? "\uE74F" : "\uE767";
         VolumeGlyph.Foreground = status.Muted ? mutedFg : primaryFg;
 
-        var clock = hideClock ? Visibility.Collapsed : PartVisibility(BarItems.Clock);
+        var clock = PartVisibility(BarItems.Clock);
         bool clockChanged = ClockButton.Visibility != clock;
         ClockButton.Visibility = clock;
         CollapseEmptyGroups();
         bool hadBattery = BatteryPanel.Visibility == Visibility.Visible;
         if (bat is int pct)
         {
-            BatteryPanel.Visibility = hideClock ? Visibility.Collapsed : Visibility.Visible;
+            BatteryPanel.Visibility = Visibility.Visible;
             var level = status.Charging ? Color.FromRgb(0x34, 0xC7, 0x59)
                 : pct <= 20 ? Color.FromRgb(0xFF, 0x45, 0x3A)
                 : light ? Color.FromRgb(0x1C, 0x1C, 0x1E) : Color.FromRgb(0xF2, 0xF2, 0xF4);
@@ -799,7 +798,7 @@ public partial class DockWindow : Window
         {
             if (_dragging) return;
             Panel.SetZIndex(button, 1); // büyüyen simge komşularının üstünde çizilsin
-            ShowHoverBand(button);
+            ShowHoverBand();
             AnimateTileIcon(visual, HoverScale, HoverLift, HoverAnimDuration);
         };
         button.MouseLeave += (_, _) =>
@@ -1315,6 +1314,8 @@ public partial class DockWindow : Window
         double canvasH = GetCanvasHeight();
         var layout = DockGeometry.ComputeLayout(canvasW, canvasH, _curWidth, Metrics);
         _dockBounds = new Rect(layout.DockX, layout.DockY, layout.DockWidth, layout.DockHeight);
+        bool hoverBandChanged = _hoverBand is not null && _hoverBand != HoverBandBounds();
+        if (_hoverBand is not null) _hoverBand = HoverBandBounds();
 
         // Açılma: tutamak hem genişler hem uzar, cam koyulaşır, içerik sonradan belirir.
         double t = _reveal;
@@ -1358,23 +1359,21 @@ public partial class DockWindow : Window
         DockContainer.Opacity = Math.Clamp((t - 0.35) / 0.45, 0.0, 1.0);
         DockContainer.IsHitTestVisible = t >= 0.6;
 
-        UpdateRegion(force: forceRegion || _style == DockStyle.Islands);
+        UpdateRegion(force: forceRegion || _style == DockStyle.Islands || hoverBandChanged);
     }
 
-    /// <summary>Pencere bölgesini üstüne gelinen simgenin üstüne doğru genişletir ki büyüyen simge dock'tan taşabilsin.</summary>
-    void ShowHoverBand(FrameworkElement tile)
+    /// <summary>Büyüyen simge taşabilsin diye bölgeyi dock boyunca yukarı genişletir; tek simgelik bant, küçülen komşuyu üstten keserdi.</summary>
+    void ShowHoverBand()
     {
         _hoverBandOff?.Stop();
-        try
-        {
-            var b = tile.TransformToAncestor(RootCanvas).TransformBounds(new Rect(tile.RenderSize));
-            _hoverBand = new Rect(b.X - 10, b.Y - HoverOverflow, b.Width + 20, b.Height + HoverOverflow);
-            if (_style == DockStyle.Islands)
-                _hoverBand = Rect.Intersect(_hoverBand.Value, new Rect(0, 0, GetCanvasWidth(), _dockBounds.Top));
-        }
-        catch (InvalidOperationException) { _hoverBand = null; }
+        var band = HoverBandBounds();
+        if (_hoverBand == band) return;
+        _hoverBand = band;
         UpdateRegion(force: true);
     }
+
+    Rect HoverBandBounds() => new(_dockBounds.X, _dockBounds.Y - HoverOverflow, _dockBounds.Width,
+        _style == DockStyle.Islands ? HoverOverflow : HoverOverflow + _dockBounds.Height);
 
     // Küçülme animasyonu bitene kadar taşma alanı açık kalsın.
     void HideHoverBandSoon()

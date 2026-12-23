@@ -24,7 +24,7 @@ internal static class ShellIcon
     [DllImport("gdi32.dll")]
     static extern bool DeleteObject(IntPtr handle);
 
-    public static BitmapSource? Load(string path)
+    public static BitmapSource? Load(string path, int size = 32)
     {
         const uint SIIGBF_ICONONLY = 4;
         try
@@ -33,7 +33,7 @@ internal static class ShellIcon
             IntPtr bitmap = IntPtr.Zero;
             try
             {
-                factory.GetImage(new Size { Width = 32, Height = 32 }, SIIGBF_ICONONLY, out bitmap);
+                factory.GetImage(new Size { Width = size, Height = size }, SIIGBF_ICONONLY, out bitmap);
                 if (bitmap == IntPtr.Zero) return null;
                 var source = Imaging.CreateBitmapSourceFromHBitmap(bitmap, IntPtr.Zero, Int32Rect.Empty,
                     BitmapSizeOptions.FromEmptyOptions());

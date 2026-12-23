@@ -82,9 +82,6 @@ public partial class IslandWindow : Window
     double _size = 1, _maxRadius = 24;
     double _curW, _curH, _targetW, _targetH;
     bool _animating, _hovered, _panelOpen, _fullscreen;
-    nint _monitor;
-    internal static nint ClockMonitor { get; private set; }
-    internal static bool ShowsClock => ClockMonitor != 0;
     IslandPage _page = IslandPage.Controls;
     DateTime _batteryReadAt;
     bool _idleExtras;
@@ -149,7 +146,6 @@ public partial class IslandWindow : Window
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => Dispatcher.BeginInvoke(PositionWindow);
         Closed += (_, _) =>
         {
-            ClockMonitor = _monitor = 0;
             _videoThumbnail?.Dispose();
             _videoThumbnail = null;
         };
@@ -203,8 +199,6 @@ public partial class IslandWindow : Window
         var screen = IslandLayout.PickScreen(System.Windows.Forms.Screen.AllScreens, s => s.DeviceName, s => s.Primary, _settings.IslandScreen);
         var b = screen.Bounds;
         var monitor = Win32.MonitorFromPoint(new System.Drawing.Point(b.Left + b.Width / 2, b.Top + b.Height / 2), 2);
-        _monitor = monitor;
-        if (_shownPanel == IdlePanel && IsVisible) ClockMonitor = monitor;
         double scale = Win32.GetDpiForMonitor(monitor, 0, out uint dpi, out _) == 0 ? dpi / 96.0 : VisualTreeHelper.GetDpi(this).DpiScaleX;
         var (x, y, w, h) = IslandLayout.WindowBounds((b.Left, b.Top, b.Width, b.Height), Width, Height, scale);
         // Başka ölçekli ekrana geçerken WPF pencereyi bir kez kendisi boyutlandırır; ikinci çağrı yeri kesinleştirir.
@@ -283,7 +277,6 @@ public partial class IslandWindow : Window
                 _videoThumbnail?.Hide();
                 _hovered = false;
                 EndEdit(returnFocus: false);
-                ClockMonitor = 0;
                 foreach (var page in _views.Values.OfType<Notch.INotchPage>()) page.Active = false;
                 Hide();
             }
@@ -740,7 +733,6 @@ public partial class IslandWindow : Window
         }
         if (v.Kind != IslandViewKind.Media) SetEqualizer(false);
         if (_panelOpen) panel = PagesPanel;
-        ClockMonitor = panel == IdlePanel ? _monitor : 0;
         Island.Cursor = v.Kind is IslandViewKind.Video or IslandViewKind.LimitAlert or IslandViewKind.Reminder or IslandViewKind.Notice or IslandViewKind.Update
             || v.DownloadCard is { Done: true } ? Cursors.Hand : null;
 
