@@ -130,7 +130,7 @@ internal partial class ShelfPage : UserControl
 
     static bool Exists(string path) => File.Exists(path) || Directory.Exists(path);
 
-    static void MakeDraggable(FrameworkElement element, Func<IReadOnlyList<string>> paths, Action? click = null)
+    internal static void MakeDraggable(FrameworkElement element, Func<IReadOnlyList<string>> paths, Action? click = null)
     {
         Point? start = null;
         element.MouseLeftButtonDown += (_, e) => start = e.GetPosition(element);

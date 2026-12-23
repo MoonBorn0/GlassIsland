@@ -238,6 +238,11 @@ internal partial class SettingsWindow : Window
             () => _settings.StartWithWindows,
             v => _settings.StartWithWindows = v);
 
+        Switch(Lang.T("Kenar çubuğu"),
+            Lang.T("Ana ekranın sol kenarındaki ince kulptan açılır: projeler, dosyalar ve bugün."),
+            () => _settings.SidePanel,
+            v => _settings.SidePanel = v);
+
         Switch(Lang.T("Yeni sürümü haber ver"),
             Lang.T("Günde bir kez yeni sürüm olup olmadığına bakar."),
             () => _settings.CheckUpdates,

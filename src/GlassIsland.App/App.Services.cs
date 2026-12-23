@@ -36,10 +36,12 @@ public partial class App
         var downloads = new DownloadService(window, settings, DownloadService.Folder());
         var calendar = new CalendarService(CalendarService.DefaultPath);
         var weather = new WeatherService(WeatherService.DefaultPath);
+        _side = new Side.SideHandle(window.Shelf, window.Notes, calendar);
+        _side.Apply(settings);
         window.CalendarPage.Calendar = calendar;
         window.WorldPage.Weather = weather;
         window.WorldPage.Clocks = new ClockList(ClockList.DefaultPath);
-        _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, cli, server, usage, stats, claudeLimits, agyLimits, fullscreen, clipboard, capture, bluetooth, update, notifications, calendar, weather, downloads, game });
+        _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, cli, server, usage, stats, claudeLimits, agyLimits, fullscreen, clipboard, capture, bluetooth, update, notifications, calendar, weather, downloads, game, _side });
         window.AiActivated += status =>
         {
             if (status.Source != "Claude") return;

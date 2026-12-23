@@ -5,6 +5,14 @@ public static partial class Lang
 {
     static Dictionary<string, string> Shell => new()
     {
+        ["GlassIsland kenar çubuğu"] = "GlassIsland sidebar",
+        ["Kenar çubuğu"] = "Sidebar",
+        ["Kenar çubuğunu aç"] = "Open the sidebar",
+        ["Ana ekranın sol kenarındaki ince kulptan açılır: projeler, dosyalar ve bugün."] = "Opens from the thin handle on the left edge of the main screen: projects, files and today.",
+        ["Projeler"] = "Projects",
+        ["Dosyalar"] = "Files",
+        ["Genişlet"] = "Widen",
+        ["Daralt"] = "Narrow",
         ["Müzik"] = "Music",
         ["Kontrol merkezi"] = "Control centre",
         ["Ses"] = "Sound",

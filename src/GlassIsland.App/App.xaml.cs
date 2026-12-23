@@ -18,6 +18,7 @@ public partial class App : System.Windows.Application
     LauncherWindow? _launcher;
     DockWindow? _dock;
     SettingsWindow? _settingsWindow;
+    Side.SideHandle? _side;
     Dock.StartPanel? _start;
     Launcher.StartKeyService? _startKey;
     Dock.DockDisplays? _displays;
@@ -87,6 +88,7 @@ public partial class App : System.Windows.Application
             _displays?.Apply(s);
             _taskbarTint.ApplySettings(s);
             ApplySnipHotkey(s.SnipHotkey);
+            _side?.Apply(s);
             _settingsWindow?.Reload();
         }
         void OpenSettings()

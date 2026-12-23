@@ -47,6 +47,9 @@ public sealed record AppSettings
     /// <summary>Diğer uygulamaların Windows bildirimlerini adada göster.</summary>
     public bool IslandNotifications { get; set; }
 
+    /// <summary>Ana ekranın sol kenarında projeler, dosyalar ve bugün panelini açan kulp.</summary>
+    public bool SidePanel { get; set; } = true;
+
     /// <summary>Kopyalanan metinleri adanın pano sayfasında tut (yalnızca bellekte).</summary>
     public bool ClipboardHistory { get; set; } = true;
     /// <summary>Başlatıcı dosyaları da bulsun (Windows arama dizini; dışarı bir şey gönderilmez).</summary>
