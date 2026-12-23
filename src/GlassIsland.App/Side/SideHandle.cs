@@ -10,6 +10,7 @@ using GlassIsland.App.Native;
 using GlassIsland.App.Services;
 using GlassIsland.Core;
 using Brushes = System.Windows.Media.Brushes;
+using Path = System.Windows.Shapes.Path;
 using Color = System.Windows.Media.Color;
 using HorizontalAlignment = System.Windows.HorizontalAlignment;
 using Screen = System.Windows.Forms.Screen;
@@ -19,12 +20,13 @@ namespace GlassIsland.App.Side;
 /// <summary>Ana ekranın sol kenarındaki kulp ve açtığı panel. Tıklanınca ya da içeri çekilince paneli açar.</summary>
 internal sealed class SideHandle : Window, IDisposable
 {
-    const double Wide = 26, Tall = 124, Line = 14;
+    const double Wide = 26, Tall = 148, Line = 14, Hover = 20, Radius = 11, Ear = 10;
     readonly SideStore _store = new(SideStore.DefaultPath);
     readonly FileShelf _shelf;
     readonly NoteList _notes;
     readonly CalendarService _calendar;
-    readonly Border _line, _grip;
+    readonly Path _fill = new(), _rim = new() { StrokeThickness = 2, IsHitTestVisible = false };
+    readonly Border _grip;
     readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
     SidePanel? _panel;
     bool _light, _english, _enabled;
@@ -43,18 +45,14 @@ internal sealed class SideHandle : Window, IDisposable
         Background = Brushes.Transparent;
         Width = Wide;
         Height = Tall;
-        // Panelin camı ve çerçevesi; ortadaki çizgi koyu pencerelerin üstünde de kulbu belli eder.
-        _grip = new Border { Width = 3, Height = 40, CornerRadius = new CornerRadius(1.5), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        _line = new Border
-        {
-            Width = Line, CornerRadius = new CornerRadius(0, 10, 10, 0), HorizontalAlignment = HorizontalAlignment.Left,
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0xB0, 0x86, 0x93, 0xA9)), BorderThickness = new Thickness(0, 1, 1, 1), Child = _grip,
-        };
-        // Yalnızca görünen kulp fareyi yakalar; kalanı arkadaki pencereye geçer. Fare gelince alan genişler.
-        var area = new Border { Width = Line, HorizontalAlignment = HorizontalAlignment.Left, Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)), Child = _line, Cursor = System.Windows.Input.Cursors.Hand };
+        // Adanın çentiği yan yatırılmış: aynı cam, aynı kenar ışığı. Soluk çizgi koyu pencerelerin üstünde kulbu belli eder.
+        _grip = new Border { Width = 2, Height = 28, CornerRadius = new CornerRadius(1), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
+        // Yalnızca görünen şekil fareyi yakalar; kalanı arkadaki pencereye geçer.
+        var area = new Grid { Cursor = System.Windows.Input.Cursors.Hand, Children = { _fill, _rim, _grip } };
         Content = area;
-        area.MouseEnter += (_, _) => { area.Width = Wide; _line.Width = 22; };
-        area.MouseLeave += (_, _) => { area.Width = Line; _line.Width = Line; };
+        Draw(Line);
+        area.MouseEnter += (_, _) => Draw(Hover);
+        area.MouseLeave += (_, _) => Draw(Line);
         area.MouseLeftButtonDown += (_, e) => { _pressed = e.GetPosition(this).X; area.CaptureMouse(); };
         area.MouseMove += (_, e) => { if (_pressed is { } from && e.GetPosition(this).X - from > 8) { area.ReleaseMouseCapture(); OpenPanel(); } };
         area.LostMouseCapture += (_, _) => _pressed = null;
@@ -82,14 +80,35 @@ internal sealed class SideHandle : Window, IDisposable
             _panel = null;
         }
         (_light, _english, _enabled) = (settings.LightGlass, Lang.English, settings.SidePanel);
-        _line.Background = _light ? Brushes.WhiteSmoke : new SolidColorBrush(Color.FromArgb(0xFA, 0x19, 0x1C, 0x24));
-        _grip.Background = new SolidColorBrush(_light ? Color.FromArgb(0xB0, 0, 0, 0) : Color.FromArgb(0xD8, 0xFF, 0xFF, 0xFF));
+        // Dolgu adanınkiyle aynı (IslandWindow.ApplySettings).
+        _fill.Fill = new SolidColorBrush(_light ? Color.FromArgb(settings.Acrylic ? (byte)0xD0 : (byte)0xF2, 0xF4, 0xF6, 0xFA) : Color.FromArgb(settings.Acrylic ? (byte)0xEB : (byte)0xFF, 0x0A, 0x0B, 0x0F));
+        var ink = _light ? Color.FromRgb(0x14, 0x16, 0x1C) : Colors.White;
+        _rim.Stroke = new LinearGradientBrush(Color.FromArgb(0x20, ink.R, ink.G, ink.B), Color.FromArgb(0x58, ink.R, ink.G, ink.B), 0);
+        _grip.Background = new SolidColorBrush(Color.FromArgb(0x70, ink.R, ink.G, ink.B));
         var name = Lang.T("Kenar çubuğunu aç");
         AutomationProperties.SetName(this, name);
         Title = name;
         _timer.IsEnabled = _enabled;
         if (_enabled) Place();
         else Hide();
+    }
+
+    void Draw(double depth)
+    {
+        _fill.Data = Shape(depth, outline: false);
+        _rim.Data = Shape(depth, outline: true);
+        // 2 px çizgiyi şekle kırpmak 1 px iç kenar ışığı verir.
+        _rim.Clip = _fill.Data;
+        _grip.Margin = new Thickness((depth - _grip.Width) / 2, 0, 0, 0);
+    }
+
+    static Geometry Shape(double depth, bool outline)
+    {
+        // Çentik üst kenar için çizilir; x ile y yer değiştirince sol kenardan çıkar.
+        var shape = NotchGeometry.Build(Tall / 2, Tall - 2 * Ear, depth, Radius, Ear, outline).Clone();
+        shape.Transform = new MatrixTransform(0, 1, 1, 0, 0, 0);
+        shape.Freeze();
+        return shape;
     }
 
     void OpenPanel()
