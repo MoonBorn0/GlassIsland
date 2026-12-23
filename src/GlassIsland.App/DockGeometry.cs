@@ -67,20 +67,22 @@ internal static class DockGeometry
         return geo;
     }
 
+    /// <param name="left">Sol kapsülün genişliği; sıfır ya da eksiyse kapsül yok. Sağ da öyle.</param>
     public static PathGeometry Islands(DockGeometryLayout shape, double left, double right, double reveal)
     {
         // Her kapsül kendi çizgisinden büyür. Dar ekranlarda aradaki boşlukları koru.
         double gap = 8 + (IslandGap - 8) * reveal;
-        double available = Math.Max(0, shape.DockWidth - 2 * gap);
-        left = 14 + (left - 14) * reveal;
-        right = 14 + (right - 14) * reveal;
+        double leftGap = left > 0 ? gap : 0, rightGap = right > 0 ? gap : 0;
+        double available = Math.Max(0, shape.DockWidth - leftGap - rightGap);
+        left = left > 0 ? 14 + (left - 14) * reveal : 0;
+        right = right > 0 ? 14 + (right - 14) * reveal : 0;
         double scale = Math.Min(1, available / (left + right + 2));
         left *= scale;
         right *= scale;
         var geo = new PathGeometry();
-        Add(shape.DockX, left);
-        Add(shape.DockX + left + gap, available - left - right);
-        Add(shape.DockX + shape.DockWidth - right, right);
+        if (left > 0) Add(shape.DockX, left);
+        Add(shape.DockX + left + leftGap, available - left - right);
+        if (right > 0) Add(shape.DockX + shape.DockWidth - right, right);
         geo.Freeze();
         return geo;
 

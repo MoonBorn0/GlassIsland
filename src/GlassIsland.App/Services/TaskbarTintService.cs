@@ -23,9 +23,14 @@ internal sealed class TaskbarTintService : IDisposable
         _timer = new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Background, (_, _) => Tick(), dispatcher);
     }
 
-    public void Start() { Tick(); _timer.Start(); }
+    public void Start() => ApplySettings(_settings);
 
-    public void ApplySettings(AppSettings settings) { _settings = settings; Tick(); }
+    public void ApplySettings(AppSettings settings)
+    {
+        _settings = settings;
+        Tick();
+        _timer.IsEnabled = settings.TaskbarTint;
+    }
 
     void Tick()
     {

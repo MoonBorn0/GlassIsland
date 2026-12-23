@@ -95,19 +95,9 @@
                     </Grid>
                     <Grid x:Name="PageHost" Grid.Row="1" Width="428" ClipToBounds="True">
                         <Grid.RenderTransform><TranslateTransform x:Name="PageSlide"/></Grid.RenderTransform>
-                        <notch:MediaPage x:Name="MediaPage" Visibility="Collapsed"/>
-                        <notch:ControlPage x:Name="ControlPage" Visibility="Collapsed"/>
-                        <notch:SoundPage x:Name="SoundPage" Visibility="Collapsed"/>
-                        <notch:AiPage x:Name="AiPage" Visibility="Collapsed"/>
-                        <notch:SessionList x:Name="SessionPage" Visibility="Collapsed"/>
-                        <notch:ShelfPage x:Name="ShelfPage" Visibility="Collapsed"/>
-                        <notch:ClipboardPage x:Name="ClipboardPage" Visibility="Collapsed"/>
-                        <notch:NotesPage x:Name="NotesPage" Visibility="Collapsed"/>
-                        <notch:CalendarPage x:Name="CalendarPage" Visibility="Collapsed"/>
-                        <notch:WorldPage x:Name="WorldPage" Visibility="Collapsed"/>
-                        <notch:TimerPage x:Name="TimerPage" Visibility="Collapsed"/>
+                        <!-- Sayfalar ilk açılışlarında kurulur (IslandWindow.Build) -->
                     </Grid>
-                    <!-- IslandPage sırasıyla; ilk üçü hep görünür, kalanları sondaki ok açar -->
+                    <!-- IslandPage sırasıyla; çıkarılanlar gizlenir, ilk üçü hep görünür, kalanları sondaki ok açar -->
                     <StackPanel x:Name="PageTabs" Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE8D6;" Click="PageTab_Click" ToolTip="{local:T 'Müzik'}"/>
                         <Button Style="{StaticResource GlyphButton}" Width="36" Height="24" FontSize="13" Content="&#xE99A;" Click="PageTab_Click" ToolTip="{local:T 'Yapay zekâ'}"/>

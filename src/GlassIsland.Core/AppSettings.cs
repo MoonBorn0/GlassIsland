@@ -50,6 +50,19 @@ public sealed record AppSettings
     /// <summary>Ana ekranın sol kenarında projeler, dosyalar ve bugün panelini açan kulp.</summary>
     public bool SidePanel { get; set; } = true;
 
+    /// <summary>Ekranın üst ortasındaki ada. Kapalıyken yalnızca not hatırlatmaları için görünür.</summary>
+    public bool Island { get; set; } = true;
+    /// <summary>Barlardan çıkarılan parçalar (bkz. <see cref="BarItems"/>), virgülle. Yeni eklenen parçalar böylece hep açık başlar.</summary>
+    public string Removed { get; set; } = "";
+
+    public bool Shows(string item) => !Removed.Split(',').Contains(item);
+
+    public void Show(string item, bool show)
+    {
+        var removed = Removed.Split(',', StringSplitOptions.RemoveEmptyEntries).Where(i => i != item);
+        Removed = string.Join(',', show ? removed : removed.Append(item));
+    }
+
     /// <summary>Kopyalanan metinleri adanın pano sayfasında tut (yalnızca bellekte).</summary>
     public bool ClipboardHistory { get; set; } = true;
     /// <summary>Başlatıcı dosyaları da bulsun (Windows arama dizini; dışarı bir şey gönderilmez).</summary>

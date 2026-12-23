@@ -174,6 +174,8 @@ public partial class DockWindow : Window
 
     bool IsEffectivelyVisible => _settings.Dock && !_suppressed;
     internal DockDisplays? SecondaryDisplays { get; set; }
+    /// <summary>Başlat panelinin hizalanacağı yer: düğmesi, o çıkarılmışsa dock'un kendisi.</summary>
+    internal FrameworkElement StartAnchor => _settings.Shows(BarItems.Start) ? StartButton : DockContainer;
 
     public DockWindow(AppSettings settings, IDockBackend backend)
     {
@@ -292,6 +294,7 @@ public partial class DockWindow : Window
             {
                 CloseContextMenu();
                 _tickTimer.Stop();
+                _edgeTimer?.Stop();
                 StopAnimation();
             }
             RootCanvas.Visibility = shouldShow ? Visibility.Visible : Visibility.Collapsed;
@@ -305,7 +308,16 @@ public partial class DockWindow : Window
         {
             CloseContextMenu();
             _tickTimer.Stop();
+            _edgeTimer?.Stop();
             StopAnimation();
+            if (!_settings.Dock)
+            {
+                // Kapalı dock simgeleri bellekte tutmasın.
+                _tilesById.Clear();
+                _orderedTiles.Clear();
+                AppsPanel.Children.Clear();
+                _dividerIndex = -1;
+            }
             RootCanvas.Visibility = Visibility.Collapsed;
             UpdateRegion(force: true);
             return;
@@ -395,6 +407,11 @@ public partial class DockWindow : Window
         LeftGroupPanel.Margin = new Thickness(0, 0, separation, 0);
         RightGroupPanel.Margin = new Thickness(separation, 0, 0, 0);
         _groupDivider.Background = dividerBrush;
+        StartButton.Visibility = PartVisibility(BarItems.Start);
+        SearchButton.Visibility = PartVisibility(BarItems.Search);
+        TrayButton.Visibility = PartVisibility(BarItems.Tray);
+        StatusButton.Visibility = PartVisibility(BarItems.Status);
+        CollapseEmptyGroups();
 
         Foreground = primaryFg;
         ShapeFill.Fill = _settings.Acrylic
@@ -435,6 +452,16 @@ public partial class DockWindow : Window
         // Mevcut uygulama karolarının tema fırçalarını güncelle
         for (int i = 0; i < _orderedTiles.Count; i++)
             ApplyTileVisualState(_orderedTiles[i]);
+    }
+
+    Visibility PartVisibility(string part) => _settings.Shows(part) ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>Bütün düğmeleri çıkarılan grup, ayırıcısı ve boşluğuyla birlikte kalkar.</summary>
+    void CollapseEmptyGroups()
+    {
+        LeftGroupPanel.Visibility = _settings.Shows(BarItems.Start) || _settings.Shows(BarItems.Search) ? Visibility.Visible : Visibility.Collapsed;
+        RightGroupPanel.Visibility = _settings.Shows(BarItems.Tray) || _settings.Shows(BarItems.Status) || ClockButton.Visibility == Visibility.Visible
+            ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // ---------- Veri yenileme (backend.Changed + 1 sn saat/durum zamanlayıcısı) ----------
@@ -487,7 +514,7 @@ public partial class DockWindow : Window
 
     void RefreshStatus(bool force, bool animateWidthOnChange)
     {
-        var status = SafeGetStatus();
+        var status = _settings.Shows(BarItems.Status) ? SafeGetStatus() : NoStatus;
         bool light = _settings.LightGlass;
         int vol = Math.Clamp(status.VolumePercent, 0, 100);
         int? bat = status.BatteryPercent is int b ? Math.Clamp(b, 0, 100) : null;
@@ -521,13 +548,14 @@ public partial class DockWindow : Window
         VolumeGlyph.Text = status.Muted ? "\uE74F" : "\uE767";
         VolumeGlyph.Foreground = status.Muted ? mutedFg : primaryFg;
 
-        var clock = hideClock ? Visibility.Collapsed : Visibility.Visible;
+        var clock = hideClock ? Visibility.Collapsed : PartVisibility(BarItems.Clock);
         bool clockChanged = ClockButton.Visibility != clock;
         ClockButton.Visibility = clock;
+        CollapseEmptyGroups();
         bool hadBattery = BatteryPanel.Visibility == Visibility.Visible;
         if (bat is int pct)
         {
-            BatteryPanel.Visibility = clock;
+            BatteryPanel.Visibility = hideClock ? Visibility.Collapsed : Visibility.Visible;
             var level = status.Charging ? Color.FromRgb(0x34, 0xC7, 0x59)
                 : pct <= 20 ? Color.FromRgb(0xFF, 0x45, 0x3A)
                 : light ? Color.FromRgb(0x1C, 0x1C, 0x1E) : Color.FromRgb(0xF2, 0xF2, 0xF4);
@@ -1405,8 +1433,10 @@ public partial class DockWindow : Window
     DockStatus SafeGetStatus()
     {
         try { return _backend.Status(); }
-        catch { return new DockStatus(0, false, false, false, null, false); }
+        catch { return NoStatus; }
     }
+
+    static readonly DockStatus NoStatus = new(0, false, false, false, null, false);
 
     static void InvokeSafe(Action action)
     {

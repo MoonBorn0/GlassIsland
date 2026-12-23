@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -31,11 +32,11 @@ internal partial class SidePanel : Window
 
     internal bool Open => IsVisible && !_leaving;
 
-    internal SidePanel(SideStore store, FileShelf shelf, NoteList notes, CalendarService calendar, bool light)
+    internal SidePanel(SideStore store, FileShelf shelf, NoteList notes, CalendarService calendar, AppSettings settings)
     {
         _store = store;
         InitializeComponent();
-        if (light)
+        if (settings.LightGlass)
         {
             Card.Background = Brushes.WhiteSmoke;
             Foreground = Brushes.Black;
@@ -43,9 +44,9 @@ internal partial class SidePanel : Window
             Resources["AccentBrush"] = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x1F, 0x5F, 0xC4));
         }
         _context = new SideContext(store, shelf, notes, calendar, Leave, PickFolder, PickFile);
-        AddTab("projects", Lang.T("Projeler"), c => new ProjectsTab(c));
-        AddTab("files", Lang.T("Dosyalar"), c => new FilesTab(c));
-        AddTab("today", Lang.T("Bugün"), c => new TodayTab(c));
+        if (settings.Shows(BarItems.Projects)) AddTab("projects", Lang.T("Projeler"), c => new ProjectsTab(c));
+        if (settings.Shows(BarItems.Files)) AddTab("files", Lang.T("Dosyalar"), c => new FilesTab(c));
+        if (settings.Shows(BarItems.Today)) AddTab("today", Lang.T("Bugün"), c => new TodayTab(c));
         Deactivated += (_, _) => { if (!_hold) Leave(); };
         UpdateWideButton();
     }
@@ -101,7 +102,7 @@ internal partial class SidePanel : Window
         if (_current != null) _current.Shown();
         else
         {
-            var id = _tabs.ContainsKey(_store.Data.Tab) ? _store.Data.Tab : "projects";
+            var id = _tabs.ContainsKey(_store.Data.Tab) ? _store.Data.Tab : _tabs.Keys.First();
             _tabs[id].Button.IsChecked = true;
         }
     }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using GlassIsland.App.Native;
 using GlassIsland.App.Services;
 using GlassIsland.Core;
@@ -9,79 +10,88 @@ namespace GlassIsland.App;
 public partial class App
 {
     readonly List<IDisposable> _services = new();
+    readonly List<ServiceSwitch> _switches = new();
+    CalendarService? _calendar;
+    ClaudeWatcher? _claude;
 
     partial void StartServicesCore(AppSettings settings, IslandWindow window, LauncherWindow launcher, DockWindow dock)
     {
         Dock.DockFlyout.GetSettings = () => settings;
         _dockBackend!.Start(dock, settings);
         var hider = new NativeOsdHider(window.Dispatcher);
-        var media = new MediaService(window);
-        var volume = new VolumeService(window, () => { if (settings.HideNativeOsd) hider.HideSoon(); });
-        var brightness = new BrightnessService(window);
-        var battery = new BatteryService(window);
-        var claude = new ClaudeWatcher(window);
-        var cli = new CliWatcher(window);
-        var server = new StatusServer(window, claude, settings);
-        var usage = new UsageService(window);
         var stats = new SystemStatsService(window, settings);
-        var claudeLimits = new ClaudeLimitsService(window);
-        var agyLimits = new AgyLimitsService(window);
-        var fullscreen = new FullscreenWatcher(window);
-        var clipboard = new ClipboardService(window.Clipboard, settings);
-        var capture = new CaptureService(window);
-        var bluetooth = new BluetoothService(window);
         var update = new UpdateService(window, settings);
-        var notifications = new NotificationService(window, settings);
         var game = new GameModeService(window, settings);
-        var downloads = new DownloadService(window, settings, DownloadService.Folder());
-        var calendar = new CalendarService(CalendarService.DefaultPath);
-        var weather = new WeatherService(WeatherService.DefaultPath);
-        _side = new Side.SideHandle(window.Shelf, window.Notes, calendar);
-        _side.Apply(settings);
-        window.CalendarPage.Calendar = calendar;
-        window.WorldPage.Weather = weather;
-        window.WorldPage.Clocks = new ClockList(ClockList.DefaultPath);
-        _services.AddRange(new IDisposable[] { media, volume, brightness, battery, claude, cli, server, usage, stats, claudeLimits, agyLimits, fullscreen, clipboard, capture, bluetooth, update, notifications, calendar, weather, downloads, game, _side });
+        window.Calendar = _calendar = new CalendarService(CalendarService.DefaultPath);
+        window.Weather = new WeatherService(WeatherService.DefaultPath);
+        _services.AddRange(new IDisposable[] { stats, update, game, _calendar, window.Weather });
         window.AiActivated += status =>
         {
             if (status.Source != "Claude") return;
-            Win32.FocusWindow(claude.FocusWindow);
+            if (_claude is { } claude) Win32.FocusWindow(claude.FocusWindow);
         };
 
-        window.SessionActivated += session => Win32.FocusWindow(claude.WindowOf(session.Id));
+        window.SessionActivated += session => { if (_claude is { } claude) Win32.FocusWindow(claude.WindowOf(session.Id)); };
 
         window.Machine.Permissions.Changed += () => window.Dispatcher.BeginInvoke(window.Refresh);
         window.PermissionTerminalRequested += request =>
         {
-            if (request.Source == "Claude") Win32.FocusWindow(claude.WindowOf(request.SessionId));
+            if (request.Source == "Claude" && _claude is { } claude) Win32.FocusWindow(claude.WindowOf(request.SessionId));
         };
 
         var hotkey = new Launcher.HotkeyService(Launcher.HotkeyService.Space, launcher.Toggle);
         _services.Add(hotkey);
         if (!hotkey.Registered) _tray?.ShowHotkeyConflict();
 
-        media.Start();
-        volume.Start();
-        brightness.Start();
-        battery.Start();
-        claude.Start();
-        cli.Start();
-        server.Start();
-        usage.Start();
         stats.Start();
-        claudeLimits.Start();
-        agyLimits.Start();
-        fullscreen.Start();
-        clipboard.Start();
-        capture.Start();
-        bluetooth.Start();
         update.Start();
-        notifications.Start();
-        calendar.Start();
-        downloads.Start();
         game.Start();
+
+        // Barlardan çıkarılan parçaların servisleri hiç kurulmaz; ayar değişince SyncServices açar ya da kapatır.
+        void When(Func<bool> wanted, Func<IDisposable> start, Action? cleared = null) =>
+            _switches.Add(new(wanted, start, cleared == null ? null : () => { cleared(); window.Refresh(); }));
+
+        When(() => settings.Uses(IslandPage.Media), () => { var s = new MediaService(window); s.Start(); return s; },
+            () => { window.Machine.SetMedia(null); window.SetArtwork(null); });
+        When(() => settings.UsesEvent(BarItems.Level), () =>
+        {
+            var s = new VolumeService(window, () => { if (settings.HideNativeOsd) hider.HideSoon(); });
+            s.Start();
+            return s;
+        });
+        When(() => settings.UsesEvent(BarItems.Level), () => { var s = new BrightnessService(window); s.Start(); return s; });
+        When(() => settings.UsesEvent(BarItems.Battery), () => { var s = new BatteryService(window); s.Start(); return s; });
+        When(() => settings.UsesEvent(BarItems.Bluetooth), () => { var s = new BluetoothService(window); s.Start(); return s; });
+        When(() => settings.UsesEvent(BarItems.Capture), () => { var s = new CaptureService(window); s.Start(); return s; },
+            () => window.Machine.SetCapture(CaptureUse.None));
+        When(settings.UsesAi, () => { _claude = new ClaudeWatcher(window); _claude.Start(); return _claude; },
+            () => { _claude = null; window.Machine.ClearAi(); });
+        When(settings.UsesAi, () => { var s = new CliWatcher(window); s.Start(); return s; });
+        When(settings.UsesAi, () => { var s = new StatusServer(window, _claude!, settings); s.Start(); return s; });
+        When(() => settings.Uses(IslandPage.Ai), () => { var s = new UsageService(window); s.Start(); return s; });
+        When(() => settings.Uses(IslandPage.Ai), () => { var s = new ClaudeLimitsService(window); s.Start(); return s; });
+        When(() => settings.Uses(IslandPage.Ai), () => { var s = new AgyLimitsService(window); s.Start(); return s; });
+        When(settings.UsesClipboard, () => { var s = new ClipboardService(window.Clipboard, settings); s.Start(); return s; });
+        When(() => settings.Island && settings.ShowDownloads, () =>
+        {
+            var s = new DownloadService(window, settings, DownloadService.Folder());
+            s.Start();
+            return s;
+        }, () => window.Machine.SetDownload(null, DateTime.UtcNow));
+        When(() => settings.Island && settings.IslandNotifications, () => { var s = new NotificationService(window, settings); s.Start(); return s; });
+        When(() => settings.Island, () => { var s = new FullscreenWatcher(window); s.Start(); return s; });
+        When(settings.UsesSide, () => _side = new Side.SideHandle(window.Shelf, window.Notes, _calendar), () => _side = null);
+        SyncServices(settings);
         window.SnipRequested += () => StartSnip(Capture.SnipMode.Choose);
         ApplySnipHotkey(settings.SnipHotkey);
+    }
+
+    void SyncServices(AppSettings settings)
+    {
+        foreach (var service in _switches) service.Sync();
+        if (settings.UsesCalendar()) _calendar?.Start();
+        else _calendar?.Stop();
+        _side?.Apply(settings);
     }
 
     Launcher.HotkeyService? _snipHotkey;
@@ -104,10 +114,11 @@ public partial class App
     {
         Dock.DockFlyout.GetSettings = null;
         _snipHotkey?.Dispose();
-        foreach (var s in _services)
+        foreach (var s in _switches.Concat<IDisposable>(_services))
         {
             try { s.Dispose(); } catch { }
         }
+        _switches.Clear();
         _services.Clear();
     }
 }

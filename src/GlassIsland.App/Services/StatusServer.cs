@@ -60,8 +60,8 @@ internal sealed class StatusServer : IDisposable
             Reply(ctx, 403, "Geçersiz anahtar.\n");
             return;
         }
-        // Rahatsız Etmeyin açıkken kart çıkmaz; isteği bekletmek yalnızca aracı oyalardı.
-        if (_window.Machine.DoNotDisturb || ReadBody(req, MaxHookBody) is not { } body
+        // Rahatsız Etmeyin açıkken ya da yapay zekâ sayfası çıkarılmışken kart çıkmaz; isteği bekletmek yalnızca aracı oyalardı.
+        if (_window.Machine.DoNotDisturb || !_window.Machine.ShowAi || ReadBody(req, MaxHookBody) is not { } body
             || !PermissionRequest.TryParse(source, body, out var request))
         {
             Reply(ctx, 200, "");

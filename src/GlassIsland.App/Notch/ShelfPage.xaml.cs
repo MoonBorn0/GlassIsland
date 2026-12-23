@@ -25,7 +25,7 @@ using UserControl = System.Windows.Controls.UserControl;
 namespace GlassIsland.App.Notch;
 
 /// <summary>Dosya rafı: bırakılan dosyalar buradan başka uygulamalara sürüklenir. Tıklama seçer, çift tıklama dosyayı açar.</summary>
-internal partial class ShelfPage : UserControl
+internal partial class ShelfPage : UserControl, INotchPage
 {
     /// <summary>Raftan dışarı sürükleme sürüyor; ada kendi dosyalarını geri almasın.</summary>
     public static bool Dragging { get; private set; }

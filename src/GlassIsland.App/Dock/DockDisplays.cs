@@ -35,7 +35,7 @@ internal sealed class DockDisplays : IDisposable
     internal FrameworkElement? StartAtCursor()
     {
         var monitor = Win32.MonitorFromPoint(System.Windows.Forms.Cursor.Position, 2);
-        return _others.TryGetValue(monitor, out var dock) && dock.Window.IsVisible ? dock.Window.StartButton : null;
+        return _others.TryGetValue(monitor, out var dock) && dock.Window.IsVisible ? dock.Window.StartAnchor : null;
     }
 
     internal bool Covers(nint monitor) =>

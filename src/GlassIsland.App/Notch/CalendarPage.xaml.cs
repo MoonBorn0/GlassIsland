@@ -13,7 +13,7 @@ using UserControl = System.Windows.Controls.UserControl;
 
 namespace GlassIsland.App.Notch;
 
-internal partial class CalendarPage : UserControl
+internal partial class CalendarPage : UserControl, INotchPage
 {
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(15) };
     CalendarService? _calendar;

@@ -102,7 +102,7 @@ public class IslandStateMachineTests
     [InlineData(IslandViewKind.Ai, IslandPage.Media, IslandPage.Ai)]
     [InlineData(IslandViewKind.Idle, IslandPage.Controls, IslandPage.Controls)]
     public void Layout_PanelOpensOnRelevantPage(IslandViewKind kind, IslandPage last, IslandPage expected) =>
-        Assert.Equal(expected, IslandLayout.PageFor(kind, last));
+        Assert.Equal(expected, IslandLayout.PageFor(kind, last, Enum.GetValues<IslandPage>()));
 
     [Theory]
     [InlineData(IslandPage.Media, 1, false, IslandPage.Ai)]
@@ -113,7 +113,7 @@ public class IslandStateMachineTests
     [InlineData(IslandPage.Timer, -1, false, IslandPage.Controls)]
     [InlineData(IslandPage.Media, -1, false, IslandPage.Media)]
     public void Layout_WheelStaysOnVisibleTabs(IslandPage page, int step, bool expanded, IslandPage expected) =>
-        Assert.Equal(expected, IslandLayout.StepPage(page, step, expanded));
+        Assert.Equal(expected, IslandLayout.StepPage(page, step, expanded, Enum.GetValues<IslandPage>()));
 
     [Theory]
     [InlineData(0, 0, 1920, 1080, true)]

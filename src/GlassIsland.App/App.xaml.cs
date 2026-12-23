@@ -79,7 +79,7 @@ public partial class App : System.Windows.Application
             _dock.ApplySettings(s);
             // Tepsi sunucusu açıkken görev çubuğu mesajları bize gelir: Windows çubuğunun otomatik gizleme
             // durumu, sunucu durdurulduktan sonra geri alınsın, başlatılmadan önce ayarlansın.
-            bool tray = s.Dock && s.ReplaceTaskbar;
+            bool tray = HostsTray(s);
             if (!tray) Dock.TrayHost.Apply(false);
             _dockBackend.ApplySettings(s);
             _startKey?.Enable(s.Dock && s.ReplaceTaskbar);
@@ -88,26 +88,31 @@ public partial class App : System.Windows.Application
             _displays?.Apply(s);
             _taskbarTint.ApplySettings(s);
             ApplySnipHotkey(s.SnipHotkey);
-            _side?.Apply(s);
+            SyncServices(s);
+            SyncBadges(s);
             _settingsWindow?.Reload();
         }
-        void OpenSettings()
+        void OpenSettings() => OpenSettingsAt(SettingsWindow.SettingsPage.General);
+        void OpenSettingsAt(SettingsWindow.SettingsPage page)
         {
             if (_settingsWindow == null)
             {
                 _settingsWindow = new SettingsWindow(settings, Apply, workspaces);
                 _settingsWindow.Closed += (_, _) => _settingsWindow = null;
             }
-            _settingsWindow.ShowPage(SettingsWindow.SettingsPage.General);
+            _settingsWindow.ShowPage(page);
         }
         catalog.Commands =
         [
             new("Ekran görüntüsü al", "\uE7A8", "Alan seç, kopyala ya da rafa at", () => StartSnip(Capture.SnipMode.Choose)),
             new("Ekrandaki yazıyı kopyala", "\uE8D2", "Alan seç, içindeki yazı panoya gelsin", () => StartSnip(Capture.SnipMode.Text)),
             new("GlassIsland ayarları", "\uE713", "Ada, dock, başlatıcı ve düzenler", OpenSettings),
+            new("Barları kişiselleştir", "\uE70F", "Ada, dock ve kenar çubuğuna parça ekle ya da çıkar", () => OpenSettingsAt(SettingsWindow.SettingsPage.Customize)),
         ];
         Dock.DockFlyout.SettingsChanged += Apply;
-        _window.Show();
+        // Kapalı ada hiç gösterilmez; pencere yalnızca hatırlatma çıkarsa görünür.
+        if (settings.Island) _window.Show();
+        else new System.Windows.Interop.WindowInteropHelper(_window).EnsureHandle();
         _dock.Show();
         _taskbarTint.Start();
         _tray = new TrayIcon(settings, Apply, () => Shutdown(), _launcher.Toggle, OpenSettings);
@@ -135,18 +140,18 @@ public partial class App : System.Windows.Application
         _startKey = new Launcher.StartKeyService(Dispatcher, () =>
         {
             if (settings.Dock && settings.ReplaceTaskbar)
-                openStart(_displays?.StartAtCursor() ?? _dock.StartButton);
+                openStart(_displays?.StartAtCursor() ?? _dock.StartAnchor);
         });
         _startKey.Enable(settings.Dock && settings.ReplaceTaskbar);
         StartServices(settings);
         // Dock (ve Windows çubuğunun otomatik gizlemesi) StartServices içinde kuruldu; tepsiyi şimdi devral.
-        Dock.TrayHost.Apply(settings.Dock && settings.ReplaceTaskbar);
+        Dock.TrayHost.Apply(HostsTray(settings));
         _dock.SecondaryDisplays = _displays = new Dock.DockDisplays(
             settings, _dockBackend, _tray.ShowMenu, _launcher.Toggle, openStart);
         var badges = new Dock.AiBadges();
         void UpdateBadges()
         {
-            if (!_dockBackend.Enabled) return;
+            if (!_badgeTimer.IsEnabled || !_dockBackend.Enabled) return;
             var now = DateTime.UtcNow;
             var states = badges.Update(_window.Machine.AiStatuses(now), _dockBackend.Items(0), now);
             _dock.SetAiStatuses(states);
@@ -154,8 +159,21 @@ public partial class App : System.Windows.Application
         }
         _badgeTimer.Tick += (_, _) => UpdateBadges();
         _dockBackend.Changed += UpdateBadges;
-        _badgeTimer.Start();
+        SyncBadges(settings);
     }
+
+    void SyncBadges(AppSettings settings)
+    {
+        bool on = settings.UsesDock(BarItems.Badges);
+        if (on == _badgeTimer.IsEnabled) return;
+        _badgeTimer.IsEnabled = on;
+        if (on) return;
+        var none = new System.Collections.Generic.Dictionary<string, AiState>();
+        _dock?.SetAiStatuses(none);
+        _displays?.SetAiStatuses(none);
+    }
+
+    static bool HostsTray(AppSettings s) => s.ReplaceTaskbar && s.UsesDock(BarItems.Tray);
 
     partial void StartServicesCore(AppSettings settings, IslandWindow window, LauncherWindow launcher, DockWindow dock);
     void StartServices(AppSettings settings) => StartServicesCore(settings, _window!, _launcher!, _dock!);

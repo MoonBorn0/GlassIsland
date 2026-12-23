@@ -18,7 +18,7 @@ using UserControl = System.Windows.Controls.UserControl;
 namespace GlassIsland.App.Notch;
 
 /// <summary>Kontrol merkezi: parlaklık, ses, Wi-Fi, Bluetooth, Rahatsız Etmeyin, ekran alıntısı, kilit ve güç.</summary>
-internal partial class ControlPage : UserControl
+internal partial class ControlPage : UserControl, INotchPage
 {
     static readonly SolidColorBrush DarkGlyph = Frozen(0xFF, 0x14, 0x16, 0x1C);
 

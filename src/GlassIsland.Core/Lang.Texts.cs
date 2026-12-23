@@ -5,6 +5,16 @@ public static partial class Lang
 {
     static Dictionary<string, string> Texts => new()
     {
+        ["Kişiselleştir"] = "Customise",
+        ["Barları kişiselleştir"] = "Customise the bars",
+        ["Kullanmadığın parçaya tıkla: bardan kalkar ve arkada çalışmaz. Geri eklemek için yeniden tıkla."] = "Click an item you don’t use to remove it from the bar and stop it running in the background. Click again to add it back.",
+        ["Kapalıyken yalnızca not hatırlatmaları için görünür."] = "When switched off, the island only appears for note reminders.",
+        ["Uygulama eklemek ya da çıkarmak için dock'taki simgeye sağ tıkla."] = "Right-click an icon in the dock to add or remove an app.",
+        ["Sayfalar"] = "Pages",
+        ["Kendiliğinden görünenler"] = "Items that appear automatically",
+        ["İndirmeler"] = "Downloads",
+        ["Yoran uygulama uyarısı"] = "High resource usage alert",
+        ["Windows bildirimleri"] = "Windows notifications",
         ["{0}. tur bitti · 5 dk mola"] = "Round {0} done · 5 min break",
         ["Mola bitti · {0}. tur başladı"] = "Break over · Round {0} started",
         ["Süre doldu · {0}"] = "Time’s up · {0}",

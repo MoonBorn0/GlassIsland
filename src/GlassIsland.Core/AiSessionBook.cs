@@ -33,6 +33,8 @@ public sealed class AiSessionBook
         }
     }
 
+    public void Clear() { lock (_gate) _sessions.Clear(); }
+
     static string? Trim(string? message) => string.IsNullOrWhiteSpace(message) ? null
         : message.Length > MaxMessage ? message[..MaxMessage] + "…" : message.Trim();
 

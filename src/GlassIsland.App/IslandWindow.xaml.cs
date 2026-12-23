@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Linq;
 using System.Windows;
@@ -118,37 +119,22 @@ public partial class IslandWindow : Window
         _waitingRimDark = TryFindResource("WaitingRimBrush") as Brush ?? WaitingBrush;
         _waitingRimLight = TryFindResource("WaitingRimBrushLight") as Brush ?? WaitingBrush;
 
-        MediaPage.PlayPauseRequested += () => PlayPauseRequested?.Invoke();
-        MediaPage.NextRequested += () => NextRequested?.Invoke();
-        MediaPage.PreviousRequested += () => PreviousRequested?.Invoke();
-        MediaPage.SeekRequested += position => SeekRequested?.Invoke(position);
-        MediaPage.ReadTimeline = () => ReadTimeline?.Invoke();
-        Lang.Changed += () => { ExpandTabs(_tabsExpanded, animate: false); SetPage(_page, 0); Refresh(); };
-        ControlPage.DoNotDisturbRequested += Dock.DockFlyout.SetDoNotDisturb;
-        ControlPage.SnipRequested += () =>
+        Lang.Changed += () =>
         {
-            // Açık panel görüntüde çıkmasın.
-            _hovered = false;
+            ExpandTabs(_tabsExpanded, animate: false);
+            if (_panelOpen) SetPage(_page, 0);
             Refresh();
-            SnipRequested?.Invoke();
         };
-        AiPage.Activated += status => AiActivated?.Invoke(status);
 
         PermissionPage.Answered += (ticket, answer) => Machine.Permissions.Answer(ticket, answer, DateTime.UtcNow);
         QuestionPage.Answered += (ticket, choices) => Machine.Permissions.Answer(ticket, choices, DateTime.UtcNow);
         PermissionPage.TerminalRequested += AnswerInTerminal;
         QuestionPage.TerminalRequested += AnswerInTerminal;
-        SessionPage.Activated += session => SessionActivated?.Invoke(session);
 
-        ShelfPage.Shelf = Shelf;
-        Closed += (_, _) => ShelfPage.StopReceiving();
-        ClipboardPage.History = Clipboard;
-        NotesPage.Notes = Notes;
+        Closed += (_, _) => View<Notch.ShelfPage>()?.StopReceiving();
         AddHandler(Notch.EditBox.EditRequested, new RoutedEventHandler((_, e) => BeginEdit((Notch.EditBox)e.OriginalSource)));
         AddHandler(Notch.EditBox.EditEnded, new RoutedEventHandler((_, _) => EndEdit(returnFocus: true)));
         Deactivated += (_, _) => EndEdit(returnFocus: false);
-        TimerPage.Timer = Machine.Timer;
-        TimerPage.Changed += Refresh;
         Machine.Timer.Finished += _ => System.Media.SystemSounds.Exclamation.Play();
 
         SourceInitialized += OnSourceInitialized;
@@ -225,6 +211,10 @@ public partial class IslandWindow : Window
             PositionWindow();
         }
         Machine.DoNotDisturb = settings.DoNotDisturb;
+        Machine.ShowAi = settings.Uses(IslandPage.Ai);
+        // Kapalı ada yalnızca hatırlatma saatlerine bakar.
+        _tick.Interval = TimeSpan.FromMilliseconds(settings.Island ? 200 : 1000);
+        ApplyPages();
         ApplyLook();
         bool light = settings.LightGlass;
         Foreground = new SolidColorBrush(light ? Color.FromRgb(0x14, 0x16, 0x1C) : Color.FromRgb(0xF5, 0xF7, 0xFF));
@@ -235,7 +225,7 @@ public partial class IslandWindow : Window
             : (light ? Color.FromArgb(0xF2, 0xF4, 0xF6, 0xFA) : Color.FromArgb(0xFF, 0x0A, 0x0B, 0x0F)));
         ShapeFill.Fill = fill;
         ApplyRims();
-        if (!settings.ClipboardHistory) Clipboard.Clear(keepPinned: false);
+        if (!settings.UsesClipboard()) Clipboard.Clear(keepPinned: settings.ClipboardHistory);
         if (_hwnd != IntPtr.Zero) Refresh();
     }
 
@@ -272,8 +262,8 @@ public partial class IslandWindow : Window
     {
         var now = DateTime.UtcNow;
         var v = Machine.Current(now);
-        // Oyunda yalnızca kullanıcının kendi kurduğu süre ve hatırlatma görünür.
-        bool away = _gaming && v.Kind is not (IslandViewKind.Timer or IslandViewKind.Reminder);
+        // Oyunda ve ada kapalıyken yalnızca kullanıcının kendi kurduğu süre ve hatırlatma görünür.
+        bool away = (_gaming || !_settings.Island) && v.Kind is not (IslandViewKind.Timer or IslandViewKind.Reminder);
         if (away != _away)
         {
             _away = away;
@@ -282,19 +272,21 @@ public partial class IslandWindow : Window
                 _hovered = false;
                 EndEdit(returnFocus: false);
                 ClockMonitor = 0;
+                foreach (var page in _views.Values.OfType<Notch.INotchPage>()) page.Active = false;
                 Hide();
             }
             else Show(); // ShowActivated kapalı: oyunun odağını almaz
         }
         if (away) return;
-        bool open = IslandLayout.IsPanelOpen(v.Kind, _hovered);
+        bool hovered = _hovered && _pages.Length > 0;
+        bool open = IslandLayout.IsPanelOpen(v.Kind, hovered);
         if (open && !_panelOpen)
         {
             ExpandTabs(false, animate: false);
-            SessionPage.ShowList();
+            View<Notch.SessionList>()?.ShowList();
             // Claude bekliyor ya da yeni bitirdiyse asıl merak edilen oturumlardır.
             if (v.Ai is { State: not AiState.Running }) _aiSessions = true;
-            SetPage(IslandLayout.PageFor(v.Kind, _page), 0);
+            SetPage(IslandLayout.PageFor(v.Kind, _page, _pages), 0);
         }
         // İçeri çekilmiş görünüm: fare üstünde değilse yalnızca pil ve saat görünür.
         if (v.Tucked && !_hovered) v = v with { Kind = IslandViewKind.Idle, Secondary = null };
@@ -304,7 +296,7 @@ public partial class IslandWindow : Window
         if (!open) EndEdit(returnFocus: true);
 
         ApplyView(v, now, kindChanged);
-        var (w, h) = IslandLayout.SizeFor(v, _hovered, _fullscreen, _settings.Pet);
+        var (w, h) = IslandLayout.SizeFor(v, hovered, _fullscreen, _settings.Pet);
         SetTarget(w, h);
     }
 
@@ -328,25 +320,92 @@ public partial class IslandWindow : Window
 
     // ---------- Sayfalı panel ----------
 
-    static string[] PageTitles => new[] { Lang.T("Müzik"), Lang.T("Yapay zekâ"), Lang.T("Kontrol merkezi"), Lang.T("Ses"), Lang.T("Dosya rafı"),
-        Lang.T("Pano"), Lang.T("Notlar"), Lang.T("Takvim"), Lang.T("Hava ve saatler"), Lang.T("Zamanlayıcı") };
+    /// <summary>Kullanıcının çıkarmadığı sayfalar; ada kapalıysa boş.</summary>
+    IslandPage[] _pages = [];
+    /// <summary>Şimdiye kadar açılmış sayfalar. Hiç açılmayan ya da çıkarılmış sayfa kurulmaz, bellek kullanmaz.</summary>
+    readonly Dictionary<Type, UserControl> _views = new();
+
+    internal Services.CalendarService? Calendar { get; set; }
+    internal Services.WeatherService? Weather { get; set; }
+
+    T? View<T>() where T : UserControl => _views.GetValueOrDefault(typeof(T)) as T;
+
+    Type ViewFor(IslandPage page) => page switch
+    {
+        IslandPage.Media => typeof(Notch.MediaPage),
+        IslandPage.Ai => _aiSessions ? typeof(Notch.SessionList) : typeof(Notch.AiPage),
+        IslandPage.Controls => typeof(Notch.ControlPage),
+        IslandPage.Sound => typeof(Notch.SoundPage),
+        IslandPage.Shelf => typeof(Notch.ShelfPage),
+        IslandPage.Clipboard => typeof(Notch.ClipboardPage),
+        IslandPage.Notes => typeof(Notch.NotesPage),
+        IslandPage.Calendar => typeof(Notch.CalendarPage),
+        IslandPage.World => typeof(Notch.WorldPage),
+        _ => typeof(Notch.TimerPage),
+    };
+
+    UserControl Build(Type type)
+    {
+        var view = (UserControl)Activator.CreateInstance(type)!;
+        switch (view)
+        {
+            case Notch.MediaPage media:
+                media.PlayPauseRequested += () => PlayPauseRequested?.Invoke();
+                media.NextRequested += () => NextRequested?.Invoke();
+                media.PreviousRequested += () => PreviousRequested?.Invoke();
+                media.SeekRequested += position => SeekRequested?.Invoke(position);
+                media.ReadTimeline = () => ReadTimeline?.Invoke();
+                media.SetArtwork(Artwork);
+                break;
+            case Notch.ControlPage controls:
+                controls.DoNotDisturbRequested += Dock.DockFlyout.SetDoNotDisturb;
+                controls.SnipRequested += () =>
+                {
+                    // Açık panel görüntüde çıkmasın.
+                    _hovered = false;
+                    Refresh();
+                    SnipRequested?.Invoke();
+                };
+                break;
+            case Notch.AiPage ai: ai.Activated += status => AiActivated?.Invoke(status); break;
+            case Notch.SessionList sessions: sessions.Activated += session => SessionActivated?.Invoke(session); break;
+            case Notch.ShelfPage shelf: shelf.Shelf = Shelf; break;
+            case Notch.ClipboardPage clipboard: clipboard.History = Clipboard; break;
+            case Notch.NotesPage notes: notes.Notes = Notes; break;
+            case Notch.CalendarPage calendar when Calendar != null: calendar.Calendar = Calendar; break;
+            case Notch.WorldPage world:
+                if (Weather != null) world.Weather = Weather;
+                world.Clocks = new ClockList(ClockList.DefaultPath);
+                break;
+            case Notch.TimerPage timer:
+                timer.Timer = Machine.Timer;
+                timer.Changed += Refresh;
+                break;
+        }
+        _views[type] = view;
+        PageHost.Children.Add(view);
+        return view;
+    }
+
+    void ApplyPages()
+    {
+        IslandPage[] pages = _settings.Island ? BarItems.VisiblePages(_settings).ToArray() : [];
+        if (pages.SequenceEqual(_pages)) return;
+        _pages = pages;
+        // Sayfası olmayan süre durdurulamazdı.
+        if (!pages.Contains(IslandPage.Timer)) Machine.Timer.Stop();
+        if (!pages.Contains(IslandPage.Shelf)) View<Notch.ShelfPage>()?.StopReceiving();
+        ExpandTabs(_tabsExpanded, animate: false);
+        if (_panelOpen && pages.Length > 0 && !pages.Contains(_page)) SetPage(pages[0], 0);
+    }
 
     /// <param name="direction">Kayma yönü: 1 sağdan, -1 soldan, 0 animasyonsuz.</param>
     void SetPage(IslandPage page, int direction)
     {
         _page = page;
-        MediaPage.Visibility = page == IslandPage.Media ? Visibility.Visible : Visibility.Collapsed;
-        ControlPage.Visibility = page == IslandPage.Controls ? Visibility.Visible : Visibility.Collapsed;
-        SoundPage.Visibility = page == IslandPage.Sound ? Visibility.Visible : Visibility.Collapsed;
-        NotesPage.Visibility = page == IslandPage.Notes ? Visibility.Visible : Visibility.Collapsed;
-        CalendarPage.Visibility = page == IslandPage.Calendar ? Visibility.Visible : Visibility.Collapsed;
-        WorldPage.Visibility = page == IslandPage.World ? Visibility.Visible : Visibility.Collapsed;
-        AiPage.Visibility = page == IslandPage.Ai && !_aiSessions ? Visibility.Visible : Visibility.Collapsed;
-        SessionPage.Visibility = page == IslandPage.Ai && _aiSessions ? Visibility.Visible : Visibility.Collapsed;
-        ShelfPage.Visibility = page == IslandPage.Shelf ? Visibility.Visible : Visibility.Collapsed;
-        ClipboardPage.Visibility = page == IslandPage.Clipboard ? Visibility.Visible : Visibility.Collapsed;
-        TimerPage.Visibility = page == IslandPage.Timer ? Visibility.Visible : Visibility.Collapsed;
-        PageTitle.Text = PageTitles[(int)page];
+        var shown = _views.GetValueOrDefault(ViewFor(page)) ?? Build(ViewFor(page));
+        foreach (var view in _views.Values) view.Visibility = view == shown ? Visibility.Visible : Visibility.Collapsed;
+        PageTitle.Text = Lang.T(BarItems.Pages[(int)page].Name);
         PeriodTabs.Visibility = page == IslandPage.Ai ? Visibility.Visible : Visibility.Collapsed;
         PanelDate.Visibility = page == IslandPage.Ai ? Visibility.Collapsed : Visibility.Visible;
         MarkTabs();
@@ -386,9 +445,15 @@ public partial class IslandWindow : Window
         MoreTabs.Content = expanded ? "\uE76B" : "\uE76C";
         MoreTabs.ToolTip = expanded ? Lang.T("Daha az göster") : Lang.T("Diğer sayfalar");
         var time = TimeSpan.FromMilliseconds(animate ? 180 : 0);
-        for (int i = IslandLayout.MainPages; i < PageTabs.Children.Count - 1; i++)
+        int main = IslandLayout.MainPages(_pages.Length);
+        MoreTabs.Visibility = _pages.Length > main ? Visibility.Visible : Visibility.Collapsed;
+        for (int i = 0; i < PageTabs.Children.Count - 1; i++)
+        {
+            int place = Array.IndexOf(_pages, (IslandPage)i);
+            PageTabs.Children[i].Visibility = place < 0 ? Visibility.Collapsed : Visibility.Visible;
             PageTabs.Children[i].BeginAnimation(WidthProperty,
-                new DoubleAnimation(expanded ? 36 : 0, time) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+                new DoubleAnimation(expanded || place < main ? 36 : 0, time) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+        }
         MarkTabs();
     }
 
@@ -397,7 +462,7 @@ public partial class IslandWindow : Window
     {
         for (int i = 0; i < PageTabs.Children.Count - 1; i++)
             PageTabs.Children[i].Opacity = i == (int)_page ? 1 : 0.4;
-        MoreTabs.Opacity = !_tabsExpanded && (int)_page >= IslandLayout.MainPages ? 1 : 0.4;
+        MoreTabs.Opacity = !_tabsExpanded && Array.IndexOf(_pages, _page) >= IslandLayout.MainPages(_pages.Length) ? 1 : 0.4;
     }
 
     void PeriodTab_Click(object sender, RoutedEventArgs e)
@@ -405,7 +470,7 @@ public partial class IslandWindow : Window
         int index = PeriodTabs.Children.IndexOf((UIElement)sender);
         _aiSessions = index == 0;
         if (!_aiSessions) _aiPeriod = index == 1 ? null : (UsagePeriod)(index - 2);
-        SessionPage.ShowList();
+        View<Notch.SessionList>()?.ShowList();
         SetPage(IslandPage.Ai, 0);
         Refresh();
     }
@@ -413,30 +478,30 @@ public partial class IslandWindow : Window
     void Pages_MouseWheel(object sender, MouseWheelEventArgs e)
     {
         e.Handled = true;
-        GoToPage(IslandLayout.StepPage(_page, -Math.Sign(e.Delta), _tabsExpanded));
+        GoToPage(IslandLayout.StepPage(_page, -Math.Sign(e.Delta), _tabsExpanded, _pages));
     }
 
     void UpdatePages(IslandView v, DateTime now)
     {
-        MediaPage.Active = _panelOpen && _page == IslandPage.Media;
-        ControlPage.Active = _panelOpen && _page == IslandPage.Controls;
-        SoundPage.Active = _panelOpen && _page == IslandPage.Sound;
-        NotesPage.Active = _panelOpen && _page == IslandPage.Notes;
-        CalendarPage.Active = _panelOpen && _page == IslandPage.Calendar;
-        WorldPage.Active = _panelOpen && _page == IslandPage.World;
-        ShelfPage.Active = _panelOpen && _page == IslandPage.Shelf;
-        ClipboardPage.Active = _panelOpen && _page == IslandPage.Clipboard;
+        var shown = _panelOpen ? _views.GetValueOrDefault(ViewFor(_page)) : null;
+        foreach (var view in _views.Values)
+            if (view is Notch.INotchPage page) page.Active = view == shown;
         if (!_panelOpen) return;
-        if (_page == IslandPage.Timer) TimerPage.Update(now);
         var local = now.ToLocalTime();
         PanelClock.Text = local.ToString("HH:mm");
         PanelDate.Text = local.ToString(Lang.English ? "dddd d MMMM" : "d MMMM dddd", Lang.Culture);
-        MediaPage.Update(Machine.Media);
         int selected = _aiSessions ? 0 : _aiPeriod is { } p ? (int)p + 2 : 1;
         for (int i = 0; i < PeriodTabs.Children.Count; i++) PeriodTabs.Children[i].Opacity = i == selected ? 1 : 0.45;
-        if (_page == IslandPage.Ai && _aiSessions) SessionPage.Update(Machine.Sessions.List(), now);
-        AiPage.Update(Machine.AiStatuses(now), v.Limits ?? Array.Empty<SourceLimits>(), v.Usage ?? Array.Empty<SourceUsage>(),
-            _aiPeriod, _settings.LightGlass, now);
+        switch (shown)
+        {
+            case Notch.TimerPage timer: timer.Update(now); break;
+            case Notch.MediaPage media: media.Update(Machine.Media); break;
+            case Notch.SessionList sessions: sessions.Update(Machine.Sessions.List(), now); break;
+            case Notch.AiPage ai:
+                ai.Update(Machine.AiStatuses(now), v.Limits ?? Array.Empty<SourceLimits>(), v.Usage ?? Array.Empty<SourceUsage>(),
+                    _aiPeriod, _settings.LightGlass, now);
+                break;
+        }
     }
 
     void UpdateIdle(IslandView v, DateTime now)
@@ -742,7 +807,7 @@ public partial class IslandWindow : Window
         Brush? brush = image == null ? null : new ImageBrush(image) { Stretch = Stretch.UniformToFill };
         ArtSmall.Background = brush;
         ArtBubble.Background = brush;
-        MediaPage.SetArtwork(image);
+        View<Notch.MediaPage>()?.SetArtwork(image);
     }
 
     // ---------- Küçük animasyonlar (yalnızca görünürken çalışır) ----------
@@ -1001,7 +1066,7 @@ public partial class IslandWindow : Window
 
     // ---------- Dosya bırakma ----------
 
-    static bool AcceptsDrop(DragEventArgs e) => !Notch.ShelfPage.Dragging && e.Data.GetDataPresent(DataFormats.FileDrop);
+    bool AcceptsDrop(DragEventArgs e) => _pages.Contains(IslandPage.Shelf) && !Notch.ShelfPage.Dragging && e.Data.GetDataPresent(DataFormats.FileDrop);
 
     void Island_DragEnter(object sender, DragEventArgs e)
     {

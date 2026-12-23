@@ -87,6 +87,8 @@ public sealed class PermissionQueue
     /// <summary>Kararı araca bırakır (süre doldu ya da terminalde yanıtlandı).</summary>
     public void Dismiss(PermissionTicket ticket) => DismissWhere(t => t == ticket);
 
+    public void DismissAll() => DismissWhere(_ => true);
+
     /// <summary>
     /// Terminalde verilen yanıt ayrıca bildirilmez; oturumun sonraki kancalarından anlaşılır.
     /// PreToolUse kullanılmaz: Claude aynı anda birkaç araç çağırınca bekleyen isteği yanlışlıkla kapatırdı.

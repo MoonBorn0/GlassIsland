@@ -69,6 +69,18 @@ internal sealed class CalendarService : IDisposable
         _ = RefreshAsync();
     }
 
+    /// <summary>Takvimi gösteren yer kalmadı: yenilemeyi durdurur, okunan takvimi bellekten atar.</summary>
+    public void Stop()
+    {
+        lock (_gate)
+        {
+            if (!_started || _disposed) return;
+            _started = false;
+            Replace(null);
+        }
+        Changed?.Invoke();
+    }
+
     public bool Set(string text)
     {
         if (!CalendarSource.TryParse(text, out var source) || source == null)

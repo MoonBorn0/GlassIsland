@@ -18,7 +18,7 @@ namespace GlassIsland.App;
 
 internal partial class SettingsWindow : Window
 {
-    internal enum SettingsPage { General, Island, Dock, Launcher, Workspaces, Quiet, Ai }
+    internal enum SettingsPage { General, Customize, Island, Dock, Launcher, Workspaces, Quiet, Ai }
 
     static readonly SolidColorBrush RowBg = Frozen(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF));
     static readonly SolidColorBrush RowHoverBg = Frozen(Color.FromArgb(0x1C, 0xFF, 0xFF, 0xFF));
@@ -30,6 +30,7 @@ internal partial class SettingsWindow : Window
     static readonly (SettingsPage Page, string Glyph, string NavTitle, string PageTitle)[] Pages =
     {
         (SettingsPage.General, "\uE713", "Genel", "Genel"),
+        (SettingsPage.Customize, "\uE70F", "Kişiselleştir", "Barları kişiselleştir"),
         (SettingsPage.Island, "\uE771", "Ada", "Ada"),
         (SettingsPage.Dock, "\uE737", "Dock", "Dock ve görev çubuğu"),
         (SettingsPage.Launcher, "\uE721", "Başlatıcı", "Başlatıcı ve ekran görüntüsü"),
@@ -213,6 +214,7 @@ internal partial class SettingsWindow : Window
         switch (_page)
         {
             case SettingsPage.General: BuildGeneral(); break;
+            case SettingsPage.Customize: BuildCustomize(); break;
             case SettingsPage.Island: BuildIsland(); break;
             case SettingsPage.Dock: BuildDock(); break;
             case SettingsPage.Launcher: BuildLauncher(); break;
@@ -238,11 +240,6 @@ internal partial class SettingsWindow : Window
             () => _settings.StartWithWindows,
             v => _settings.StartWithWindows = v);
 
-        Switch(Lang.T("Kenar çubuğu"),
-            Lang.T("Ana ekranın sol kenarındaki ince kulptan açılır: projeler, dosyalar ve bugün."),
-            () => _settings.SidePanel,
-            v => _settings.SidePanel = v);
-
         Switch(Lang.T("Yeni sürümü haber ver"),
             Lang.T("Günde bir kez yeni sürüm olup olmadığına bakar."),
             () => _settings.CheckUpdates,
@@ -265,6 +262,117 @@ internal partial class SettingsWindow : Window
             Opacity = 0.5,
             Margin = new Thickness(4, 10, 0, 0),
         });
+    }
+
+    void BuildCustomize()
+    {
+        Rows.Children.Add(new TextBlock
+        {
+            Text = Lang.T("Kullanmadığın parçaya tıkla: bardan kalkar ve arkada çalışmaz. Geri eklemek için yeniden tıkla."),
+            FontSize = 12.5,
+            Opacity = 0.65,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(4, 0, 4, 14),
+        });
+
+        var island = BarCard(Lang.T("Ada"), Lang.T("Kapalıyken yalnızca not hatırlatmaları için görünür."),
+            () => _settings.Island, v => _settings.Island = v);
+        AddParts(island, BarItems.Pages, Lang.T("Sayfalar"));
+        var events = AddParts(island, BarItems.Events, Lang.T("Kendiliğinden görünenler"));
+        events.Children.Add(PartTile("\uE896", Lang.T("İndirmeler"),
+            () => _settings.ShowDownloads, v => _settings.ShowDownloads = v,
+            Lang.T("İndirilenler klasöründeki aktif indirmeleri takip eder.")));
+        events.Children.Add(PartTile("\uE7BA", Lang.T("Yoran uygulama uyarısı"),
+            () => _settings.StrainAlerts, v => _settings.StrainAlerts = v,
+            Lang.T("İşlemci ya da bellek 1 dakika boyunca %90'ın üstünde kalırsa haber verir.")));
+        events.Children.Add(PartTile("\uEA8F", Lang.T("Windows bildirimleri"),
+            () => _settings.IslandNotifications, v => _settings.IslandNotifications = v));
+        events.Children.Add(PartTile("\uE76E", Lang.T("Evcil hayvan (Filiz)"),
+            () => _settings.Pet, v => _settings.Pet = v,
+            Lang.T("Boştaki adada küçük bir arkadaş görünür.")));
+
+        var warning = new TextBlock
+        {
+            Text = Lang.T("Windows bildirimlere erişime izin vermiyor. Ayarlar > Gizlilik ve güvenlik > Bildirimler bölümünden masaüstü uygulamalarına izin verebilirsin."),
+            FontSize = 12,
+            Foreground = WarningBrush,
+            TextWrapping = TextWrapping.Wrap,
+            Visibility = Visibility.Collapsed,
+        };
+        island.Children.Add(warning);
+        _refreshers.Add(() => warning.Visibility = _settings.IslandNotifications && !NotificationService.Allowed
+            ? Visibility.Visible : Visibility.Collapsed);
+
+        var dock = BarCard(Lang.T("Dock"), Lang.T("Uygulama eklemek ya da çıkarmak için dock'taki simgeye sağ tıkla."),
+            () => _settings.Dock, SetDock);
+        AddParts(dock, BarItems.Dock);
+
+        var side = BarCard(Lang.T("Kenar çubuğu"),
+            Lang.T("Ana ekranın sol kenarındaki ince kulptan açılır: projeler, dosyalar ve bugün."),
+            () => _settings.SidePanel, v => _settings.SidePanel = v);
+        AddParts(side, BarItems.Side);
+    }
+
+    StackPanel BarCard(string title, string? description, Func<bool> get, Action<bool> set)
+    {
+        var toggle = new ToggleButton { Style = (Style)Resources["Switch"] };
+        AutomationProperties.SetName(toggle, title);
+        var stack = new StackPanel();
+        stack.Children.Add(RowHeader(title, description, toggle, bar: true));
+        var parts = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
+        stack.Children.Add(parts);
+        Rows.Children.Add(Card(stack));
+
+        toggle.Click += (_, _) =>
+        {
+            if (_reloading) return;
+            set(toggle.IsChecked == true);
+            _apply(_settings);
+            Reload();
+        };
+        _refreshers.Add(() => toggle.IsChecked = parts.IsEnabled = get());
+        return parts;
+    }
+
+    WrapPanel AddParts(StackPanel stack, IEnumerable<BarItem> items, string? label = null)
+    {
+        if (label != null)
+        {
+            stack.Children.Add(new TextBlock
+            {
+                Text = label,
+                FontSize = 12,
+                Opacity = 0.65,
+                Margin = new Thickness(0, 0, 0, 6),
+            });
+        }
+        var tiles = new WrapPanel();
+        foreach (var item in items)
+            tiles.Children.Add(PartTile(item.Glyph, Lang.T(item.Name),
+                () => _settings.Shows(item.Key), on => _settings.Show(item.Key, on)));
+        stack.Children.Add(tiles);
+        return tiles;
+    }
+
+    ToggleButton PartTile(string glyph, string name, Func<bool> get, Action<bool> set, string? tooltip = null)
+    {
+        var tile = new ToggleButton
+        {
+            Style = (Style)Resources["PartTile"],
+            Tag = glyph,
+            Content = name,
+            ToolTip = tooltip,
+        };
+        AutomationProperties.SetName(tile, name);
+        tile.Click += (_, _) =>
+        {
+            if (_reloading) return;
+            set(tile.IsChecked == true);
+            _apply(_settings);
+            Reload();
+        };
+        _refreshers.Add(() => tile.IsChecked = get());
+        return tile;
     }
 
     void BuildIsland()
@@ -290,28 +398,6 @@ internal partial class SettingsWindow : Window
             () => _settings.LightGlass,
             v => _settings.LightGlass = v);
 
-        Switch(Lang.T("Evcil hayvan (Filiz)"),
-            Lang.T("Boştaki adada küçük bir arkadaş görünür."),
-            () => _settings.Pet,
-            v => _settings.Pet = v);
-
-        Switch(Lang.T("İndirmeleri adada göster"),
-            Lang.T("İndirilenler klasöründeki aktif indirmeleri takip eder."),
-            () => _settings.ShowDownloads,
-            v => _settings.ShowDownloads = v);
-
-        Switch(Lang.T("Bilgisayarı yoran uygulamayı göster"),
-            Lang.T("İşlemci ya da bellek 1 dakika boyunca %90'ın üstünde kalırsa haber verir."),
-            () => _settings.StrainAlerts,
-            v => _settings.StrainAlerts = v);
-
-        Switch(Lang.T("Bildirimleri adada göster"), null,
-            () => _settings.IslandNotifications,
-            v => _settings.IslandNotifications = v,
-            warning: () => _settings.IslandNotifications && !NotificationService.Allowed
-                ? Lang.T("Windows bildirimlere erişime izin vermiyor. Ayarlar > Gizlilik ve güvenlik > Bildirimler bölümünden masaüstü uygulamalarına izin verebilirsin.")
-                : null);
-
         Switch(Lang.T("Windows ses kutusunu gizle"), null,
             () => _settings.HideNativeOsd,
             v => _settings.HideNativeOsd = v);
@@ -321,15 +407,16 @@ internal partial class SettingsWindow : Window
             v => _settings.ClipboardHistory = v);
     }
 
+    void SetDock(bool on)
+    {
+        _settings.Dock = on;
+        if (!on) _settings.ReplaceTaskbar = false;
+    }
+
     void BuildDock()
     {
         Switch(Lang.T("Dock (Windows görev çubuğu otomatik gizlenir)"), null,
-            () => _settings.Dock,
-            v =>
-            {
-                _settings.Dock = v;
-                if (!v) _settings.ReplaceTaskbar = false;
-            });
+            () => _settings.Dock, SetDock);
 
         Switch(Lang.T("Windows görev çubuğunun yerini al"),
             Lang.T("Dock açıkken ana ekrandaki görev çubuğunu tamamen gizler."),
@@ -766,23 +853,12 @@ internal partial class SettingsWindow : Window
     // ---------- Row Helpers ----------
 
     void Switch(string title, string? description, Func<bool> get, Action<bool> set,
-        bool applyOnSet = true, Func<string?>? warning = null)
+        bool applyOnSet = true)
     {
         var toggle = new ToggleButton { Style = (Style)Resources["Switch"] };
         AutomationProperties.SetName(toggle, title);
 
-        TextBlock? warnBlock = warning != null
-            ? new TextBlock
-            {
-                FontSize = 12,
-                Foreground = WarningBrush,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 6, 0, 0),
-                Visibility = Visibility.Collapsed,
-            }
-            : null;
-
-        var card = Row(title, description, toggle, warnBlock);
+        var card = Row(title, description, toggle);
         card.Cursor = Cursors.Hand;
         card.MouseEnter += (_, _) => card.Background = RowHoverBg;
         card.MouseLeave += (_, _) => card.Background = RowBg;
@@ -804,16 +880,7 @@ internal partial class SettingsWindow : Window
             Commit(next);
         };
 
-        _refreshers.Add(() =>
-        {
-            toggle.IsChecked = get();
-            if (warnBlock != null && warning != null)
-            {
-                var text = warning();
-                warnBlock.Text = text ?? "";
-                warnBlock.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
-            }
-        });
+        _refreshers.Add(() => toggle.IsChecked = get());
 
         Rows.Children.Add(card);
     }
@@ -970,7 +1037,10 @@ internal partial class SettingsWindow : Window
         Child = child,
     };
 
-    static Border Row(string title, string? description, FrameworkElement control, TextBlock? warning = null)
+    static Border Row(string title, string? description, FrameworkElement control) =>
+        Card(RowHeader(title, description, control));
+
+    static DockPanel RowHeader(string title, string? description, FrameworkElement control, bool bar = false)
     {
         var dock = new DockPanel { LastChildFill = true };
 
@@ -983,7 +1053,8 @@ internal partial class SettingsWindow : Window
         left.Children.Add(new TextBlock
         {
             Text = title,
-            FontSize = 13.5,
+            FontSize = bar ? 14 : 13.5,
+            FontWeight = bar ? FontWeights.SemiBold : FontWeights.Normal,
             Foreground = TextBrush,
             TextWrapping = TextWrapping.Wrap,
         });
@@ -1001,10 +1072,9 @@ internal partial class SettingsWindow : Window
             });
         }
 
-        if (warning != null) left.Children.Add(warning);
         dock.Children.Add(left);
 
-        return Card(dock);
+        return dock;
     }
 
     // ---------- Window Events & Utilities ----------

@@ -43,7 +43,7 @@ internal sealed class SystemStatsService(IslandWindow window, AppSettings settin
     async void WatchStrain(SystemStats stats)
     {
         // Rahatsız Etmeyin açıkken kart zaten görünmez; uyarı hakkı boşa gitmesin.
-        if (!settings.StrainAlerts || settings.DoNotDisturb) { _strain.Reset(); return; }
+        if (!settings.Island || !settings.StrainAlerts || settings.DoNotDisturb) { _strain.Reset(); return; }
         if (_strain.Update(stats, DateTime.UtcNow) is not { } kind) return;
         var notice = await Task.Run(() => ProcessLoads.Describe(kind, stats));
         window.Machine.ShowNotice(notice);

@@ -20,6 +20,7 @@ internal sealed class CaptureService(IslandWindow window) : IDisposable
     readonly CameraMonitor _camera = new();
     Timer? _timer;
     int _busy;
+    bool _disposed;
     string _shown = "";
 
     public void Start() => _timer = new Timer(_ => Poll(), null, 2000, 2000);
@@ -34,7 +35,7 @@ internal sealed class CaptureService(IslandWindow window) : IDisposable
             var text = use.Describe();
             if (text == _shown) return;
             _shown = text;
-            window.Dispatcher.BeginInvoke(() => { window.Machine.SetCapture(use); window.Refresh(); });
+            window.Dispatcher.BeginInvoke(() => { if (_disposed) return; window.Machine.SetCapture(use); window.Refresh(); });
         }
         catch (Exception e) when (e is COMException or InvalidCastException or UnauthorizedAccessException) { /* ses hizmeti yeniden başlıyor olabilir */ }
         finally { Interlocked.Exchange(ref _busy, 0); }
@@ -73,6 +74,7 @@ internal sealed class CaptureService(IslandWindow window) : IDisposable
 
     public void Dispose()
     {
+        _disposed = true;
         _timer?.Dispose();
         _camera.Dispose();
     }

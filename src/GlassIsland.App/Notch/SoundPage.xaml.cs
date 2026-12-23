@@ -17,7 +17,7 @@ using UserControl = System.Windows.Controls.UserControl;
 namespace GlassIsland.App.Notch;
 
 /// <summary>Uygulamaların sesi ayrı ayrı ve çıkış cihazı seçimi.</summary>
-internal partial class SoundPage : UserControl
+internal partial class SoundPage : UserControl, INotchPage
 {
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
     readonly Dictionary<string, AppRow> _rows = new(StringComparer.OrdinalIgnoreCase);

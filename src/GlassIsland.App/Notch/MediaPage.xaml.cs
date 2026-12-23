@@ -14,7 +14,7 @@ namespace GlassIsland.App.Notch;
 internal readonly record struct MediaTimeline(TimeSpan Position, TimeSpan Duration);
 
 /// <summary>Çentik panelindeki müzik sayfası: dönen plak, süre çizgisi ve oynatma düğmeleri.</summary>
-internal partial class MediaPage : UserControl
+internal partial class MediaPage : UserControl, INotchPage
 {
     readonly DispatcherTimer _timelineTimer;
     Func<MediaTimeline?>? _readTimeline;

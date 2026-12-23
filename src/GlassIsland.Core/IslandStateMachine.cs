@@ -108,6 +108,31 @@ public sealed class IslandStateMachine
         }
     }
 
+    bool _showAi = true;
+
+    /// <summary>Kapalıyken yapay zekâ adada hiç görünmez, izin isteği de alınmaz; durumlar yalnızca dock rozetleri için tutulur.</summary>
+    public bool ShowAi
+    {
+        get => _showAi;
+        set
+        {
+            _showAi = value;
+            if (value) return;
+            Permissions.DismissAll();
+            _limits.Clear();
+            _usage.Clear();
+            _pendingLimits.Clear();
+            _limitAlerts.Clear();
+        }
+    }
+
+    /// <summary>Yapay zekâ izleyicileri durdu: son durumlar ekranda kalmasın.</summary>
+    public void ClearAi()
+    {
+        _ai.Clear();
+        Sessions.Clear();
+    }
+
     public void SetMedia(MediaInfo? media, DateTime? now = null)
     {
         if (!_doNotDisturb && media != null && (_media == null || _media.Title != media.Title || (!_media.IsPlaying && media.IsPlaying)))
@@ -125,6 +150,7 @@ public sealed class IslandStateMachine
     /// <summary>Kaynağın son bilinen abonelik limitleri (her görünüme eklenir; süresi geçen pencereler düşer).</summary>
     public void SetLimits(SourceLimits limits)
     {
+        if (!_showAi) return;
         _limits[limits.Source] = limits;
         _pendingLimits.Enqueue(limits);
     }
@@ -141,7 +167,10 @@ public sealed class IslandStateMachine
     public void DismissLimitAlert(DateTime? now = null) => _limitAlerts.Dismiss(now ?? DateTime.UtcNow);
 
     /// <summary>Kaynağın dönem kullanım özeti (bugün / 7 gün / 30 gün).</summary>
-    public void SetUsage(SourceUsage usage) => _usage[usage.Source] = usage;
+    public void SetUsage(SourceUsage usage)
+    {
+        if (_showAi) _usage[usage.Source] = usage;
+    }
 
     public void SetSystemStats(SystemStats stats) => _system = stats;
 
@@ -287,7 +316,7 @@ public sealed class IslandStateMachine
             return new IslandView(IslandViewKind.Update, Update: u.Update);
         if (!_doNotDisturb && _downloadCard is { } card && now < _downloadUntil)
             return new IslandView(IslandViewKind.Download, DownloadCard: card);
-        var ais = ActiveAi(now);
+        var ais = _showAi ? ActiveAi(now) : [];
         if (ais.Count == 0 || _media == null) _mediaInFront = false;
         if (_mediaInFront && _media is { } front && ais[0].State != AiState.Waiting)
             return new IslandView(IslandViewKind.Media, Media: front, Secondary: new IslandSecondary(Ai: ais[0]));

@@ -17,19 +17,24 @@ internal sealed class MediaService : IDisposable
     Session? _session;
     string? _lastArtKey;
     int _updateSeq;
-    bool _playing;
+    bool _playing, _disposed;
     volatile bool _timelineDirty = true;
     (TimeSpan Position, TimeSpan Duration, DateTimeOffset At) _timeline;
 
     public MediaService(IslandWindow window)
     {
         _window = window;
-        window.PlayPauseRequested += () => Run(s => s.TryTogglePlayPauseAsync().AsTask());
-        window.NextRequested += () => Run(s => s.TrySkipNextAsync().AsTask());
-        window.PreviousRequested += () => Run(s => s.TrySkipPreviousAsync().AsTask());
-        window.SeekRequested += position => Run(s => s.TryChangePlaybackPositionAsync(position.Ticks).AsTask());
+        window.PlayPauseRequested += PlayPause;
+        window.NextRequested += Next;
+        window.PreviousRequested += Previous;
+        window.SeekRequested += Seek;
         window.ReadTimeline = ReadTimeline;
     }
+
+    void PlayPause() => Run(s => s.TryTogglePlayPauseAsync().AsTask());
+    void Next() => Run(s => s.TrySkipNextAsync().AsTask());
+    void Previous() => Run(s => s.TrySkipPreviousAsync().AsTask());
+    void Seek(TimeSpan position) => Run(s => s.TryChangePlaybackPositionAsync(position.Ticks).AsTask());
 
     /// <summary>Oynatıcı konumu yalnızca arada bir bildirir; aradaki süre saatle tamamlanır. Süre bilinmiyorsa null.</summary>
     Notch.MediaTimeline? ReadTimeline()
@@ -56,14 +61,17 @@ internal sealed class MediaService : IDisposable
         try
         {
             _manager = await SessionManager.RequestAsync();
-            _manager.CurrentSessionChanged += (_, _) => _window.Dispatcher.BeginInvoke(Attach);
+            _manager.CurrentSessionChanged += OnSessionChanged;
             _window.Dispatcher.Invoke(Attach);
         }
         catch { /* Medya API'si yok: müzik özelliği kapalı */ }
     }
 
+    void OnSessionChanged(SessionManager sender, object args) => _window.Dispatcher.BeginInvoke(Attach);
+
     void Attach()
     {
+        if (_disposed) return;
         if (_session != null)
         {
             _session.MediaPropertiesChanged -= OnChanged;
@@ -173,11 +181,19 @@ internal sealed class MediaService : IDisposable
 
     public void Dispose()
     {
+        _disposed = true;
+        _window.PlayPauseRequested -= PlayPause;
+        _window.NextRequested -= Next;
+        _window.PreviousRequested -= Previous;
+        _window.SeekRequested -= Seek;
+        _window.ReadTimeline = null;
+        if (_manager != null) _manager.CurrentSessionChanged -= OnSessionChanged;
         if (_session != null)
         {
             _session.MediaPropertiesChanged -= OnChanged;
             _session.PlaybackInfoChanged -= OnChanged;
             _session.TimelinePropertiesChanged -= OnTimeline;
+            _session = null; // yarım kalan UpdateAsync sonucunu uygulamasın
         }
     }
 }

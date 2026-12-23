@@ -1151,7 +1151,7 @@ public partial class LauncherWindow : Window
         if (item.Kind == LauncherItemKind.File)
         {
             AddFileAction("Klasörde göster", () => Services.DownloadService.Reveal(item.Id));
-            AddFileAction("Rafa at", () => _island.Shelf.Add([item.Id]));
+            if (_settings.UsesShelf()) AddFileAction("Rafa at", () => _island.Shelf.Add([item.Id]));
             AddFileAction("Yolu kopyala", () => Clipboard.SetDataObject(item.Id, true));
             return;
 

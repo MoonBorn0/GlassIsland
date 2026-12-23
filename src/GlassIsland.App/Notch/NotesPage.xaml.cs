@@ -14,7 +14,7 @@ using UserControl = System.Windows.Controls.UserControl;
 namespace GlassIsland.App.Notch;
 
 /// <summary>Notlar ve yapılacaklar. Tıklanan not yapıldı sayılır, yeniden tıklanınca geri açılır.</summary>
-internal partial class NotesPage : UserControl
+internal partial class NotesPage : UserControl, INotchPage
 {
     static readonly SolidColorBrush RemindedBrush = new(Color.FromRgb(0xFF, 0xB5, 0x47));
     NoteList? _notes;

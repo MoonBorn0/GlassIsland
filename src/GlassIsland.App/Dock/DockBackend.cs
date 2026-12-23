@@ -66,6 +66,8 @@ public sealed class DockBackend : IDockBackend, IDisposable
         if (!_enabled)
         {
             StopWatching();
+            // Simgeler ve pencere listesi bellekte kalmasın; açılınca yeniden okunur.
+            (_pins, _groups, _items, _monitors, _icons, _pinsLoaded) = ([], [], [], new(), new(), false);
             return;
         }
 

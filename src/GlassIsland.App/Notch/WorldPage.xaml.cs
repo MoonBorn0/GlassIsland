@@ -15,7 +15,7 @@ using WeatherInfo = GlassIsland.Core.Weather;
 
 namespace GlassIsland.App.Notch;
 
-internal partial class WorldPage : UserControl
+internal partial class WorldPage : UserControl, INotchPage
 {
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     readonly DispatcherTimer _hint = new() { Interval = TimeSpan.FromSeconds(4) };

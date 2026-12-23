@@ -61,20 +61,28 @@ public static class IslandLayout
     }
 
     /// <summary>Panel açılırken hangi sayfa gelsin: çalan müzik ya da yapay zeka varsa onunki, yoksa son bakılan.</summary>
-    public static IslandPage PageFor(IslandViewKind kind, IslandPage last) => kind switch
+    /// <param name="pages">Kullanıcının çıkarmadığı sayfalar; boş olamaz.</param>
+    public static IslandPage PageFor(IslandViewKind kind, IslandPage last, IReadOnlyList<IslandPage> pages)
     {
-        IslandViewKind.Media => IslandPage.Media,
-        IslandViewKind.Ai => IslandPage.Ai,
-        IslandViewKind.Timer => IslandPage.Timer,
-        _ => last,
-    };
+        var page = kind switch
+        {
+            IslandViewKind.Media => IslandPage.Media,
+            IslandViewKind.Ai => IslandPage.Ai,
+            IslandViewKind.Timer => IslandPage.Timer,
+            _ => last,
+        };
+        return pages.Contains(page) ? page : pages.Contains(last) ? last : pages[0];
+    }
 
-    /// <summary>Altta her zaman görünen simge sayısı: müzik, yapay zekâ ve kontrol merkezi. Kalanlar okla açılır.</summary>
-    public const int MainPages = 3;
+    /// <summary>Altta her zaman görünen simge sayısı: ilk üç sayfa, kalanlar okla açılır. Dört sayfada ok yerine dördüncü simge durur.</summary>
+    public static int MainPages(int pages) => pages <= 4 ? pages : 3;
 
-    /// <summary>Tekerlekle gidilecek sayfa. Simgeler kapalıyken yalnızca ilk üç sayfa arasında gezilir.</summary>
-    public static IslandPage StepPage(IslandPage page, int step, bool expanded) =>
-        (IslandPage)Math.Clamp((int)page + step, 0, (expanded ? Enum.GetValues<IslandPage>().Length : MainPages) - 1);
+    /// <summary>Tekerlekle gidilecek sayfa. Simgeler kapalıyken yalnızca her zaman görünen sayfalar arasında gezilir.</summary>
+    public static IslandPage StepPage(IslandPage page, int step, bool expanded, IReadOnlyList<IslandPage> pages)
+    {
+        int index = Enumerable.Range(0, pages.Count).FirstOrDefault(i => pages[i] == page);
+        return pages[Math.Clamp(index + step, 0, (expanded ? pages.Count : MainPages(pages.Count)) - 1)];
+    }
 }
 
 public enum IslandPage { Media, Ai, Controls, Sound, Shelf, Clipboard, Notes, Calendar, World, Timer }

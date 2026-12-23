@@ -19,6 +19,7 @@ internal sealed class DownloadService : IDisposable
     readonly DownloadTracker _tracker = new();
     readonly Timer _timer;
     FileSystemWatcher? _watcher;
+    bool _disposed;
 
     public DownloadService(IslandWindow window, AppSettings settings, string folder)
     {
@@ -83,6 +84,7 @@ internal sealed class DownloadService : IDisposable
         }
         _window.Dispatcher.BeginInvoke(() =>
         {
+            if (_disposed) return;
             bool show = _settings.ShowDownloads;
             _window.Machine.SetDownload(show ? current : null, now);
             if (show && done != null) _window.Machine.DownloadFinished(done, now);
@@ -126,6 +128,7 @@ internal sealed class DownloadService : IDisposable
 
     public void Dispose()
     {
+        _disposed = true;
         _watcher?.Dispose();
         _timer.Dispose();
     }

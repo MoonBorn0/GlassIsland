@@ -13,7 +13,7 @@ using UserControl = System.Windows.Controls.UserControl;
 namespace GlassIsland.App.Notch;
 
 /// <summary>Pano geçmişi: tıklanan metin yeniden panoya kopyalanır.</summary>
-internal partial class ClipboardPage : UserControl
+internal partial class ClipboardPage : UserControl, INotchPage
 {
     static string Hint => Lang.T("Kopyalamak için tıkla");
     ClipboardHistory? _history;
