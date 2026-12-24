@@ -26,6 +26,7 @@ internal sealed class LyricsService : IDisposable
 
     public void Start()
     {
+        _window.LyricsOn = true;
         _window.SongChanged += OnSongChanged;
         OnSongChanged();
     }
@@ -73,7 +74,7 @@ internal sealed class LyricsService : IDisposable
         _pending?.Cancel();
         _pending?.Dispose();
         _pending = null;
-        try { _window.Dispatcher.Invoke(() => _window.SetLyrics(null)); } catch { }
+        try { _window.Dispatcher.Invoke(() => { _window.LyricsOn = false; _window.SetLyrics(null); }); } catch { }
         _feed.Dispose();
     }
 }

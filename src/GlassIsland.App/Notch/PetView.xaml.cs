@@ -91,10 +91,19 @@ internal partial class PetView : UserControl
             };
             Timeline.SetDesiredFrameRate(flap, 30);
             Wing.BeginAnimation(RotateTransform.AngleProperty, flap);
+            var knifeFlap = new DoubleAnimation(0, 14, TimeSpan.FromMilliseconds(90))
+            {
+                AutoReverse = true,
+                RepeatBehavior = RepeatBehavior.Forever,
+                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+            };
+            Timeline.SetDesiredFrameRate(knifeFlap, 30);
+            KnifeArm.BeginAnimation(RotateTransform.AngleProperty, knifeFlap);
         }
         else
         {
             Wing.BeginAnimation(RotateTransform.AngleProperty, null);
+            KnifeArm.BeginAnimation(RotateTransform.AngleProperty, null);
         }
     }
 
@@ -108,6 +117,15 @@ internal partial class PetView : UserControl
             EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseInOut },
         };
         Tilt.BeginAnimation(RotateTransform.AngleProperty, peck);
+        // Minik zararsız doğrama salınımı
+        var chop = new DoubleAnimation(0, 18, TimeSpan.FromMilliseconds(140))
+        {
+            AutoReverse = true,
+            RepeatBehavior = new RepeatBehavior(2),
+            FillBehavior = FillBehavior.Stop,
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseInOut },
+        };
+        KnifeArm.BeginAnimation(RotateTransform.AngleProperty, chop);
     }
 
     public void Land()
@@ -147,6 +165,7 @@ internal partial class PetView : UserControl
         Hop.BeginAnimation(TranslateTransform.YProperty, null);
         Squash.BeginAnimation(ScaleTransform.ScaleYProperty, null);
         Tilt.BeginAnimation(RotateTransform.AngleProperty, null);
+        KnifeArm.BeginAnimation(RotateTransform.AngleProperty, null);
     }
 
     void Update()

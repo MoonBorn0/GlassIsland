@@ -61,6 +61,9 @@ public partial class IslandWindow : Window
         SongChanged?.Invoke();
     }
 
+    /// <summary>Şarkı sözleri özelliği açık: sözü olmayan şarkıda da ada uzar, şarkının adı yazar.</summary>
+    internal bool LyricsOn { get; set; }
+
     internal void SetLyrics(IReadOnlyList<LyricLine>? lines)
     {
         _lyrics = lines is { Count: > 0 } ? lines : null;
@@ -121,7 +124,7 @@ public partial class IslandWindow : Window
     readonly Brush _waitingRimLight;
     readonly DispatcherTimer _tick;
     IReadOnlyList<LyricLine>? _lyrics;
-    bool LyricsReady => _lyrics != null && Machine.Media is { IsPlaying: true } && !_fullscreen && !Machine.DoNotDisturb && ReadTimeline?.Invoke() != null;
+    bool LyricsReady => LyricsOn && Song != null && Machine.Media is { IsPlaying: true } && !_fullscreen && !Machine.DoNotDisturb;
     readonly RotateTransform _discSpin = new();
     // Fare ayrıldı mı diye bakan kısa zamanlayıcı (bkz. Island_MouseLeave).
     readonly DispatcherTimer _leaveCheck = new() { Interval = TimeSpan.FromMilliseconds(40) };
@@ -352,7 +355,7 @@ public partial class IslandWindow : Window
             if (v.Ai is { State: not AiState.Running }) _aiSessions = true;
             SetPage(IslandLayout.PageFor(v.Kind, _page, _pages), 0);
         }
-        // İçeri çekilmiş görünüm: fare üstünde değilse söz hazırsa sözler kalır, yoksa pil ve saat görünür.
+        // İçeri çekilmiş görünüm: fare üstünde değilse söz ya da şarkı adı kalır, yoksa pil ve saat görünür.
         if (v.Tucked && !_hovered) v = IslandLayout.Tuck(v, Machine.Media, LyricsReady);
         else if (!v.Tucked && v.Kind == IslandViewKind.Media && LyricsReady) v = v with { Lyrics = true };
         bool kindChanged = v.Kind != _view.Kind && !(open && _panelOpen);
@@ -871,13 +874,14 @@ public partial class IslandWindow : Window
     /// <summary>Her yenilemede (200 ms) çağrılır; yazı yalnızca satır değişince değişir.</summary>
     void UpdateLyrics()
     {
+        string? mediaTitle = Machine.Media?.Title;
+        string title = string.IsNullOrWhiteSpace(mediaTitle) ? Lang.T("Bilinmeyen parça") : mediaTitle;
         if (_lyrics == null)
         {
             View<Notch.MediaPage>()?.SetLyric(null, "");
+            if (_view.Kind == IslandViewKind.Media && _view.Lyrics && !_panelOpen) SetCompactLyric(title);
             return;
         }
-        string? mediaTitle = Machine.Media?.Title;
-        string title = string.IsNullOrWhiteSpace(mediaTitle) ? Lang.T("Bilinmeyen parça") : mediaTitle;
         string closed, current, next;
         if (ReadTimeline?.Invoke() is { } timeline)
         {
