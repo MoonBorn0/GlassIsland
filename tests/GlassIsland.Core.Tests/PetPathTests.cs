@@ -43,4 +43,119 @@ public class PetPathTests
             Assert.True(right + pet <= tabsLeft - 4 || left >= tabsRight + 4);
         }
     }
+
+    [Theory]
+    [InlineData(40, 80, 100, 80, 22)]
+    [InlineData(300, 80, 120, 80, 40)]
+    [InlineData(208, 4, 120, 80, 0)]
+    public void Flight_endpoints_are_exact(double fromX, double fromY, double toX, double toY, double rise)
+    {
+        var points = PetPath.Flight(fromX, fromY, toX, toY, rise);
+
+        Assert.Equal(49, points.Count);
+        Assert.Equal((fromX, fromY), points[0]);
+        Assert.Equal((toX, toY), points[^1]);
+    }
+
+    [Theory]
+    [InlineData(40, 100)]
+    [InlineData(100, 40)]
+    public void Flight_x_keeps_steady_speed_and_no_large_reversal(double fromX, double toX)
+    {
+        var points = PetPath.Flight(fromX, 80, toX, 80, 22);
+        int n = points.Count - 1;
+        double dir = Math.Sign(toX - fromX);
+        double avgStep = Math.Abs(toX - fromX) / n;
+        double furthest = 0;
+
+        for (int i = 1; i <= n; i++)
+        {
+            double t = (double)i / n;
+            double step = (points[i].X - points[i - 1].X) * dir;
+            if (t >= 0.2 && t <= 0.8)
+                Assert.True(step >= avgStep * 0.2);
+
+            double progress = (points[i].X - fromX) * dir;
+            furthest = Math.Max(furthest, progress);
+            Assert.True(furthest - progress <= 1.5);
+            Assert.True(progress >= -1.5);
+        }
+    }
+
+    [Fact]
+    public void Flight_peak_reaches_top_and_has_no_kink()
+    {
+        var exact = PetPath.Flight(40, 80, 100, 80, 40, samples: 100);
+        double top = 80 - 40;
+        Assert.Equal(top, exact.Min(p => p.Y), 10);
+
+        var points = PetPath.Flight(40, 80, 100, 80, 40);
+        Assert.InRange(points.Min(p => p.Y), top, top + 0.5);
+
+        double maxD2X = 0, maxD2Y = 0;
+        for (int i = 1; i < points.Count - 1; i++)
+        {
+            double d2x = Math.Abs((points[i + 1].X - points[i].X) - (points[i].X - points[i - 1].X));
+            double d2y = Math.Abs((points[i + 1].Y - points[i].Y) - (points[i].Y - points[i - 1].Y));
+            maxD2X = Math.Max(maxD2X, d2x);
+            maxD2Y = Math.Max(maxD2Y, d2y);
+        }
+
+        Assert.True(maxD2X < 0.75);
+        Assert.True(maxD2Y < 0.75);
+    }
+
+    [Fact]
+    public void HopTarget_stays_within_zone_and_64px_for_many_rolls()
+    {
+        var zones = PetPath.Ground(440, 3 * 36);
+        var narrow = new (double Left, double Right)[] { (20, 50) };
+
+        for (int z = 0; z < zones.Count; z++)
+        {
+            var (left, right) = zones[z];
+            double[] positions = [left, left + 10, (left + right) / 2, right - 10, right];
+            foreach (double x in positions)
+            {
+                for (int r = 0; r < 10; r++)
+                {
+                    double roll = r / 10.0;
+                    for (int j = 0; j <= 4; j++)
+                    {
+                        double target = PetPath.HopTarget(x, zones, z, roll, j / 4.0);
+                        Assert.InRange(target, left, right);
+                        Assert.True(Math.Abs(target - x) <= 64.0 + 1e-9);
+                    }
+                }
+            }
+        }
+
+        for (int r = 0; r < 10; r++)
+        {
+            double target = PetPath.HopTarget(35, narrow, 0, r / 10.0, 1.0);
+            Assert.InRange(target, 20.0, 50.0);
+            Assert.True(Math.Abs(target - 35.0) <= 64.0 + 1e-9);
+        }
+    }
+
+    [Fact]
+    public void CrossTarget_lands_within_24px_of_inner_edge()
+    {
+        var zones = PetPath.Ground(440, 3 * 36);
+
+        for (int j = 0; j <= 10; j++)
+        {
+            double jitter = j / 10.0;
+            double rightLanding = PetPath.CrossTarget(zones, 0, jitter);
+            Assert.InRange(rightLanding, zones[1].Left, zones[1].Left + 24.0);
+            Assert.InRange(rightLanding, zones[1].Left, zones[1].Right);
+
+            double leftLanding = PetPath.CrossTarget(zones, 1, jitter);
+            Assert.InRange(leftLanding, zones[0].Right - 24.0, zones[0].Right);
+            Assert.InRange(leftLanding, zones[0].Left, zones[0].Right);
+        }
+
+        var single = new (double Left, double Right)[] { (20, 100) };
+        Assert.Equal(60.0, PetPath.CrossTarget(single, 0, 0.7));
+    }
 }

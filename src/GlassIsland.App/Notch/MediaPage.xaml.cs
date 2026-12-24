@@ -162,6 +162,7 @@ internal partial class MediaPage : UserControl, INotchPage
             {
                 RepeatBehavior = RepeatBehavior.Forever,
             };
+            Timeline.SetDesiredFrameRate(anim, 30); // ekran hızında çizmek boşuna işlemci harcar
             DiscRotate.BeginAnimation(RotateTransform.AngleProperty, anim);
         }
         else

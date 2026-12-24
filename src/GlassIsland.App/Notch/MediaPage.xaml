@@ -32,6 +32,7 @@
                     <Grid.RenderTransform>
                         <RotateTransform x:Name="DiscRotate" Angle="0"/>
                     </Grid.RenderTransform>
+                    <Grid.CacheMode><BitmapCache RenderAtScale="2"/></Grid.CacheMode>
 
                     <!-- Koyu plak gövdesi -->
                     <Ellipse Width="112" Height="112" Stroke="#2A808080" StrokeThickness="1">

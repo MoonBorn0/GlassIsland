@@ -9,12 +9,16 @@ using GlassIsland.Core;
 
 namespace GlassIsland.App.Notch;
 
-/// <summary>Açık sayfalı panelde süzülen, yürüyen, gagalayan ve bölgeler arası zıplayan civciv katmanı.</summary>
+/// <summary>Açık sayfalı panelde süzülen, yürüyen, gagalayan ve kısa uçuşlar yapan civciv katmanı.</summary>
 internal sealed class PetRoam : Canvas
 {
-    const double PetSize = 24, FloorPad = 3, WalkSpeed = 42, JumpRise = 46, Sway = 6;
+    const double PetSize = 24, FloorPad = 3, WalkSpeed = 34;
+    const double HopRise = 22, CrossRise = 40;
+    const int HopMs = 750, CrossMs = 1150, GlideMs = 1200;
 
-    enum Phase { Idle, GlideIn, Ground, Walk, Crouch, Rise, FloatDown, NoZone }
+    static readonly SineEase WalkEase = CreateWalkEase();
+
+    enum Phase { Idle, Ground, Walk, Crouch, Fly, NoZone }
 
     readonly PetView _pet = new() { Auto = false };
     readonly TranslateTransform _pos = new();
@@ -22,11 +26,12 @@ internal sealed class PetRoam : Canvas
     readonly Random _random = new();
 
     Phase _phase = Phase.Idle;
-    bool _still;
+    bool _still, _facingRight = true, _justFlew;
     double _height;
     IReadOnlyList<(double Left, double Right)> _zones = Array.Empty<(double, double)>();
-    int _zoneIndex, _stepsInZone, _jumpTargetZone;
-    double _x, _y, _jumpTargetX;
+    int _zoneIndex;
+    double _x, _y;
+    (int Zone, double X, double Rise, int Ms) _flight;
 
     public PetRoam()
     {
@@ -64,7 +69,7 @@ internal sealed class PetRoam : Canvas
 
         _height = height;
         _zones = PetPath.Ground(width, tabsWidth);
-        _stepsInZone = 0;
+        _justFlew = false;
 
         if (_zones.Count == 0)
         {
@@ -83,21 +88,14 @@ internal sealed class PetRoam : Canvas
             return;
         }
 
-        // Üst ortadan kanat çırparak rastgele bölgeye süzülür.
+        // Üst ortadan rastgele bölgenin iç kenarına yakın bir noktaya süzülür.
         double startX = (width - PetSize) / 2;
         const double startY = 4;
-        _zoneIndex = _random.Next(_zones.Count);
-        double targetX = RandomX(_zones[_zoneIndex]);
-        double targetY = FloorY;
+        int targetZone = _random.Next(_zones.Count);
+        double targetX = GlideTarget(targetZone);
 
         Snap(startX, startY);
-        _pet.Face(targetX >= startX);
-        _pet.Flap(true);
-        AnimateGlide(startX, startY, targetX, targetY, 1100);
-        _x = targetX;
-        _y = targetY;
-        _phase = Phase.GlideIn;
-        Wait(1100);
+        StartFlight(startX, startY, targetX, FloorY, rise: 0, GlideMs, targetZone);
     }
 
     public void Resize(double width, double height, double tabsWidth)
@@ -141,37 +139,27 @@ internal sealed class PetRoam : Canvas
             _timer.Stop();
             _pet.Walk(false);
             _pet.Uncrouch();
-            if (Math.Abs(targetX - curX) > 1) _pet.Face(targetX >= curX);
+            if (Math.Abs(targetX - curX) > 1) Face(targetX >= curX);
             SlideTo(curX, curY, targetX, targetY, 250);
             _phase = Phase.Walk;
             Wait(250);
             return;
         }
 
-        if (_phase == Phase.Rise)
-        {
-            _jumpTargetZone = Math.Min(_jumpTargetZone, _zones.Count - 1);
-            _jumpTargetX = Math.Clamp(_jumpTargetX, _zones[_jumpTargetZone].Left, _zones[_jumpTargetZone].Right);
-            return;
-        }
-
-        // Havadayken yeni zemine ve geçerli yatay hedefe yönel.
+        // Uçuş sırasında boyut değişirse mevcut konumdan yeni zemine yükselişsiz yönel.
         double airX = _pos.X, airY = _pos.Y;
-        _zoneIndex = NearestZone(_x);
-        double landX = Math.Clamp(_x, _zones[_zoneIndex].Left, _zones[_zoneIndex].Right);
+        int zone = NearestZone(_x);
+        double landX = Math.Clamp(_x, _zones[zone].Left, _zones[zone].Right);
         double landY = FloorY;
         double span = Math.Max(1, landY - 4);
         int ms = Math.Clamp((int)Math.Round(Math.Abs(landY - airY) / span * 1000), 250, 1000);
-        _pet.Face(landX >= airX);
-        AnimateGlide(airX, airY, landX, landY, ms);
-        _x = landX;
-        _y = landY;
-        Wait(ms);
+        StartFlight(airX, airY, landX, landY, rise: 0, ms, zone);
     }
 
     public void Stop()
     {
         _timer.Stop();
+        _justFlew = false;
         if (_phase == Phase.Idle && Visibility == Visibility.Collapsed) return;
         _phase = Phase.Idle;
         _pet.ClearMotion();
@@ -190,28 +178,32 @@ internal sealed class PetRoam : Canvas
 
         switch (_phase)
         {
-            case Phase.GlideIn:
-            case Phase.FloatDown:
+            case Phase.Fly:
                 Snap(_x, _y);
                 _pet.Flap(false);
                 _pet.Land();
+                _justFlew = true;
                 _phase = Phase.Ground;
-                Wait(240);
+                Wait(_random.Next(1500, 5001));
                 break;
 
             case Phase.Walk:
                 _pet.Walk(false);
                 Snap(_x, _y);
                 _phase = Phase.Ground;
-                ChooseNext();
+                Wait(_random.Next(600, 3501));
                 break;
 
             case Phase.Crouch:
-                StartRise();
-                break;
-
-            case Phase.Rise:
-                StartFloatDown();
+                if (_zones.Count == 0)
+                {
+                    FadeOutNoZone();
+                    return;
+                }
+                _pet.Uncrouch();
+                int zone = Math.Clamp(_flight.Zone, 0, _zones.Count - 1);
+                double targetX = Math.Clamp(_flight.X, _zones[zone].Left, _zones[zone].Right);
+                StartFlight(_x, _y, targetX, FloorY, _flight.Rise, _flight.Ms, zone);
                 break;
 
             case Phase.Ground:
@@ -229,87 +221,107 @@ internal sealed class PetRoam : Canvas
         }
 
         _zoneIndex = Math.Clamp(_zoneIndex, 0, _zones.Count - 1);
-        bool mustJump = _zones.Count >= 2 && _stepsInZone >= 3;
-        int roll = _random.Next(100);
+        int roll = _random.Next(_justFlew ? 90 : 100);
+        _justFlew = false;
 
-        if (mustJump || roll >= 82)
+        if (roll < 50)
         {
-            _jumpTargetZone = _zones.Count >= 2 ? 1 - _zoneIndex : 0;
-            _jumpTargetX = RandomX(_zones[_jumpTargetZone]);
-            _pet.Face(_jumpTargetX >= _x);
-            _pet.Walk(false);
-            _pet.Crouch(120);
-            _phase = Phase.Crouch;
-            Wait(120);
-            return;
+            Stand();
         }
-
-        _stepsInZone++;
-        if (roll < 55)
+        else if (roll < 77)
         {
-            double targetX = PickWalkX(_zones[_zoneIndex]);
-            double distance = Math.Abs(targetX - _x);
-            int ms = Math.Max(180, (int)Math.Round(distance / WalkSpeed * 1000));
-            _pet.Face(targetX >= _x);
-            _pet.Walk(true);
-            _pos.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(_x, targetX, TimeSpan.FromMilliseconds(ms)));
-            _x = targetX;
-            _phase = Phase.Walk;
-            Wait(ms);
+            double? targetX = PickWalkTarget(_zones[_zoneIndex]);
+            if (targetX is double dest) StartWalk(dest);
+            else Stand();
         }
-        else if (roll < 70)
-        {
-            _pet.Blink();
-            _phase = Phase.Ground;
-            Wait(_random.Next(700, 1601));
-        }
-        else
+        else if (roll < 90)
         {
             _pet.Peck();
             _phase = Phase.Ground;
-            Wait(640);
+            Wait(560 + _random.Next(800, 2501));
+        }
+        else if (roll < 97)
+        {
+            double targetX = PetPath.HopTarget(_x, _zones, _zoneIndex, _random.NextDouble(), _random.NextDouble());
+            QueueFlight(_zoneIndex, targetX, HopRise, HopMs);
+        }
+        else if (_zones.Count >= 2)
+        {
+            double innerEdge = _zoneIndex == 0 ? _zones[0].Right : _zones[1].Left;
+            if (Math.Abs(innerEdge - _x) <= 60)
+            {
+                double targetX = PetPath.CrossTarget(_zones, _zoneIndex, _random.NextDouble());
+                QueueFlight(1 - _zoneIndex, targetX, CrossRise, CrossMs);
+            }
+            else
+            {
+                double step = 18 + _random.NextDouble() * 52;
+                double targetX = innerEdge > _x
+                    ? Math.Min(innerEdge, _x + step)
+                    : Math.Max(innerEdge, _x - step);
+                StartWalk(targetX);
+            }
+        }
+        else
+        {
+            Stand();
         }
     }
 
-    void StartRise()
+    void Stand()
     {
-        _pet.Uncrouch();
-        _pet.Flap(true);
-        double peakY = Math.Max(4, _y - JumpRise);
-        double midX = _x + (_jumpTargetX - _x) * 0.2;
-        var ease = new QuadraticEase { EasingMode = EasingMode.EaseOut };
-        ease.Freeze();
-        var duration = TimeSpan.FromMilliseconds(260);
-        _pos.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(_y, peakY, duration) { EasingFunction = ease });
-        _pos.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(_x, midX, duration) { EasingFunction = ease });
-        _x = midX;
-        _y = peakY;
-        _phase = Phase.Rise;
-        Wait(260);
+        if (_random.Next(3) == 0) Face(!_facingRight);
+        if (_random.Next(3) == 0) _pet.Blink();
+        _phase = Phase.Ground;
+        Wait(_random.Next(1500, 6001));
     }
 
-    void StartFloatDown()
+    void StartWalk(double targetX)
     {
-        if (_zones.Count == 0)
+        double distance = Math.Abs(targetX - _x);
+        if (distance < 10)
         {
-            FadeOutNoZone();
+            Stand();
             return;
         }
-        _jumpTargetZone = Math.Clamp(_jumpTargetZone, 0, _zones.Count - 1);
-        double targetX = Math.Clamp(_jumpTargetX, _zones[_jumpTargetZone].Left, _zones[_jumpTargetZone].Right);
-        double targetY = FloorY;
-        AnimateGlide(_x, _y, targetX, targetY, 1000);
-        _zoneIndex = _jumpTargetZone;
-        _stepsInZone = 0;
+        int ms = Math.Max(180, (int)Math.Round(distance / WalkSpeed * 1000));
+        Face(targetX >= _x);
+        _pet.Walk(true);
+        _pos.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(_x, targetX, TimeSpan.FromMilliseconds(ms))
+        {
+            EasingFunction = WalkEase,
+        });
         _x = targetX;
-        _y = targetY;
-        _phase = Phase.FloatDown;
-        Wait(1000);
+        _phase = Phase.Walk;
+        Wait(ms);
+    }
+
+    void QueueFlight(int targetZone, double targetX, double rise, int ms)
+    {
+        _flight = (targetZone, targetX, rise, ms);
+        if (Math.Abs(targetX - _x) > 0.5) Face(targetX >= _x);
+        _pet.Walk(false);
+        _pet.Crouch(120);
+        _phase = Phase.Crouch;
+        Wait(120);
+    }
+
+    void StartFlight(double fromX, double fromY, double toX, double toY, double rise, int ms, int targetZone)
+    {
+        _zoneIndex = targetZone;
+        _x = toX;
+        _y = toY;
+        if (Math.Abs(toX - fromX) > 0.5) Face(toX >= fromX);
+        _pet.Flap(true);
+        AnimateFlight(fromX, fromY, toX, toY, rise, ms);
+        _phase = Phase.Fly;
+        Wait(ms);
     }
 
     void SleepOnFloor()
     {
         _timer.Stop();
+        _justFlew = false;
         _pet.ClearMotion();
         _pet.Still = true;
         if (_zones.Count == 0)
@@ -321,7 +333,7 @@ internal sealed class PetRoam : Canvas
         _x = (_zones[0].Left + _zones[0].Right) / 2;
         _y = FloorY;
         Snap(_x, _y);
-        _pet.Face(true);
+        Face(true);
         _phase = Phase.Ground;
     }
 
@@ -334,14 +346,22 @@ internal sealed class PetRoam : Canvas
         BeginAnimation(OpacityProperty, new DoubleAnimation(Opacity, 0, TimeSpan.FromMilliseconds(150)));
     }
 
-    void AnimateGlide(double fromX, double fromY, double toX, double toY, int ms)
+    void AnimateFlight(double fromX, double fromY, double toX, double toY, double rise, int ms)
     {
-        var ease = new SineEase { EasingMode = EasingMode.EaseInOut };
-        ease.Freeze();
-        var yAnim = new DoubleAnimation(fromY, toY, TimeSpan.FromMilliseconds(ms)) { EasingFunction = ease };
-        var xAnim = MakeSwayX(fromX, toX, ms, ease);
-        _pos.BeginAnimation(TranslateTransform.YProperty, yAnim);
+        double clampedRise = rise > 0 ? Math.Max(0, Math.Min(rise, Math.Min(fromY, toY) - 4)) : 0;
+        var points = PetPath.Flight(fromX, fromY, toX, toY, clampedRise);
+        var duration = TimeSpan.FromMilliseconds(ms);
+        var xAnim = new DoubleAnimationUsingKeyFrames { Duration = duration };
+        var yAnim = new DoubleAnimationUsingKeyFrames { Duration = duration };
+        int last = points.Count - 1;
+        for (int i = 0; i <= last; i++)
+        {
+            var keyTime = KeyTime.FromPercent((double)i / last);
+            xAnim.KeyFrames.Add(new LinearDoubleKeyFrame(points[i].X, keyTime));
+            yAnim.KeyFrames.Add(new LinearDoubleKeyFrame(points[i].Y, keyTime));
+        }
         _pos.BeginAnimation(TranslateTransform.XProperty, xAnim);
+        _pos.BeginAnimation(TranslateTransform.YProperty, yAnim);
     }
 
     void SlideTo(double fromX, double fromY, double toX, double toY, int ms)
@@ -353,6 +373,12 @@ internal sealed class PetRoam : Canvas
         _pos.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(fromY, toY, duration) { EasingFunction = ease });
         _x = toX;
         _y = toY;
+    }
+
+    void Face(bool right)
+    {
+        _facingRight = right;
+        _pet.Face(right);
     }
 
     void Snap(double x, double y)
@@ -370,16 +396,28 @@ internal sealed class PetRoam : Canvas
         _timer.Start();
     }
 
-    double RandomX((double Left, double Right) zone) =>
-        zone.Left + _random.NextDouble() * (zone.Right - zone.Left);
-
-    double PickWalkX((double Left, double Right) zone)
+    double GlideTarget(int zone)
     {
-        double minStep = Math.Min(16, (zone.Right - zone.Left) * 0.4);
-        double target = RandomX(zone);
-        for (int i = 0; i < 4 && Math.Abs(target - _x) < minStep; i++)
-            target = RandomX(zone);
-        return target;
+        var (left, right) = _zones[zone];
+        if (_zones.Count == 1) return (left + right) / 2;
+        double offset = _random.NextDouble() * 40;
+        return zone == 0
+            ? Math.Clamp(right - offset, left, right)
+            : Math.Clamp(left + offset, left, right);
+    }
+
+    double? PickWalkTarget((double Left, double Right) zone)
+    {
+        if (Math.Max(_x - zone.Left, zone.Right - _x) < 10) return null;
+        double step = 18 + _random.NextDouble() * 52;
+        double dir = _random.Next(2) == 0 ? -1 : 1;
+        double target = _x + dir * step;
+        if (target < zone.Left || target > zone.Right)
+        {
+            double flipped = Math.Clamp(_x - dir * step, zone.Left, zone.Right);
+            target = Math.Abs(flipped - _x) >= 10 ? flipped : Math.Clamp(target, zone.Left, zone.Right);
+        }
+        return Math.Abs(target - _x) >= 10 ? target : null;
     }
 
     int NearestZone(double x)
@@ -398,17 +436,10 @@ internal sealed class PetRoam : Canvas
         return best;
     }
 
-    static DoubleAnimationUsingKeyFrames MakeSwayX(double from, double to, int ms, SineEase ease)
+    static SineEase CreateWalkEase()
     {
-        var anim = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(ms) };
-        double dir = to >= from ? 1 : -1;
-        anim.KeyFrames.Add(new EasingDoubleKeyFrame(from, KeyTime.FromPercent(0)));
-        anim.KeyFrames.Add(new EasingDoubleKeyFrame(Lerp(from, to, 0.25) + dir * Sway, KeyTime.FromPercent(0.25), ease));
-        anim.KeyFrames.Add(new EasingDoubleKeyFrame(Lerp(from, to, 0.50) - dir * Sway, KeyTime.FromPercent(0.50), ease));
-        anim.KeyFrames.Add(new EasingDoubleKeyFrame(Lerp(from, to, 0.75) + dir * (Sway * 0.65), KeyTime.FromPercent(0.75), ease));
-        anim.KeyFrames.Add(new EasingDoubleKeyFrame(to, KeyTime.FromPercent(1), ease));
-        return anim;
+        var ease = new SineEase { EasingMode = EasingMode.EaseInOut };
+        ease.Freeze();
+        return ease;
     }
-
-    static double Lerp(double a, double b, double t) => a + (b - a) * t;
 }

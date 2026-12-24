@@ -6,6 +6,8 @@
         <Canvas Width="28" Height="28">
             <!-- Dönen katman -->
             <Canvas x:Name="Disc" Width="28" Height="28" RenderTransformOrigin="0.5,0.5">
+                <!-- Bir kez çizilir, sonra yalnızca resmi döner: her karede baştan çizmek işlemci harcar -->
+                <Canvas.CacheMode><BitmapCache RenderAtScale="3"/></Canvas.CacheMode>
                 <Ellipse Width="28" Height="28" Stroke="#40FFFFFF" StrokeThickness="0.8">
                     <Ellipse.Fill>
                         <RadialGradientBrush>

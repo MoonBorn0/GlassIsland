@@ -1026,8 +1026,11 @@ public partial class DockWindow : Window
                 _ => Brushes.DodgerBlue
             };
             if (state == AiState.Waiting)
-                badge.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.55, TimeSpan.FromMilliseconds(850))
-                    { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
+            {
+                var pulse = new DoubleAnimation(1, 0.55, TimeSpan.FromMilliseconds(850)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever };
+                Timeline.SetDesiredFrameRate(pulse, 20);
+                badge.BeginAnimation(OpacityProperty, pulse);
+            }
         }
     }
 

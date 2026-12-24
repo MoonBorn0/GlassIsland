@@ -1015,12 +1015,19 @@ public partial class IslandWindow : Window
 
     bool _spinning, _eqRunning, _discSpinning, _aiPulsing, _bubbleSpinning, _bubblePulsing;
 
+    /// <summary>Hiç durmayan animasyonlar ekran hızında (60+) çizilmesin: her kare işlemci harcar.</summary>
+    static DoubleAnimation Slow(DoubleAnimation animation, int framesPerSecond = 20)
+    {
+        Timeline.SetDesiredFrameRate(animation, framesPerSecond);
+        return animation;
+    }
+
     void SetSpinner(bool on)
     {
         if (on == _spinning) return;
         _spinning = on;
         SpinnerRotate.BeginAnimation(RotateTransform.AngleProperty,
-            on ? new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1)) { RepeatBehavior = RepeatBehavior.Forever } : null);
+            on ? Slow(new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1)) { RepeatBehavior = RepeatBehavior.Forever }, 30) : null);
     }
 
     void SetAiPulse(bool on)
@@ -1035,7 +1042,7 @@ public partial class IslandWindow : Window
         if (on == _bubbleSpinning) return;
         _bubbleSpinning = on;
         BubbleSpinnerRotate.BeginAnimation(RotateTransform.AngleProperty,
-            on ? new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1)) { RepeatBehavior = RepeatBehavior.Forever } : null);
+            on ? Slow(new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1)) { RepeatBehavior = RepeatBehavior.Forever }, 30) : null);
     }
 
     void SetBubblePulse(bool on)
@@ -1045,12 +1052,12 @@ public partial class IslandWindow : Window
         BubbleAiIcon.BeginAnimation(OpacityProperty, on ? MakePulseAnimation() : null);
     }
 
-    static DoubleAnimation MakePulseAnimation() => new(1.0, 0.45, TimeSpan.FromSeconds(0.9))
+    static DoubleAnimation MakePulseAnimation() => Slow(new(1.0, 0.45, TimeSpan.FromSeconds(0.9))
     {
         AutoReverse = true,
         RepeatBehavior = RepeatBehavior.Forever,
         EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
-    };
+    });
 
     void SetEqualizer(bool on)
     {
@@ -1062,7 +1069,7 @@ public partial class IslandWindow : Window
         {
             var st = (ScaleTransform)bars[i].RenderTransform;
             st.BeginAnimation(ScaleTransform.ScaleYProperty, on
-                ? new DoubleAnimation(0.25, 1.0, TimeSpan.FromSeconds(periods[i])) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase() }
+                ? Slow(new DoubleAnimation(0.25, 1.0, TimeSpan.FromSeconds(periods[i])) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase() })
                 : null);
         }
     }
@@ -1082,8 +1089,7 @@ public partial class IslandWindow : Window
             {
                 RepeatBehavior = RepeatBehavior.Forever,
             };
-            Timeline.SetDesiredFrameRate(anim, 30);
-            _discSpin.BeginAnimation(RotateTransform.AngleProperty, anim);
+            _discSpin.BeginAnimation(RotateTransform.AngleProperty, Slow(anim));
         }
         else
         {

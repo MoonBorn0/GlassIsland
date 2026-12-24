@@ -64,7 +64,6 @@ internal partial class PetView : UserControl
                 AutoReverse = true,
                 RepeatBehavior = RepeatBehavior.Forever,
             };
-            Timeline.SetDesiredFrameRate(bob, 30);
             Bob.BeginAnimation(TranslateTransform.YProperty, bob);
         }
         else
@@ -83,21 +82,19 @@ internal partial class PetView : UserControl
         _flapping = on;
         if (on)
         {
-            var flap = new DoubleAnimation(0, -70, TimeSpan.FromMilliseconds(90))
+            var flap = new DoubleAnimation(0, -70, TimeSpan.FromMilliseconds(130))
             {
                 AutoReverse = true,
                 RepeatBehavior = RepeatBehavior.Forever,
                 EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
             };
-            Timeline.SetDesiredFrameRate(flap, 30);
             Wing.BeginAnimation(RotateTransform.AngleProperty, flap);
-            var knifeFlap = new DoubleAnimation(0, 14, TimeSpan.FromMilliseconds(90))
+            var knifeFlap = new DoubleAnimation(0, 6, TimeSpan.FromMilliseconds(130))
             {
                 AutoReverse = true,
                 RepeatBehavior = RepeatBehavior.Forever,
                 EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
             };
-            Timeline.SetDesiredFrameRate(knifeFlap, 30);
             KnifeArm.BeginAnimation(RotateTransform.AngleProperty, knifeFlap);
         }
         else
@@ -247,7 +244,6 @@ internal partial class PetView : UserControl
         };
         foreach (var (ms, value) in points)
             anim.KeyFrames.Add(new LinearDoubleKeyFrame(value, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(ms))));
-        Timeline.SetDesiredFrameRate(anim, 30);
         return anim;
     }
 }
