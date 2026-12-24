@@ -17,6 +17,8 @@ public static class IslandLayout
     public const double NoticeWidth = 400, NoticeHeight = 56, MaxNoticeHeight = 320;
     /// <summary>Kapalı görünümde ikinci etkinliğin (müzik ya da başka bir yapay zeka) sağda kapladığı yer.</summary>
     public const double SecondaryWidth = 34;
+    /// <summary>Şarkı sözü görünümü: kapalı adanın genişliği ve müzik sayfasındaki alt şerit.</summary>
+    public const double LyricsWidth = 400, LyricsHeight = 44;
 
     public static (double Width, double Height) VideoSize(double aspect)
     {
@@ -29,9 +31,9 @@ public static class IslandLayout
     public static bool IsPanelOpen(IslandViewKind kind, bool hovered) => hovered && kind is not (IslandViewKind.Video or IslandViewKind.LimitAlert or IslandViewKind.Reminder or IslandViewKind.Notice or IslandViewKind.Update or IslandViewKind.Permission);
 
     /// <summary>Çentiğin boyu. Tam ekran bir uygulama öndeyken boştaki çentik ince bir çizgiye iner (film ve oyunu kapatmasın).</summary>
-    public static (double Width, double Height) SizeFor(IslandView view, bool hovered, bool fullscreen, bool pet = false, double noticeHeight = NoticeHeight)
+    public static (double Width, double Height) SizeFor(IslandView view, bool hovered, bool fullscreen, bool pet = false, double noticeHeight = NoticeHeight, bool panelLyrics = false)
     {
-        if (IsPanelOpen(view.Kind, hovered)) return (PanelWidth, PanelHeight);
+        if (IsPanelOpen(view.Kind, hovered)) return (PanelWidth, PanelHeight + (panelLyrics ? LyricsHeight : 0));
         if (view.Kind == IslandViewKind.Video)
         {
             var (pictureWidth, pictureHeight) = VideoSize(view.Video?.Aspect ?? 16.0 / 9);
@@ -40,7 +42,8 @@ public static class IslandLayout
         double extra = view.Secondary != null ? SecondaryWidth : 0;
         return view.Kind switch
         {
-            IslandViewKind.Media or IslandViewKind.Ai => (300 + extra, 40),
+            IslandViewKind.Media => ((view.Lyrics ? LyricsWidth : 300) + extra, 40),
+            IslandViewKind.Ai => (300 + extra, 40),
             IslandViewKind.Level => (300, 40),
             IslandViewKind.Battery => (220, 40),
             IslandViewKind.LimitAlert => (340, 40),
@@ -52,6 +55,20 @@ public static class IslandLayout
             _ => fullscreen ? (56, 6) : (150 + (view.Media is { IsPlaying: true } ? 30 : 0) + (view.TimerText != null ? 58 : 0) + (view.Capture != null ? 26 : 0) + (view.Download != null ? 80 : 0) + (pet ? 30 : 0), 32),
         };
     }
+
+    /// <summary>İçeri çekilmiş görünüm: söz hazırsa ve müzik çalıyorsa şarkı sözleri kalır, yoksa pil ve saat görünür.</summary>
+    public static IslandView Tuck(IslandView view, MediaInfo? media, bool lyrics) =>
+        lyrics && media is { IsPlaying: true }
+            ? view with
+            {
+                Kind = IslandViewKind.Media,
+                Media = media,
+                Lyrics = true,
+                Secondary = view.Ai is { State: AiState.Running } a
+                    ? new IslandSecondary(Ai: a)
+                    : (view.Secondary?.Ai != null ? view.Secondary : null),
+            }
+            : view with { Kind = IslandViewKind.Idle, Secondary = null, Media = media, Lyrics = false };
 
     /// <summary>Seçilen ekran; takılı değilse ana ekran.</summary>
     public static T PickScreen<T>(IReadOnlyList<T> screens, Func<T, string> name, Func<T, bool> isPrimary, string wanted) where T : class =>

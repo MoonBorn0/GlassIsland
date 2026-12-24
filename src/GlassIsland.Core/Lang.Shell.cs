@@ -122,6 +122,8 @@ public static partial class Lang
         ["Günde bir kez yeni sürüm olup olmadığına bakar."] = "Checks once a day for a new version.",
         ["Boştaki adada küçük bir arkadaş görünür."] = "Shows a small companion on the idle island.",
         ["İndirilenler klasöründeki aktif indirmeleri takip eder."] = "Follows active downloads in the Downloads folder.",
+        ["Şarkı sözleri"] = "Song lyrics",
+        ["Çalan şarkının sözlerini satır satır gösterir. Bunun için şarkı ve sanatçı adı lrclib.net sitesine gönderilir."] = "Shows the lyrics of the playing song line by line. To do this, the song and artist name are sent to lrclib.net.",
         ["Dock açıkken ana ekrandaki görev çubuğunu tamamen gizler."] = "Hides the taskbar on the main display completely while the dock is on.",
         ["Dosyaları da ara"] = "Search files too",
         ["Windows'un arama dizinini kullanır, dışarı bir şey gönderilmez"] = "Uses the Windows search index; nothing leaves your PC",

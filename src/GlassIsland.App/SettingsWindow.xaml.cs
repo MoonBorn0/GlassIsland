@@ -285,6 +285,9 @@ internal partial class SettingsWindow : Window
         events.Children.Add(PartTile("\uE896", Lang.T("İndirmeler"),
             () => _settings.ShowDownloads, v => _settings.ShowDownloads = v,
             Lang.T("İndirilenler klasöründeki aktif indirmeleri takip eder.")));
+        events.Children.Add(PartTile("\uE90B", Lang.T("Şarkı sözleri"),
+            () => _settings.ShowLyrics, v => _settings.ShowLyrics = v,
+            Lang.T("Çalan şarkının sözlerini satır satır gösterir. Bunun için şarkı ve sanatçı adı lrclib.net sitesine gönderilir.")));
         events.Children.Add(PartTile("\uE7BA", Lang.T("Yoran uygulama uyarısı"),
             () => _settings.StrainAlerts, v => _settings.StrainAlerts = v,
             Lang.T("İşlemci ya da bellek 1 dakika boyunca %90'ın üstünde kalırsa haber verir.")));

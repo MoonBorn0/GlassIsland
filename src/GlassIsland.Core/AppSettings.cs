@@ -41,6 +41,8 @@ public sealed record AppSettings
     public bool Pet { get; set; }
     /// <summary>İndirilenler klasöründeki tarayıcı indirmelerini adada göster.</summary>
     public bool ShowDownloads { get; set; } = true;
+    /// <summary>Şarkı ve sanatçı adı lrclib.net'e gönderilir; varsayılan olarak kapalıdır.</summary>
+    public bool ShowLyrics { get; set; }
 
     /// <summary>İşlemci ya da bellek uzun süre doluysa en çok kullanan uygulamayı adada göster.</summary>
     public bool StrainAlerts { get; set; } = true;

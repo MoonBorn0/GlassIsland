@@ -49,6 +49,28 @@ public partial class IslandWindow : Window
     public event Action<TimeSpan>? SeekRequested;
     /// <summary>Çalan parçanın konumu ve süresi (MediaService bağlar).</summary>
     internal Func<Notch.MediaTimeline?>? ReadTimeline { get; set; }
+    /// <summary>Şarkı sözü aranacak parça.</summary>
+    internal SongQuery? Song { get; private set; }
+    internal event Action? SongChanged;
+
+    internal void SetSong(SongQuery? song)
+    {
+        if (Song == song) return;
+        Song = song;
+        SetLyrics(null);
+        SongChanged?.Invoke();
+    }
+
+    internal void SetLyrics(IReadOnlyList<LyricLine>? lines)
+    {
+        _lyrics = lines is { Count: > 0 } ? lines : null;
+        if (_lyrics == null)
+        {
+            LyricText.Text = "";
+            View<Notch.MediaPage>()?.SetLyric(null, "");
+        }
+        Refresh();
+    }
 
     // Başlatıcının medya düğmeleri aynı olayları kullanır.
     public void RequestPlayPause() => PlayPauseRequested?.Invoke();
@@ -98,6 +120,8 @@ public partial class IslandWindow : Window
     readonly Brush _waitingRimDark;
     readonly Brush _waitingRimLight;
     readonly DispatcherTimer _tick;
+    IReadOnlyList<LyricLine>? _lyrics;
+    bool LyricsReady => _lyrics != null && Machine.Media is { IsPlaying: true } && !_fullscreen && !Machine.DoNotDisturb && ReadTimeline?.Invoke() != null;
     readonly RotateTransform _discSpin = new();
     // Fare ayrıldı mı diye bakan kısa zamanlayıcı (bkz. Island_MouseLeave).
     readonly DispatcherTimer _leaveCheck = new() { Interval = TimeSpan.FromMilliseconds(40) };
@@ -322,17 +346,26 @@ public partial class IslandWindow : Window
             if (v.Ai is { State: not AiState.Running }) _aiSessions = true;
             SetPage(IslandLayout.PageFor(v.Kind, _page, _pages), 0);
         }
-        // İçeri çekilmiş görünüm: fare üstünde değilse yalnızca pil ve saat görünür (müzik çalıyorsa plak kalır).
-        if (v.Tucked && !_hovered) v = v with { Kind = IslandViewKind.Idle, Secondary = null, Media = Machine.Media };
+        // İçeri çekilmiş görünüm: fare üstünde değilse söz hazırsa sözler kalır, yoksa pil ve saat görünür.
+        if (v.Tucked && !_hovered) v = IslandLayout.Tuck(v, Machine.Media, LyricsReady);
+        else if (!v.Tucked && v.Kind == IslandViewKind.Media && LyricsReady) v = v with { Lyrics = true };
         bool kindChanged = v.Kind != _view.Kind && !(open && _panelOpen);
         _view = v;
         _panelOpen = open;
         if (!open) EndEdit(returnFocus: true);
 
+        bool panelLyrics = open && _page == IslandPage.Media && _lyrics != null;
+        double pagesHeight = IslandLayout.PanelHeight + (panelLyrics ? IslandLayout.LyricsHeight : 0);
+        if (PagesPanel.Height != pagesHeight)
+        {
+            PagesPanel.Height = pagesHeight;
+            PageRow.Height = new GridLength(128 + (panelLyrics ? IslandLayout.LyricsHeight : 0));
+        }
+
         ApplyView(v, now, kindChanged);
         double noticeHeight = v.Kind == IslandViewKind.Notice ? _measuredNoticeHeight : IslandLayout.NoticeHeight;
         bool layoutHover = v.Kind == IslandViewKind.Notice ? _hovered : hovered;
-        var (w, h) = IslandLayout.SizeFor(v, layoutHover, _fullscreen, _settings.Pet, noticeHeight);
+        var (w, h) = IslandLayout.SizeFor(v, layoutHover, _fullscreen, _settings.Pet, noticeHeight, panelLyrics);
         SetTarget(w, h);
         UpdateVideoThumbnail();
     }
@@ -599,6 +632,9 @@ public partial class IslandWindow : Window
             case IslandViewKind.Media:
                 var m = v.Media!;
                 MediaTitleSmall.Text = string.IsNullOrWhiteSpace(m.Title) ? Lang.T("Bilinmeyen parça") : m.Title;
+                MediaTitleSmall.Visibility = v.Lyrics ? Visibility.Collapsed : Visibility.Visible;
+                LyricBox.Visibility = v.Lyrics ? Visibility.Visible : Visibility.Collapsed;
+                if (!v.Lyrics) StopLyricAnimation();
                 SetEqualizer(m.IsPlaying && !_hovered);
                 panel = MediaCompact;
                 break;
@@ -761,7 +797,11 @@ public partial class IslandWindow : Window
             SetSpinner(false);
             SetAiPulse(false);
         }
-        if (v.Kind != IslandViewKind.Media) SetEqualizer(false);
+        if (v.Kind != IslandViewKind.Media)
+        {
+            SetEqualizer(false);
+            StopLyricAnimation();
+        }
         if (_panelOpen) panel = PagesPanel;
         Island.Cursor = v.Kind is IslandViewKind.Video or IslandViewKind.LimitAlert or IslandViewKind.Reminder or IslandViewKind.Notice or IslandViewKind.Update
             || v.DownloadCard is { Done: true } ? Cursors.Hand : null;
@@ -783,6 +823,65 @@ public partial class IslandWindow : Window
         }
 
         if (panel != _shownPanel || kindChanged) ShowPanel(panel);
+        UpdateLyrics();
+    }
+
+    /// <summary>Her yenilemede (200 ms) çağrılır; yazı yalnızca satır değişince değişir.</summary>
+    void UpdateLyrics()
+    {
+        if (_lyrics == null)
+        {
+            View<Notch.MediaPage>()?.SetLyric(null, "");
+            return;
+        }
+        string? mediaTitle = Machine.Media?.Title;
+        string title = string.IsNullOrWhiteSpace(mediaTitle) ? Lang.T("Bilinmeyen parça") : mediaTitle;
+        string closed, current, next;
+        if (ReadTimeline?.Invoke() is { } timeline)
+        {
+            var position = timeline.Position + TimeSpan.FromMilliseconds(150);
+            int i = Lyrics.IndexAt(_lyrics, position);
+            string? line = i >= 0 && i < _lyrics.Count ? _lyrics[i].Text : null;
+            bool empty = string.IsNullOrWhiteSpace(line);
+            closed = empty ? title : line!;
+            current = empty ? "♪" : line!;
+            next = "";
+            for (int j = Math.Max(0, i + 1); j < _lyrics.Count; j++)
+            {
+                if (!string.IsNullOrWhiteSpace(_lyrics[j].Text))
+                {
+                    next = _lyrics[j].Text;
+                    break;
+                }
+            }
+        }
+        else
+        {
+            closed = title;
+            current = title;
+            next = "";
+        }
+
+        if (_view.Kind == IslandViewKind.Media && _view.Lyrics && !_panelOpen)
+            SetCompactLyric(closed);
+        if (_panelOpen && _page == IslandPage.Media)
+            View<Notch.MediaPage>()?.SetLyric(current, next);
+    }
+
+    void SetCompactLyric(string text)
+    {
+        if (LyricText.Text == text) return;
+        LyricText.Text = text;
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var time = TimeSpan.FromMilliseconds(180);
+        LyricBox.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, time) { EasingFunction = ease });
+        LyricSlide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(6, 0, time) { EasingFunction = ease });
+    }
+
+    void StopLyricAnimation()
+    {
+        LyricBox.BeginAnimation(OpacityProperty, null);
+        LyricSlide.BeginAnimation(TranslateTransform.YProperty, null);
     }
 
     /// <summary>Windows'un aygıt türüne göre simge.</summary>

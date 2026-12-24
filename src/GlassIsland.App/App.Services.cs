@@ -52,7 +52,8 @@ public partial class App
             _switches.Add(new(wanted, start, cleared == null ? null : () => { cleared(); window.Refresh(); }));
 
         When(() => settings.Uses(IslandPage.Media), () => { var s = new MediaService(window); s.Start(); return s; },
-            () => { window.Machine.SetMedia(null); window.SetArtwork(null); });
+            () => { window.Machine.SetMedia(null); window.SetSong(null); window.SetArtwork(null); });
+        When(() => settings.Uses(IslandPage.Media) && settings.ShowLyrics, () => { var s = new LyricsService(window); s.Start(); return s; });
         When(() => settings.UsesEvent(BarItems.Video) && settings.Uses(IslandPage.Media), () => { var s = new ChromeVideoService(window); s.Start(); return s; }, () => window.SetVideo(null));
         When(() => settings.UsesEvent(BarItems.Level), () =>
         {

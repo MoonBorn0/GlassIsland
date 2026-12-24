@@ -83,6 +83,7 @@ internal sealed class MediaService : IDisposable
         {
             _lastArtKey = null;
             _window.Machine.SetMedia(null);
+            _window.SetSong(null);
             _window.SetArtwork(null);
             _window.Refresh();
             return;
@@ -133,6 +134,7 @@ internal sealed class MediaService : IDisposable
                 _playing = playing;
                 _timelineDirty = true;
                 _window.Machine.SetMedia(info);
+                _window.SetSong(info == null ? null : Lyrics.QueryFor(info.Title, info.Artist, session.SourceAppUserModelId, playback?.PlaybackType == Windows.Media.MediaPlaybackType.Music));
                 if (info == null) { _window.SetArtwork(null); _lastArtKey = null; }
                 else if (artChanged) { _window.SetArtwork(art); _lastArtKey = artKey; }
                 _window.Refresh();

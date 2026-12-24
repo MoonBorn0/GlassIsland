@@ -33,7 +33,8 @@ public record IslandView(
     AppNotice? Notice = null,
     DownloadInfo? Download = null,
     DownloadInfo? DownloadCard = null,
-    VideoInfo? Video = null);
+    VideoInfo? Video = null,
+    bool Lyrics = false);
 
 /// <summary>Adada o an neyin görüneceğine karar verir. Öncelik: Permission > Level > Battery > Timer > Reminder > Device > Notice > LimitAlert > Update > Download > Video > Ai > Media > Idle.</summary>
 public sealed class IslandStateMachine

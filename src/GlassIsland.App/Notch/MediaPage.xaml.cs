@@ -113,6 +113,21 @@ internal partial class MediaPage : UserControl, INotchPage
         ArtFallbackIcon.Visibility = Visibility.Collapsed;
     }
 
+    /// <summary>Şarkı sözü şeridini günceller; null ise gizler.</summary>
+    public void SetLyric(string? current, string next)
+    {
+        if (current == null)
+        {
+            if (LyricStrip.Visibility != Visibility.Collapsed)
+                LyricStrip.Visibility = Visibility.Collapsed;
+            return;
+        }
+        if (LyricStrip.Visibility != Visibility.Visible)
+            LyricStrip.Visibility = Visibility.Visible;
+        if (CurrentLyric.Text != current) CurrentLyric.Text = current;
+        if (NextLyric.Text != next) NextLyric.Text = next;
+    }
+
     void SyncRuntimeState()
     {
         if (!_active || !IsLoaded)

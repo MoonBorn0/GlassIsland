@@ -2,10 +2,14 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:local="clr-namespace:GlassIsland.App"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             Width="428" Height="128"
+             Width="428" VerticalAlignment="Top"
              Background="Transparent"
              UseLayoutRounding="True">
     <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="128"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
         <!-- Müzik yokken gösterilen metin -->
         <TextBlock x:Name="EmptyText"
                    Text="{local:T 'Çalan bir şey yok'}"
@@ -136,6 +140,18 @@
                             Focusable="False" Click="Next_Click" ToolTip="{local:T 'Sonraki'}"/>
                 </StackPanel>
             </Grid>
+        </Grid>
+
+        <!-- Şarkı sözü şeridi -->
+        <Grid x:Name="LyricStrip" Grid.Row="1" Height="44" Margin="12,0" Visibility="Collapsed">
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="CurrentLyric"
+                           FontSize="13.5" FontWeight="SemiBold"
+                           TextAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="NextLyric" Margin="0,2,0,0"
+                           FontSize="12" Opacity="0.55"
+                           TextAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
         </Grid>
     </Grid>
 </UserControl>
