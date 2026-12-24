@@ -50,11 +50,10 @@ internal partial class DockFlyout : Popup
         }
         else
         {
-            Card.Background = GlassPaint.Fill(settings, GlassPaint.PopupAlpha(settings)) ?? _darkBg;
+            Card.Background = GlassPaint.PanelFill(settings, GlassPaint.PopupAlpha(settings)) ?? _darkBg;
             Card.BorderBrush = GlassPaint.Rim(settings) ?? _darkBorder;
             Title.Foreground = Brushes.White;
         }
-        Card.Effect = ContentRoot.Effect = GlassPaint.TextShadow(settings);
     }
 
     internal static void Show(Button target, bool light, Func<DockStatus>? readStatus = null)

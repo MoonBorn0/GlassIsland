@@ -128,7 +128,7 @@
     <Border x:Name="Card" Width="324" CornerRadius="18" Padding="16" Background="#FA191C24"
             BorderBrush="#558693A9" BorderThickness="1" PreviewKeyDown="OnKeyDownCard">
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel x:Name="ContentRoot">
+        <StackPanel>
             <TextBlock x:Name="Title" Foreground="White" FontSize="17" FontWeight="SemiBold" Margin="4,0,0,8"/>
             <StackPanel x:Name="Quick" Visibility="Collapsed">
                 <DockPanel Margin="0,0,0,6">

@@ -66,11 +66,10 @@ internal partial class StartPanel : Window
         }
         else
         {
-            Card.Background = GlassPaint.Fill(settings, GlassPaint.PopupAlpha(settings)) ?? _darkBg;
+            Card.Background = GlassPaint.PanelFill(settings, GlassPaint.PopupAlpha(settings)) ?? _darkBg;
             Card.BorderBrush = GlassPaint.Rim(settings) ?? _darkBorder;
             Foreground = Brushes.White;
         }
-        Card.Effect = ContentRoot.Effect = GlassPaint.TextShadow(settings);
         Query.CaretBrush = Foreground;
     }
 

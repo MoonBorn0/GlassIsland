@@ -34,6 +34,9 @@ internal static class GlassPaint
         return tint.Stops.Length == 0 ? null : Gradient(tint, alpha);
     }
 
+    /// <summary>Yazı dolu panellerin dolgusu: Fill gibi, ama şeffaf camda okunması için koyu zeminli.</summary>
+    public static Brush? PanelFill(AppSettings s, byte alpha) => IsClear(s) ? ClearBacking(1) : Fill(s, alpha);
+
     /// <summary>Açık camda ya da varsayılan Füme camda null döner; aksi hâlde kenar ışığı fırçası.</summary>
     public static Brush? Rim(AppSettings s)
     {

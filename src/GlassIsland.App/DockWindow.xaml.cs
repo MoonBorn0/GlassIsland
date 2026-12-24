@@ -447,10 +447,7 @@ public partial class DockWindow : Window
 
         if (_trayPopup is { IsOpen: true })
         {
-            foreach (var key in new[] { "DockHoverBrush", "DockTooltipBg", "DockTooltipBorder", "DockTooltipFg" })
-                _trayPopup.Resources[key] = Resources[key];
-            if (shadow != null) _trayPopup.Resources["DockTextShadow"] = shadow;
-            else _trayPopup.Resources.Remove("DockTextShadow");
+            ThemeTrayPopup(_trayPopup);
         }
 
         StartIconPath.Fill = SourceIcons.DockStartBrush;
@@ -1194,11 +1191,16 @@ public partial class DockWindow : Window
             return;
         }
         var popup = _trayPopup = new BackgroundAppsPopup { PlacementTarget = TrayButton };
-        foreach (var key in new[] { "DockHoverBrush", "DockTooltipBg", "DockTooltipBorder", "DockTooltipFg" })
-            popup.Resources[key] = Resources[key];
-        if (GlassPaint.TextShadow(_settings) is { } shadow) popup.Resources["DockTextShadow"] = shadow;
+        ThemeTrayPopup(popup);
         popup.SettingsRequested += () => SettingsMenuRequested?.Invoke();
         popup.IsOpen = true;
+    }
+
+    void ThemeTrayPopup(BackgroundAppsPopup popup)
+    {
+        foreach (var key in new[] { "DockHoverBrush", "DockTooltipBg", "DockTooltipBorder", "DockTooltipFg" })
+            popup.Resources[key] = Resources[key];
+        if (GlassPaint.IsClear(_settings)) popup.Resources["DockTooltipBg"] = GlassPaint.ClearBacking(1);
     }
 
     void StatusButton_Click(object sender, RoutedEventArgs e)

@@ -45,10 +45,9 @@ internal partial class SidePanel : Window
         }
         else
         {
-            if (GlassPaint.Fill(settings, GlassPaint.SurfaceAlpha(settings)) is { } fill) Card.Background = fill;
+            if (GlassPaint.PanelFill(settings, GlassPaint.SurfaceAlpha(settings)) is { } fill) Card.Background = fill;
             if (GlassPaint.Rim(settings) is { } rim) Card.BorderBrush = rim;
         }
-        Card.Effect = ContentRoot.Effect = GlassPaint.TextShadow(settings);
         _context = new SideContext(store, shelf, notes, calendar, Leave, PickFolder, PickFile);
         if (settings.Shows(BarItems.Projects)) AddTab("projects", Lang.T("Projeler"), c => new ProjectsTab(c));
         if (settings.Shows(BarItems.Files)) AddTab("files", Lang.T("Dosyalar"), c => new FilesTab(c));
