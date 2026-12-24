@@ -232,6 +232,7 @@ public partial class IslandWindow : Window
         ShapeFill.Fill = GlassPaint.Fill(settings, GlassPaint.SurfaceAlpha(settings)) ?? new SolidColorBrush(settings.Acrylic
             ? (light ? Color.FromArgb(0xD0, 0xF4, 0xF6, 0xFA) : Color.FromArgb(0xEB, 0x0A, 0x0B, 0x0F))
             : (light ? Color.FromArgb(0xF2, 0xF4, 0xF6, 0xFA) : Color.FromArgb(0xFF, 0x0A, 0x0B, 0x0F)));
+        ApplyClearBacking();
         ApplyRims();
         ApplyTextShadow();
         if (!settings.UsesClipboard()) Clipboard.Clear(keepPinned: settings.ClipboardHistory);
@@ -262,6 +263,12 @@ public partial class IslandWindow : Window
             RimAccent.Green => _settings.LightGlass ? ResetRimLight : ResetRimDark,
             _ => GlassPaint.Rim(_settings) ?? _normalRimBrush,
         };
+    }
+
+    /// <summary>Şeffaf cam: kapalı ada şeffaf kalır, büyüdükçe arkasına koyu zemin gelir; yoksa açılan sayfa okunmuyor.</summary>
+    void ApplyClearBacking()
+    {
+        if (GlassPaint.IsClear(_settings)) ShapeFill.Fill = GlassPaint.ClearBacking((_curH - IslandLayout.NoticeHeight) / 60);
     }
 
     void ApplyTextShadow()
@@ -952,6 +959,7 @@ public partial class IslandWindow : Window
         const double center = BaseWidth / 2;
         _currentGeometry = NotchGeometry.Build(center, _curW, _curH, _maxRadius, MaxEar, outline: false);
         ShapeFill.Data = _currentGeometry;
+        ApplyClearBacking();
         ShapeRim.Data = NotchGeometry.Build(center, _curW, _curH, _maxRadius, MaxEar, outline: true);
         // 2 px çizgiyi şekle kırpmak tam 1 px iç kenar ışığı verir (pencere bölgesi tarafından kesilmez).
         ShapeRim.Clip = _currentGeometry;

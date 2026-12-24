@@ -21,6 +21,10 @@ internal static class GlassPaint
     /// <summary>Seçili cam tamamen şeffaf mı (açık cam kapalıyken).</summary>
     public static bool IsClear(AppSettings s) => !s.LightGlass && IslandLook.Glass(s.GlassColor).Clear;
 
+    /// <summary>Şeffaf camda yazı dolu büyük ekranların koyu zemini: 0 tamamen şeffaf, 1 arkadaki yazıları bastıracak kadar koyu.</summary>
+    public static Brush ClearBacking(double amount) => amount <= 0 ? ClearFill
+        : Frozen(Color.FromArgb((byte)(1 + 0xDF * System.Math.Min(amount, 1)), 0x0E, 0x0F, 0x14));
+
     /// <summary>Açık camda ya da varsayılan Füme camda null döner; çağıran kendi fırçasını korur.</summary>
     public static Brush? Fill(AppSettings s, byte alpha)
     {
