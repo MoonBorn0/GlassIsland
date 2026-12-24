@@ -6,7 +6,8 @@ public sealed record IslandAccent(string Key, string Name, (int R, int G, int B)
 
 /// <param name="Stops">Cam dolgusu renk durakları; boşsa varsayılan koyu cam kullanılır.</param>
 /// <param name="Rim">Kenar ışığı rengi.</param>
-public sealed record GlassTint(string Key, string Name, (int R, int G, int B)[] Stops, (int R, int G, int B) Rim);
+/// <param name="Clear">Tamamen şeffaf cam.</param>
+public sealed record GlassTint(string Key, string Name, (int R, int G, int B)[] Stops, (int R, int G, int B) Rim, bool Clear = false);
 
 /// <summary>Adanın görünüm seçenekleri. Boş anahtar varsayılandır, tanınmayan da ona döner.</summary>
 public static class IslandLook
@@ -30,6 +31,7 @@ public static class IslandLook
         new("emerald", "Zümrüt", [(12, 96, 70), (8, 62, 50)], (140, 240, 195)),
         new("teal", "Turkuaz", [(12, 92, 114), (8, 56, 82)], (140, 230, 250)),
         new("aurora", "Kutup ışığı", [(34, 76, 184), (88, 50, 170), (130, 36, 116)], (205, 195, 255)),
+        new("clear", "Şeffaf", [], (255, 255, 255), Clear: true),
     };
 
     public static IReadOnlyList<(string Key, string Name, double Scale)> Sizes { get; } =

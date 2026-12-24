@@ -34,12 +34,21 @@ public class IslandLookTests
         Assert.Equal("", smoke.Key);
         Assert.Equal("Füme", smoke.Name);
         Assert.Empty(smoke.Stops);
+        Assert.False(smoke.Clear);
         Assert.Equal((255, 255, 255), smoke.Rim);
         Assert.Equal(smoke, IslandLook.Glass("yok"));
         Assert.Equal(smoke, IslandLook.Glass(null));
-        Assert.Equal(8, IslandLook.Glasses.Count);
+        Assert.Equal(9, IslandLook.Glasses.Count);
         Assert.Equal(IslandLook.Glasses.Count, IslandLook.Glasses.Select(g => g.Key).Distinct().Count());
-        Assert.All(IslandLook.Glasses.Skip(1), g => Assert.True(g.Stops.Length >= 2, g.Key));
+        Assert.All(IslandLook.Glasses.Skip(1).Where(g => !g.Clear), g => Assert.True(g.Stops.Length >= 2, g.Key));
+
+        var clear = IslandLook.Glasses[^1];
+        Assert.Equal("clear", clear.Key);
+        Assert.Equal("Şeffaf", clear.Name);
+        Assert.True(clear.Clear);
+        Assert.Empty(clear.Stops);
+        Assert.Equal((255, 255, 255), clear.Rim);
+        Assert.Equal(clear, IslandLook.Glass("clear"));
     }
 
     [Fact]
@@ -47,7 +56,7 @@ public class IslandLookTests
     {
         static double Blend(int c) => (c * 0xE0 + 255 * (255 - 0xE0)) / (255.0 * 255.0);
         static double Lin(double s) => s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
-        foreach (var tint in IslandLook.Glasses)
+        foreach (var tint in IslandLook.Glasses.Where(g => !g.Clear))
         {
             foreach (var (r, g, b) in tint.Stops)
             {

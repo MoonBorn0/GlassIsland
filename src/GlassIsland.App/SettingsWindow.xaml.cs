@@ -28,6 +28,7 @@ internal partial class SettingsWindow : Window
     static readonly SolidColorBrush SuccessBrush = Frozen(Color.FromRgb(0x86, 0xE0, 0xAC));
     static readonly SolidColorBrush TextBrush = Frozen(Color.FromRgb(0xF5, 0xF7, 0xFF));
     static readonly SolidColorBrush SmokeSwatchBorder = Frozen(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF));
+    static readonly SolidColorBrush ClearSwatchBorder = Frozen(Color.FromArgb(0x88, 0xFF, 0xFF, 0xFF));
 
     static readonly (SettingsPage Page, string Glyph, string NavTitle, string PageTitle)[] Pages =
     {
@@ -1007,7 +1008,7 @@ internal partial class SettingsWindow : Window
     void GlassColorRow() => SwatchRow(
         Lang.T("Cam rengi"),
         IslandLook.Glasses.Select(g => (g.Key, g.Name, GlassPaint.Swatch(g),
-            g.Stops.Length == 0 ? (Brush?)SmokeSwatchBorder : null)),
+            g.Clear ? (Brush?)ClearSwatchBorder : g.Stops.Length == 0 ? (Brush?)SmokeSwatchBorder : null)),
         () => _settings.LightGlass ? null : IslandLook.Glass(_settings.GlassColor).Key,
         key =>
         {

@@ -29,7 +29,7 @@
                                 Background="{DynamicResource DockTooltipBg}"
                                 BorderBrush="{DynamicResource DockTooltipBorder}"
                                 BorderThickness="1">
-                            <ContentPresenter/>
+                            <ContentPresenter Effect="{DynamicResource DockTextShadow}"/>
                         </Border>
                     </ControlTemplate>
                 </Setter.Value>
@@ -303,12 +303,12 @@
                     <Border.Effect>
                         <DropShadowEffect Color="#000000" BlurRadius="14" ShadowDepth="4" Opacity="0.34"/>
                     </Border.Effect>
-                    <Grid>
+                    <Grid Effect="{DynamicResource DockTextShadow}">
                         <Border x:Name="ContextMenuSheen"
                                 CornerRadius="13"
                                 Background="{StaticResource GlassSheenBrush}"
                                 IsHitTestVisible="False"/>
-                        <StackPanel Margin="6">
+                        <StackPanel x:Name="ContextMenuContent" Margin="6">
                             <TextBlock x:Name="ContextMenuTitle"
                                        FontSize="11"
                                        FontWeight="SemiBold"

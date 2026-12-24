@@ -363,8 +363,9 @@ public partial class LauncherWindow : Window
         ShapeFill.Fill = GlassPaint.Fill(_settings, GlassPaint.SurfaceAlpha(_settings)) ?? (_settings.Acrylic
             ? (light ? LightAcrylicFill : DarkAcrylicFill)
             : (light ? LightOpaqueFill : DarkOpaqueFill));
-        ShapeSheen.Opacity = light ? 0.45 : 1.0;
+        ShapeSheen.Opacity = GlassPaint.IsClear(_settings) ? 0 : light ? 0.45 : 1.0;
         ShapeRim.Stroke = GlassPaint.Rim(_settings) ?? (light ? _lightRimBrush : _darkRimBrush);
+        RootCanvas.Effect = ContentStack.Effect = GlassPaint.TextShadow(_settings);
 
         WeekdayText.Foreground = GlassPaint.LightAccent(_settings) ?? accentFg;
         DateText.Foreground = mutedFg;

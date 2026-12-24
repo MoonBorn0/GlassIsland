@@ -180,9 +180,9 @@
                                 <Border.Effect>
                                     <DropShadowEffect Color="#000000" BlurRadius="14" ShadowDepth="4" Opacity="0.34"/>
                                 </Border.Effect>
-                                <Grid>
-                                    <Border CornerRadius="13" Background="{StaticResource GlassSheenBrush}" IsHitTestVisible="False"/>
-                                    <StackPanel Margin="6" IsItemsHost="True" MinWidth="160"/>
+                                <Grid Effect="{DynamicResource GlassMenuTextShadow}">
+                                    <Border CornerRadius="13" Background="{DynamicResource GlassMenuSheenBrush}" IsHitTestVisible="False"/>
+                                    <StackPanel Margin="6" IsItemsHost="True" MinWidth="160" Effect="{DynamicResource GlassMenuTextShadow}"/>
                                 </Grid>
                             </Border>
                         </Grid>

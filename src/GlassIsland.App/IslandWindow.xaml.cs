@@ -101,6 +101,10 @@ public partial class IslandWindow : Window
     // Fare ayrıldı mı diye bakan kısa zamanlayıcı (bkz. Island_MouseLeave).
     readonly DispatcherTimer _leaveCheck = new() { Interval = TimeSpan.FromMilliseconds(40) };
     DateTime? _outsideSince;
+    AppNotice? _measuredNotice;
+    bool _measuredNoticeEnglish;
+    double _measuredNoticeHeight = IslandLayout.NoticeHeight;
+    (AppNotice Notice, bool Expanded, bool English)? _appliedNotice;
 
     public IslandWindow(AppSettings settings)
     {
@@ -229,6 +233,7 @@ public partial class IslandWindow : Window
             ? (light ? Color.FromArgb(0xD0, 0xF4, 0xF6, 0xFA) : Color.FromArgb(0xEB, 0x0A, 0x0B, 0x0F))
             : (light ? Color.FromArgb(0xF2, 0xF4, 0xF6, 0xFA) : Color.FromArgb(0xFF, 0x0A, 0x0B, 0x0F)));
         ApplyRims();
+        ApplyTextShadow();
         if (!settings.UsesClipboard()) Clipboard.Clear(keepPinned: settings.ClipboardHistory);
         if (_hwnd != IntPtr.Zero) Refresh();
     }
@@ -259,12 +264,24 @@ public partial class IslandWindow : Window
         };
     }
 
+    void ApplyTextShadow()
+    {
+        var shadow = GlassPaint.TextShadow(_settings);
+        // Video küçük resmi DWM tarafından çizilir; efekt videoya değmesin, yalnızca alt şeritte kalsın.
+        bool video = _shownPanel == VideoPanel;
+        RootCanvas.Effect = shadow;
+        Body.Effect = video ? null : shadow;
+        VideoStrip.Effect = video ? shadow : null;
+    }
+
     // ---------- Durum güncelleme ----------
 
     /// <summary>Servisler durum makinesini değiştirdikten sonra çağırır.</summary>
     public void Refresh()
     {
         var now = DateTime.UtcNow;
+        if (_away) _hovered = false;
+        Machine.HoldNotice(_hovered, now);
         var v = Machine.Current(now);
         // Oyunda ve ada kapalıyken yalnızca kullanıcının kendi kurduğu süre ve hatırlatma görünür.
         bool away = (_gaming || !_settings.Island) && v.Kind is not (IslandViewKind.Timer or IslandViewKind.Reminder);
@@ -275,6 +292,7 @@ public partial class IslandWindow : Window
             {
                 _videoThumbnail?.Hide();
                 _hovered = false;
+                Machine.HoldNotice(false, now);
                 EndEdit(returnFocus: false);
                 foreach (var page in _views.Values.OfType<Notch.INotchPage>()) page.Active = false;
                 Hide();
@@ -300,7 +318,9 @@ public partial class IslandWindow : Window
         if (!open) EndEdit(returnFocus: true);
 
         ApplyView(v, now, kindChanged);
-        var (w, h) = IslandLayout.SizeFor(v, hovered, _fullscreen, _settings.Pet);
+        double noticeHeight = v.Kind == IslandViewKind.Notice ? _measuredNoticeHeight : IslandLayout.NoticeHeight;
+        bool layoutHover = v.Kind == IslandViewKind.Notice ? _hovered : hovered;
+        var (w, h) = IslandLayout.SizeFor(v, layoutHover, _fullscreen, _settings.Pet, noticeHeight);
         SetTarget(w, h);
         UpdateVideoThumbnail();
     }
@@ -648,10 +668,7 @@ public partial class IslandWindow : Window
                 break;
 
             case IslandViewKind.Notice:
-                NoticeApp.Text = v.Notice!.App;
-                NoticeBody.Text = v.Notice.Body.ReplaceLineEndings(" ");
-                NoticePanel.ToolTip = v.Notice.Body + "\n" + (v.Notice.OpensTaskManager
-                    ? Lang.T("Görev Yöneticisi'ni açmak için tıkla") : Lang.T("Uygulamayı açmak için tıkla"));
+                ApplyNoticeView(v.Notice!);
                 panel = NoticePanel;
                 break;
 
@@ -807,6 +824,7 @@ public partial class IslandWindow : Window
             p.Visibility = Visibility.Collapsed;
         }
         _shownPanel = panel;
+        ApplyTextShadow();
         if (panel != VideoPanel) _videoThumbnail?.Hide();
         if (panel == null) return;
         // BeginTime dolana kadar temel değer geçerli: 1 kalırsa içerik bir an görünüp kayboluyor, sonra yeniden beliriyor.
@@ -1192,12 +1210,87 @@ public partial class IslandWindow : Window
     {
         while (source != null)
         {
-            if (source is ButtonBase) return true;
+            if (source is ButtonBase or ScrollBar) return true;
             source = source is Visual or Visual3D
                 ? VisualTreeHelper.GetParent(source)
                 : LogicalTreeHelper.GetParent(source);
         }
         return false;
     }
+
+    /// <summary>Bildirim metnini gerçek TextBlock genişliğinde ölçer; tek satıra sığıyorsa boy değişmez.</summary>
+    double MeasureNoticeHeight(AppNotice notice)
+    {
+        if (_measuredNotice == notice && _measuredNoticeEnglish == Lang.English)
+            return _measuredNoticeHeight;
+
+        const double textWidth = IslandLayout.NoticeWidth - 16 - 12; // Body (8+8) ve NoticePanel (6+6) kenar payı
+        string body = notice.Body.ReplaceLineEndings("\n").Trim();
+        NoticeApp.Text = notice.App;
+        NoticeBody.TextWrapping = TextWrapping.NoWrap;
+        NoticeBody.TextTrimming = TextTrimming.None;
+        NoticeBody.Text = notice.SingleLine;
+        NoticeBody.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        double singleW = NoticeBody.DesiredSize.Width;
+        double singleH = NoticeBody.DesiredSize.Height;
+
+        NoticeBody.TextWrapping = TextWrapping.Wrap;
+        NoticeBody.Text = body;
+        NoticeBody.Measure(new Size(textWidth, double.PositiveInfinity));
+        double wrappedH = NoticeBody.DesiredSize.Height;
+
+        bool fitsOneLine = !body.Contains('\n') && singleW <= textWidth + 0.5 && wrappedH <= singleH + 1.0;
+        double height = IslandLayout.NoticeHeight;
+        if (!fitsOneLine)
+        {
+            NoticeApp.Measure(new Size(textWidth, double.PositiveInfinity));
+            NoticeHint.Text = NoticeHintText(notice);
+            NoticeHint.Visibility = Visibility.Visible;
+            NoticeHint.Measure(new Size(textWidth, double.PositiveInfinity));
+            height = Math.Ceiling(NoticeApp.DesiredSize.Height + wrappedH + NoticeHint.DesiredSize.Height);
+        }
+
+        _measuredNotice = notice;
+        _measuredNoticeEnglish = Lang.English;
+        _measuredNoticeHeight = height;
+        _appliedNotice = null;
+        return height;
+    }
+
+    void ApplyNoticeView(AppNotice notice)
+    {
+        double measured = MeasureNoticeHeight(notice);
+        bool expanded = _hovered && measured > IslandLayout.NoticeHeight;
+        var key = (notice, expanded, Lang.English);
+        if (_appliedNotice == key) return;
+        bool sameNotice = _appliedNotice?.Notice == notice;
+        _appliedNotice = key;
+
+        NoticeApp.Text = notice.App;
+        if (expanded)
+        {
+            NoticeBody.Text = notice.Body.ReplaceLineEndings("\n").Trim();
+            NoticeBody.TextWrapping = TextWrapping.Wrap;
+            NoticeBody.TextTrimming = TextTrimming.None;
+            NoticeHint.Text = NoticeHintText(notice);
+            NoticeHint.Visibility = Visibility.Visible;
+            NoticeScroll.VerticalScrollBarVisibility = measured > IslandLayout.MaxNoticeHeight
+                ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+            NoticePanel.Height = Math.Clamp(measured, IslandLayout.NoticeHeight, IslandLayout.MaxNoticeHeight);
+        }
+        else
+        {
+            NoticeBody.Text = notice.SingleLine;
+            NoticeBody.TextWrapping = TextWrapping.NoWrap;
+            NoticeBody.TextTrimming = TextTrimming.CharacterEllipsis;
+            NoticeHint.Visibility = Visibility.Collapsed;
+            NoticeScroll.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
+            NoticePanel.Height = IslandLayout.NoticeHeight;
+        }
+        if (!sameNotice || !expanded) NoticeScroll.ScrollToTop();
+    }
+
+    static string NoticeHintText(AppNotice notice) => notice.OpensTaskManager
+        ? Lang.T("Görev Yöneticisi'ni açmak için tıkla") : Lang.T("Uygulamayı açmak için tıkla");
 
 }

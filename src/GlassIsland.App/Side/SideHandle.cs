@@ -91,6 +91,7 @@ internal sealed class SideHandle : Window, IDisposable
         _rim.Stroke = GlassPaint.Rim(settings)
             ?? new LinearGradientBrush(Color.FromArgb(0x20, ink.R, ink.G, ink.B), Color.FromArgb(0x58, ink.R, ink.G, ink.B), 0);
         _grip.Background = new SolidColorBrush(Color.FromArgb(0x70, ink.R, ink.G, ink.B));
+        _grip.Effect = GlassPaint.TextShadow(settings);
         var name = Lang.T("Kenar çubuğunu aç");
         AutomationProperties.SetName(this, name);
         Title = name;

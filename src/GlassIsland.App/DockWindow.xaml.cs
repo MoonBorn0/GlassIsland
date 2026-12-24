@@ -428,9 +428,12 @@ public partial class DockWindow : Window
             if (flat && !light)
                 ShapeFill.Fill = Frozen(Color.FromArgb(_settings.Acrylic ? (byte)0xEB : (byte)0xFF, 0x0A, 0x0B, 0x0F));
         }
-        _sheenBase = flat ? 0 : light ? 0.45 : 1.0;
+        bool clear = GlassPaint.IsClear(_settings);
+        var shadow = GlassPaint.TextShadow(_settings);
+        _sheenBase = flat || clear ? 0 : light ? 0.45 : 1.0;
         ShapeSheen.Opacity = _sheenBase;
         ShapeRim.Stroke = rimBrush;
+        RootCanvas.Effect = DockContent.Effect = shadow;
 
         var popupFill = GlassPaint.Fill(_settings, GlassPaint.PopupAlpha(_settings));
 
@@ -439,10 +442,16 @@ public partial class DockWindow : Window
         Resources["DockTooltipBg"] = popupFill ?? (light ? LightTooltipBg : DarkTooltipBg);
         Resources["DockTooltipBorder"] = tintRim ?? (Brush)(light ? LightTooltipBorder : DarkTooltipBorder);
         Resources["DockTooltipFg"] = primaryFg;
+        if (shadow != null) Resources["DockTextShadow"] = shadow;
+        else Resources.Remove("DockTextShadow");
 
         if (_trayPopup is { IsOpen: true })
+        {
             foreach (var key in new[] { "DockHoverBrush", "DockTooltipBg", "DockTooltipBorder", "DockTooltipFg" })
                 _trayPopup.Resources[key] = Resources[key];
+            if (shadow != null) _trayPopup.Resources["DockTextShadow"] = shadow;
+            else _trayPopup.Resources.Remove("DockTextShadow");
+        }
 
         StartIconPath.Fill = SourceIcons.DockStartBrush;
         LeftDivider.Background = dividerBrush;
@@ -454,7 +463,8 @@ public partial class DockWindow : Window
             ? (light ? LightContextAcrylicFill : DarkContextAcrylicFill)
             : (light ? LightContextOpaqueFill : DarkContextOpaqueFill));
         ContextMenuBorder.BorderBrush = rimBrush;
-        ContextMenuSheen.Opacity = light ? 0.45 : 1.0;
+        ContextMenuSheen.Opacity = clear ? 0 : light ? 0.45 : 1.0;
+        ContextMenuContent.Effect = shadow;
         TextElement.SetForeground(ContextMenuBorder, primaryFg);
         ContextMenuTitle.Foreground = mutedFg;
         ContextMenuTitleDivider.Background = dividerBrush;
@@ -1186,6 +1196,7 @@ public partial class DockWindow : Window
         var popup = _trayPopup = new BackgroundAppsPopup { PlacementTarget = TrayButton };
         foreach (var key in new[] { "DockHoverBrush", "DockTooltipBg", "DockTooltipBorder", "DockTooltipFg" })
             popup.Resources[key] = Resources[key];
+        if (GlassPaint.TextShadow(_settings) is { } shadow) popup.Resources["DockTextShadow"] = shadow;
         popup.SettingsRequested += () => SettingsMenuRequested?.Invoke();
         popup.IsOpen = true;
     }

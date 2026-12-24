@@ -60,8 +60,9 @@ internal sealed class NotificationService(IslandWindow window, AppSettings setti
     {
         try
         {
-            var text = toast.Notification.Visual.GetBinding(KnownNotificationBindings.ToastGeneric)?.GetTextElements().Select(t => t.Text);
-            return new(toast.AppInfo.DisplayInfo.DisplayName, string.Join(" · ", text ?? Array.Empty<string>()), toast.AppInfo.AppUserModelId);
+            var text = toast.Notification.Visual.GetBinding(KnownNotificationBindings.ToastGeneric)
+                ?.GetTextElements().Select(t => t.Text.Trim()).Where(s => s.Length > 0);
+            return new(toast.AppInfo.DisplayInfo.DisplayName, string.Join("\n", text ?? Array.Empty<string>()), toast.AppInfo.AppUserModelId);
         }
         catch (Exception) { return null; } // bildirim okunurken kapanmış olabilir
     }

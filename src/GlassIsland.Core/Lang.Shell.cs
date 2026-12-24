@@ -94,6 +94,7 @@ public static partial class Lang
         ["Zümrüt"] = "Emerald",
         ["Turkuaz"] = "Teal",
         ["Kutup ışığı"] = "Aurora",
+        ["Şeffaf"] = "Clear",
         ["Küçük"] = "Small",
         ["Normal"] = "Normal",
         ["Büyük"] = "Large",

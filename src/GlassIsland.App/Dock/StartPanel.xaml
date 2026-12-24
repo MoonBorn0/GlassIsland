@@ -90,7 +90,7 @@
     <Border x:Name="Card" Background="#FA191C24" CornerRadius="18" Padding="16,16,16,12"
             BorderThickness="1" BorderBrush="#558693A9" RenderTransformOrigin=".5,1">
         <Border.RenderTransform><TranslateTransform x:Name="Slide"/></Border.RenderTransform>
-        <DockPanel>
+        <DockPanel x:Name="ContentRoot">
             <Border DockPanel.Dock="Top" Background="#1E808080" CornerRadius="12" Padding="14,11">
                 <DockPanel>
                     <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE721;" FontSize="14" Opacity=".7"

@@ -70,6 +70,7 @@ internal partial class StartPanel : Window
             Card.BorderBrush = GlassPaint.Rim(settings) ?? _darkBorder;
             Foreground = Brushes.White;
         }
+        Card.Effect = ContentRoot.Effect = GlassPaint.TextShadow(settings);
         Query.CaretBrush = Foreground;
     }
 

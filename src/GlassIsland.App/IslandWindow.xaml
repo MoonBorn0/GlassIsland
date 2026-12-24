@@ -198,10 +198,44 @@
                 </DockPanel>
 
                 <!-- Başka bir uygulamanın bildirimi -->
-                <StackPanel x:Name="NoticePanel" Visibility="Collapsed" Height="56" VerticalAlignment="Top" Margin="6,0">
-                    <TextBlock x:Name="NoticeApp" Margin="0,9,0,2" FontSize="12" Opacity="0.65" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock x:Name="NoticeBody" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                </StackPanel>
+                <Grid x:Name="NoticePanel" Visibility="Collapsed" Height="56" VerticalAlignment="Top" Margin="6,0" Background="Transparent">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock x:Name="NoticeApp" Grid.Row="0" Margin="0,9,0,2" FontSize="12" Opacity="0.65" TextTrimming="CharacterEllipsis"/>
+                    <ScrollViewer x:Name="NoticeScroll" Grid.Row="1" Background="Transparent" VerticalScrollBarVisibility="Disabled"
+                                  HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                        <ScrollViewer.Resources>
+                            <Style TargetType="ScrollBar">
+                                <Setter Property="Width" Value="5"/>
+                                <Setter Property="MinWidth" Value="5"/>
+                                <Setter Property="Margin" Value="4,0,0,0"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ScrollBar">
+                                            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                                <Track.Thumb>
+                                                    <Thumb>
+                                                        <Thumb.Template>
+                                                            <ControlTemplate TargetType="Thumb">
+                                                                <Border CornerRadius="2.5" Background="#66A0A0A0"/>
+                                                            </ControlTemplate>
+                                                        </Thumb.Template>
+                                                    </Thumb>
+                                                </Track.Thumb>
+                                            </Track>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ScrollViewer.Resources>
+                        <TextBlock x:Name="NoticeBody" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                    </ScrollViewer>
+                    <TextBlock x:Name="NoticeHint" Grid.Row="2" Margin="0,6,0,10" FontSize="11" Opacity="0.5"
+                               TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
+                </Grid>
 
                 <!-- Bluetooth aygıtı bağlandı -->
                 <DockPanel x:Name="DevicePanel" Visibility="Collapsed" Height="40" VerticalAlignment="Top">

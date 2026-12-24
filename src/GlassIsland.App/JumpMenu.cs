@@ -21,6 +21,9 @@ internal static class JumpMenu
         var res = Application.Current.Resources;
         res["GlassMenuFillBrush"] = GlassPaint.Fill(settings, GlassPaint.PopupAlpha(settings)) ?? DefaultFill;
         res["GlassMenuRimBrush"] = GlassPaint.Rim(settings) ?? res["GlassRimBrush"];
+        res["GlassMenuSheenBrush"] = GlassPaint.IsClear(settings) ? Brushes.Transparent : res["GlassSheenBrush"];
+        if (GlassPaint.TextShadow(settings) is { } shadow) res["GlassMenuTextShadow"] = shadow;
+        else res.Remove("GlassMenuTextShadow");
     }
 
     static SolidColorBrush Frozen(Color c)

@@ -42,6 +42,7 @@ public sealed class IslandStateMachine
     public static readonly TimeSpan BatteryDuration = TimeSpan.FromSeconds(3);
     public static readonly TimeSpan ReminderDuration = TimeSpan.FromSeconds(60);
     public static readonly TimeSpan NoticeDuration = TimeSpan.FromSeconds(6);
+    public static readonly TimeSpan NoticeReleaseDuration = TimeSpan.FromSeconds(2);
     public const int MaxNotices = 5;
     public static readonly TimeSpan DeviceDuration = TimeSpan.FromSeconds(4);
     public static readonly TimeSpan UpdateDuration = TimeSpan.FromSeconds(10);
@@ -110,6 +111,7 @@ public sealed class IslandStateMachine
             _limitAlerts.Clear();
             _notices.Clear();
             _noticeUntil = null;
+            _noticeHeld = false;
         }
     }
 
@@ -233,6 +235,7 @@ public sealed class IslandStateMachine
 
     readonly Queue<AppNotice> _notices = new();
     DateTime? _noticeUntil;
+    bool _noticeHeld;
 
     /// <summary>Başka bir uygulamanın bildirimi. Art arda gelenler sırayla görünür, çok birikirse eskiler düşer.</summary>
     public void ShowNotice(AppNotice notice)
@@ -240,12 +243,32 @@ public sealed class IslandStateMachine
         if (_doNotDisturb) return;
         _notices.Enqueue(notice);
         if (_notices.Count <= MaxNotices) return;
+        if (_noticeHeld && _noticeUntil != null)
+        {
+            // Fare üstündeyken gösterilen bildirimi koru, sıradaki en eskiyi düşür.
+            var current = _notices.Dequeue();
+            _notices.Dequeue();
+            var rest = _notices.ToArray();
+            _notices.Clear();
+            _notices.Enqueue(current);
+            foreach (var item in rest) _notices.Enqueue(item);
+            return;
+        }
         _notices.Dequeue();
         _noticeUntil = null;
     }
 
+    /// <summary>Fare bildirimin üstündeyken süreyi durdurur; ayrılınca kısa süre daha kalır.</summary>
+    public void HoldNotice(bool hovered, DateTime now)
+    {
+        if (hovered == _noticeHeld) return;
+        _noticeHeld = hovered;
+        if (!hovered && _noticeUntil != null) _noticeUntil = now + NoticeReleaseDuration;
+    }
+
     public void DismissNotice()
     {
+        _noticeHeld = false;
         if (_noticeUntil == null) return;
         _notices.Dequeue();
         _noticeUntil = null;
@@ -309,7 +332,7 @@ public sealed class IslandStateMachine
         }
         if (!_doNotDisturb && _device is { } d && now < d.Until)
             return new IslandView(IslandViewKind.Device, Device: d.Device);
-        if (now >= _noticeUntil) DismissNotice();
+        if (!_noticeHeld && now >= _noticeUntil) DismissNotice();
         if (_notices.TryPeek(out var notice))
         {
             _noticeUntil ??= now + NoticeDuration;

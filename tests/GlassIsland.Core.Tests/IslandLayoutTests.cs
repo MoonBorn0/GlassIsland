@@ -20,4 +20,17 @@ public class IslandLayoutTests
             Assert.True(Math.Abs(width - w) * scale <= 1.000001);
         }
     }
+
+    [Fact]
+    public void Notice_grows_only_when_hovered_and_clamps_to_limits()
+    {
+        var notice = new IslandView(IslandViewKind.Notice, Notice: new("Posta", "metin", null));
+        Assert.Equal((IslandLayout.NoticeWidth, IslandLayout.NoticeHeight), IslandLayout.SizeFor(notice, false, false));
+        Assert.Equal((IslandLayout.NoticeWidth, IslandLayout.NoticeHeight), IslandLayout.SizeFor(notice, true, false));
+        Assert.Equal((IslandLayout.NoticeWidth, IslandLayout.NoticeHeight), IslandLayout.SizeFor(notice, true, false, noticeHeight: 40));
+        Assert.Equal((IslandLayout.NoticeWidth, IslandLayout.NoticeHeight), IslandLayout.SizeFor(notice, false, false, noticeHeight: 140));
+        Assert.Equal((IslandLayout.NoticeWidth, 140.0), IslandLayout.SizeFor(notice, true, false, noticeHeight: 140));
+        Assert.Equal((IslandLayout.NoticeWidth, IslandLayout.MaxNoticeHeight), IslandLayout.SizeFor(notice, true, false, noticeHeight: 500));
+        Assert.Equal((IslandLayout.NoticeWidth, IslandLayout.NoticeHeight), IslandLayout.SizeFor(notice, true, false, noticeHeight: double.NaN));
+    }
 }
