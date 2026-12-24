@@ -164,6 +164,8 @@ public partial class App : System.Windows.Application
         _badgeTimer.Tick += (_, _) => UpdateBadges();
         _dockBackend.Changed += UpdateBadges;
         SyncBadges(settings);
+        // Açılışta büyük konuşma kayıtları okunur; o sırada alınan yüzlerce MB bellek kendiliğinden geri verilmiyor.
+        _ = System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(20)).ContinueWith(_ => GC.Collect(2, GCCollectionMode.Aggressive, true, true));
     }
 
     void SyncBadges(AppSettings settings)

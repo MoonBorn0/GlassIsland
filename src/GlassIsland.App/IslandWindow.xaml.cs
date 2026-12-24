@@ -140,6 +140,7 @@ public partial class IslandWindow : Window
         _screen = settings.IslandScreen;
         Machine.DoNotDisturb = settings.DoNotDisturb;
         InitializeComponent();
+        _beat.Tick += (_, _) => Beat();
         IdleDisc.Spin = _discSpin;
         CompactDisc.Spin = _discSpin;
         BubbleDisc.Spin = _discSpin;
@@ -181,6 +182,7 @@ public partial class IslandWindow : Window
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => Dispatcher.BeginInvoke(PositionWindow);
         Closed += (_, _) =>
         {
+            _beat.Stop();
             Roam.Stop();
             _videoThumbnail?.Dispose();
             _videoThumbnail = null;
@@ -1015,88 +1017,60 @@ public partial class IslandWindow : Window
 
     bool _spinning, _eqRunning, _discSpinning, _aiPulsing, _bubbleSpinning, _bubblePulsing;
 
-    /// <summary>Hiç durmayan animasyonlar ekran hızında (60+) çizilmesin: her kare işlemci harcar.</summary>
-    static DoubleAnimation Slow(DoubleAnimation animation, int framesPerSecond = 20)
+    // Hepsi tek zamanlayıcıyla saniyede ~20 kez birlikte ilerler. Ayrı animasyonlar ekranı ayrı ayrı yeniletip işlemci harcıyordu.
+    readonly DispatcherTimer _beat = new(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(40) };
+    readonly System.Diagnostics.Stopwatch _beatClock = System.Diagnostics.Stopwatch.StartNew();
+    static readonly double[] EqPeriods = { 0.42, 0.55, 0.36, 0.48 };
+    double _discOffset;
+
+    double DiscAngle => _beatClock.Elapsed.TotalSeconds * 60;
+
+    void Beat()
     {
-        Timeline.SetDesiredFrameRate(animation, framesPerSecond);
-        return animation;
+        double t = _beatClock.Elapsed.TotalSeconds;
+        if (_discSpinning) _discSpin.Angle = (_discOffset + DiscAngle) % 360;
+        if (_spinning) SpinnerRotate.Angle = t * 360 % 360;
+        if (_bubbleSpinning) BubbleSpinnerRotate.Angle = t * 360 % 360;
+        if (_aiPulsing) AiIcon.Opacity = 1 - 0.55 * Wave(t, 0.9);
+        if (_bubblePulsing) BubbleAiIcon.Opacity = 1 - 0.55 * Wave(t, 0.9);
+        if (_eqRunning)
+            for (int i = 0; i < EqPeriods.Length && i < Equalizer.Children.Count; i++)
+                ((ScaleTransform)Equalizer.Children[i].RenderTransform).ScaleY = 0.25 + 0.75 * Wave(t, EqPeriods[i]);
     }
 
-    void SetSpinner(bool on)
+    /// <summary>0 → 1 → 0 yumuşak dalga; <paramref name="half"/> yarım turun saniyesi.</summary>
+    static double Wave(double t, double half) => 0.5 - 0.5 * Math.Cos(Math.PI * t / half);
+
+    void SetBeat(ref bool flag, bool on)
     {
-        if (on == _spinning) return;
-        _spinning = on;
-        SpinnerRotate.BeginAnimation(RotateTransform.AngleProperty,
-            on ? Slow(new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1)) { RepeatBehavior = RepeatBehavior.Forever }, 30) : null);
+        flag = on;
+        _beat.IsEnabled = _spinning || _eqRunning || _discSpinning || _aiPulsing || _bubbleSpinning || _bubblePulsing;
     }
+
+    void SetSpinner(bool on) => SetBeat(ref _spinning, on);
+
+    void SetBubbleSpinner(bool on) => SetBeat(ref _bubbleSpinning, on);
+
+    void SetEqualizer(bool on) => SetBeat(ref _eqRunning, on);
 
     void SetAiPulse(bool on)
     {
-        if (on == _aiPulsing) return;
-        _aiPulsing = on;
-        AiIcon.BeginAnimation(OpacityProperty, on ? MakePulseAnimation() : null);
-    }
-
-    void SetBubbleSpinner(bool on)
-    {
-        if (on == _bubbleSpinning) return;
-        _bubbleSpinning = on;
-        BubbleSpinnerRotate.BeginAnimation(RotateTransform.AngleProperty,
-            on ? Slow(new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1)) { RepeatBehavior = RepeatBehavior.Forever }, 30) : null);
+        SetBeat(ref _aiPulsing, on);
+        if (!on) AiIcon.Opacity = 1;
     }
 
     void SetBubblePulse(bool on)
     {
-        if (on == _bubblePulsing) return;
-        _bubblePulsing = on;
-        BubbleAiIcon.BeginAnimation(OpacityProperty, on ? MakePulseAnimation() : null);
-    }
-
-    static DoubleAnimation MakePulseAnimation() => Slow(new(1.0, 0.45, TimeSpan.FromSeconds(0.9))
-    {
-        AutoReverse = true,
-        RepeatBehavior = RepeatBehavior.Forever,
-        EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
-    });
-
-    void SetEqualizer(bool on)
-    {
-        if (on == _eqRunning) return;
-        _eqRunning = on;
-        var bars = Equalizer.Children.OfType<Rectangle>().ToArray();
-        double[] periods = { 0.42, 0.55, 0.36, 0.48 };
-        for (int i = 0; i < bars.Length; i++)
-        {
-            var st = (ScaleTransform)bars[i].RenderTransform;
-            st.BeginAnimation(ScaleTransform.ScaleYProperty, on
-                ? Slow(new DoubleAnimation(0.25, 1.0, TimeSpan.FromSeconds(periods[i])) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase() })
-                : null);
-        }
+        SetBeat(ref _bubblePulsing, on);
+        if (!on) BubbleAiIcon.Opacity = 1;
     }
 
     void SetDiscSpin(bool on)
     {
         if (on == _discSpinning) return;
-        _discSpinning = on;
-
-        double angle = _discSpin.Angle;
-        if (double.IsNaN(angle) || double.IsInfinity(angle)) angle = 0;
-        angle = ((angle % 360.0) + 360.0) % 360.0;
-
-        if (on)
-        {
-            var anim = new DoubleAnimation(angle, angle + 360.0, TimeSpan.FromSeconds(6))
-            {
-                RepeatBehavior = RepeatBehavior.Forever,
-            };
-            _discSpin.BeginAnimation(RotateTransform.AngleProperty, Slow(anim));
-        }
-        else
-        {
-            // Duraklayınca olduğu açıda kalsın, animasyon saati tamamen dursun.
-            _discSpin.Angle = angle;
-            _discSpin.BeginAnimation(RotateTransform.AngleProperty, null);
-        }
+        // Kaldığı açıdan sürsün.
+        if (on) _discOffset = _discSpin.Angle - DiscAngle % 360 + 360;
+        SetBeat(ref _discSpinning, on);
     }
 
     // ---------- Boyut animasyonu, çentik geometrisi ve pencere bölgesi ----------
