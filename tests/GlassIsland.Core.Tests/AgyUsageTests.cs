@@ -38,4 +38,24 @@ public class AgyUsageTests
     [InlineData("{\"status\":\"ERROR\"}")]
     [InlineData("nope")]
     public void Parse_Nothing(string json) => Assert.Null(AgyUsage.Parse(json, Now));
+
+    [Fact]
+    public void ShouldRead_NeverRead() =>
+        Assert.True(AgyUsage.ShouldRead(null, null, Now));
+
+    [Fact]
+    public void ShouldRead_UsedAfterRead() =>
+        Assert.True(AgyUsage.ShouldRead(Now.AddMinutes(-5), Now.AddMinutes(-1), Now));
+
+    [Fact]
+    public void ShouldRead_NotUsedBeforeHour_False() =>
+        Assert.False(AgyUsage.ShouldRead(Now.AddMinutes(-59), null, Now));
+
+    [Fact]
+    public void ShouldRead_AfterOneHour_True() =>
+        Assert.True(AgyUsage.ShouldRead(Now.AddHours(-1), null, Now));
+
+    [Fact]
+    public void ShouldRead_UsedBeforeRead_False() =>
+        Assert.False(AgyUsage.ShouldRead(Now.AddMinutes(-5), Now.AddMinutes(-10), Now));
 }

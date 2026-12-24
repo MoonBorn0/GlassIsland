@@ -20,6 +20,7 @@ internal sealed class ClaudeWatcher : IDisposable
     readonly object _gate = new();
     Dictionary<string, ClaudeSession> _sessions = new();
     readonly Dictionary<string, (TranscriptFile File, DateTime LastSeen)> _files = new(StringComparer.OrdinalIgnoreCase);
+    readonly WatchedFiles _watched = new(Path.Combine(ConfigDir, "projects"), "*.jsonl", TimeSpan.FromMinutes(1));
     Timer? _timer;
     int _busy;
 
@@ -78,10 +79,7 @@ internal sealed class ClaudeWatcher : IDisposable
         try
         {
             var now = DateTime.UtcNow;
-            var root = new DirectoryInfo(Path.Combine(ConfigDir, "projects"));
-            var all = root.Exists
-                ? root.EnumerateFiles("*.jsonl", SearchOption.AllDirectories).ToList()
-                : new List<FileInfo>();
+            var all = _watched.List(now);
 
             // Onay uzun sürse de oturumun token sayısını koru.
             HashSet<string> waiting;
@@ -153,5 +151,9 @@ internal sealed class ClaudeWatcher : IDisposable
         return entry.File;
     }
 
-    public void Dispose() => _timer?.Dispose();
+    public void Dispose()
+    {
+        _timer?.Dispose();
+        _watched.Dispose();
+    }
 }

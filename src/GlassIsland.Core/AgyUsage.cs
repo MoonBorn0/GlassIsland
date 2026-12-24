@@ -9,6 +9,10 @@ namespace GlassIsland.Core;
 /// </summary>
 public static class AgyUsage
 {
+    // Antigravity IDE kullanımı yerelde görünmediği için en geç saatte bir yenile.
+    public static bool ShouldRead(DateTime? lastRead, DateTime? lastUse, DateTime now) =>
+        lastRead is not { } read || lastUse > read || now - read >= TimeSpan.FromHours(1);
+
     public static SourceLimits? Parse(string json, DateTime nowUtc)
     {
         try

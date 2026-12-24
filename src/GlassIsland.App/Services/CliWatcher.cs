@@ -55,29 +55,55 @@ internal sealed class CliWatcher(IslandWindow window) : IDisposable
     }
 
     // Codex uygulamasında eski bir sohbete devam edilince kayıt, sohbetin açıldığı günün klasöründe büyür.
+    // Codex dosyayı açık tuttuğu için klasör listesi ve dosya olayları büyümeyi göstermez;
+    // bu yüzden eski gün klasörlerine 10 sn'de bir, son 2 gün ile etkin eski dosyalara her 2 sn'de bir bakılır.
     const int CodexDays = 30;
+    static readonly TimeSpan CodexOldScan = TimeSpan.FromSeconds(10);
     readonly GrowthTracker _codexGrowth = new(CodexTranscript.Timeout);
+    readonly HashSet<string> _codexActive = new(StringComparer.OrdinalIgnoreCase);
+    DateTime _codexOldScanned, _codexDay;
+    FileInfo? _codexOldNewest;
 
     IEnumerable<AiStatus> CodexFiles(DateTime now)
     {
         var sessions = Sessions;
         var today = now.ToLocalTime().Date;
-        var seen = new HashSet<string>();
-        FileInfo? newest = null;
+        var scanOld = today != _codexDay || now - _codexOldScanned >= CodexOldScan;
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        FileInfo? newest = scanOld ? null : _codexOldNewest, oldNewest = null;
         var open = new List<AiSession>();
-        for (int i = 0; i < CodexDays; i++)
+        var days = scanOld ? CodexDays : 2;
+        for (int i = 0; i < days; i++)
         {
             var day = today.AddDays(-i);
             var dir = new DirectoryInfo(Path.Combine(sessions, day.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture)));
             if (!dir.Exists) continue;
             foreach (var file in dir.EnumerateFiles("rollout-*.jsonl"))
             {
+                visited.Add(file.FullName);
                 if (newest == null || file.LastWriteTimeUtc > newest.LastWriteTimeUtc) newest = file;
-                if (!_codexGrowth.IsActive(file.FullName, LengthOf(file), isNew: i <= 1, now)) continue;
-                seen.Add(file.FullName);
-                var data = Read(file, _rollouts);
-                if (data?.ReadSession(file.Name, file.LastWriteTimeUtc, now) is { } session) open.Add(session);
-                if (data?.ReadStatus(file.LastWriteTimeUtc, now) is { } status) yield return status;
+                if (i > 1 && (oldNewest == null || file.LastWriteTimeUtc > oldNewest.LastWriteTimeUtc)) oldNewest = file;
+                if (CheckCodex(file, isNew: i <= 1, now, seen, open) is { } status) yield return status;
+            }
+        }
+        if (scanOld)
+        {
+            _codexOldScanned = now;
+            _codexDay = today;
+            _codexOldNewest = oldNewest;
+            _codexActive.IntersectWith(visited);
+        }
+        else
+        {
+            foreach (var path in _codexActive.ToList())
+            {
+                if (visited.Contains(path)) continue;
+                var file = new FileInfo(path);
+                if (!file.Exists) { _codexActive.Remove(path); continue; }
+                if (newest == null || file.LastWriteTimeUtc > newest.LastWriteTimeUtc) newest = file;
+                if (_codexOldNewest == null || file.LastWriteTimeUtc > _codexOldNewest.LastWriteTimeUtc) _codexOldNewest = file;
+                if (CheckCodex(file, isNew: false, now, seen, open) is { } status) yield return status;
             }
         }
         window.Machine.Sessions.Update("Codex", open, now);
@@ -90,6 +116,20 @@ internal sealed class CliWatcher(IslandWindow window) : IDisposable
             _lastLimits = limits;
             window.Dispatcher.BeginInvoke(() => { window.Machine.SetLimits(limits); window.Refresh(); });
         }
+    }
+
+    AiStatus? CheckCodex(FileInfo file, bool isNew, DateTime now, HashSet<string> seen, List<AiSession> open)
+    {
+        if (!_codexGrowth.IsActive(file.FullName, LengthOf(file), isNew, now))
+        {
+            _codexActive.Remove(file.FullName);
+            return null;
+        }
+        _codexActive.Add(file.FullName);
+        seen.Add(file.FullName);
+        var data = Read(file, _rollouts);
+        if (data?.ReadSession(file.Name, file.LastWriteTimeUtc, now) is { } session) open.Add(session);
+        return data?.ReadStatus(file.LastWriteTimeUtc, now);
     }
 
     // Antigravity yüzlerce konuşma klasörü tutar; her 2 sn'de hepsine bakmak yerine Windows'un dosya değişikliği
