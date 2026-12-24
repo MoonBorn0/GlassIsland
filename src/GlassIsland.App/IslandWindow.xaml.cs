@@ -225,10 +225,9 @@ public partial class IslandWindow : Window
         Foreground = new SolidColorBrush(light ? Color.FromRgb(0x14, 0x16, 0x1C) : Color.FromRgb(0xF5, 0xF7, 0xFF));
         // Windows'un akrilik bulanıklığı pencere bölgesini yok sayıp tüm pencereyi kare boyuyor; bu yüzden kullanılmıyor.
         // Cam efekti açıksa yarı saydam dolgu (arkası soluk görünür), kapalıysa neredeyse opak.
-        var fill = new SolidColorBrush(settings.Acrylic
+        ShapeFill.Fill = GlassPaint.Fill(settings, GlassPaint.SurfaceAlpha(settings)) ?? new SolidColorBrush(settings.Acrylic
             ? (light ? Color.FromArgb(0xD0, 0xF4, 0xF6, 0xFA) : Color.FromArgb(0xEB, 0x0A, 0x0B, 0x0F))
             : (light ? Color.FromArgb(0xF2, 0xF4, 0xF6, 0xFA) : Color.FromArgb(0xFF, 0x0A, 0x0B, 0x0F)));
-        ShapeFill.Fill = fill;
         ApplyRims();
         if (!settings.UsesClipboard()) Clipboard.Clear(keepPinned: settings.ClipboardHistory);
         if (_hwnd != IntPtr.Zero) Refresh();
@@ -256,7 +255,7 @@ public partial class IslandWindow : Window
         {
             RimAccent.Orange => _settings.LightGlass ? _waitingRimLight : _waitingRimDark,
             RimAccent.Green => _settings.LightGlass ? ResetRimLight : ResetRimDark,
-            _ => _normalRimBrush,
+            _ => GlassPaint.Rim(_settings) ?? _normalRimBrush,
         };
     }
 

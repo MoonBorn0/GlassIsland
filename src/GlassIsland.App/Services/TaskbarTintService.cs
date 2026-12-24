@@ -36,16 +36,29 @@ internal sealed class TaskbarTintService : IDisposable
     {
         if (_settings.TaskbarTint)
         {
-            // ABGR: koyu cam #0E0F14 / açık cam #F4F5F8; saydamlık "Cam efekti" ayarına bağlı.
+            // ABGR: koyu cam #0E0F14 / açık cam #F4F5F8 / seçili cam rengi; saydamlık "Cam efekti" ayarına bağlı.
             uint alpha = _settings.Acrylic ? 0xB0u : 0xF0u;
-            uint rgb = _settings.LightGlass ? 0xF8F5F4u : 0x140F0Eu;
-            foreach (var h in Taskbars()) Apply(h, AccentTransparentGradient, (alpha << 24) | rgb);
+            uint bgr = TaskbarColor(_settings);
+            foreach (var h in Taskbars()) Apply(h, AccentTransparentGradient, (alpha << 24) | bgr);
             _applied = true;
         }
         else if (_applied)
         {
             Restore();
         }
+    }
+
+    static uint TaskbarColor(AppSettings settings)
+    {
+        if (settings.LightGlass) return 0xF8F5F4u;
+        var stops = IslandLook.Glass(settings.GlassColor).Stops;
+        if (stops.Length == 0) return 0x140F0Eu;
+        int r = 0, g = 0, b = 0;
+        foreach (var s in stops) { r += s.R; g += s.G; b += s.B; }
+        r /= stops.Length;
+        g /= stops.Length;
+        b /= stops.Length;
+        return ((uint)b << 16) | ((uint)g << 8) | (uint)r;
     }
 
     void Restore()

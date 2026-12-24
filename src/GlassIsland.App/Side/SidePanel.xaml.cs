@@ -43,6 +43,11 @@ internal partial class SidePanel : Window
             // Uygulamanın açık mavisi beyazda okunmuyor.
             Resources["AccentBrush"] = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x1F, 0x5F, 0xC4));
         }
+        else
+        {
+            if (GlassPaint.Fill(settings, GlassPaint.SurfaceAlpha(settings)) is { } fill) Card.Background = fill;
+            if (GlassPaint.Rim(settings) is { } rim) Card.BorderBrush = rim;
+        }
         _context = new SideContext(store, shelf, notes, calendar, Leave, PickFolder, PickFile);
         if (settings.Shows(BarItems.Projects)) AddTab("projects", Lang.T("Projeler"), c => new ProjectsTab(c));
         if (settings.Shows(BarItems.Files)) AddTab("files", Lang.T("Dosyalar"), c => new FilesTab(c));

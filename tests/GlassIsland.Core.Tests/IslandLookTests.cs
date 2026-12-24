@@ -28,6 +28,37 @@ public class IslandLookTests
     }
 
     [Fact]
+    public void GlassDefaultsAndKeysAreValid()
+    {
+        var smoke = IslandLook.Glass("");
+        Assert.Equal("", smoke.Key);
+        Assert.Equal("Füme", smoke.Name);
+        Assert.Empty(smoke.Stops);
+        Assert.Equal((255, 255, 255), smoke.Rim);
+        Assert.Equal(smoke, IslandLook.Glass("yok"));
+        Assert.Equal(smoke, IslandLook.Glass(null));
+        Assert.Equal(8, IslandLook.Glasses.Count);
+        Assert.Equal(IslandLook.Glasses.Count, IslandLook.Glasses.Select(g => g.Key).Distinct().Count());
+        Assert.All(IslandLook.Glasses.Skip(1), g => Assert.True(g.Stops.Length >= 2, g.Key));
+    }
+
+    [Fact]
+    public void WhiteTextIsReadableOnEveryGlassTint()
+    {
+        static double Blend(int c) => (c * 0xE0 + 255 * (255 - 0xE0)) / (255.0 * 255.0);
+        static double Lin(double s) => s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
+        foreach (var tint in IslandLook.Glasses)
+        {
+            foreach (var (r, g, b) in tint.Stops)
+            {
+                double l = 0.2126 * Lin(Blend(r)) + 0.7152 * Lin(Blend(g)) + 0.0722 * Lin(Blend(b));
+                double contrast = 1.05 / (l + 0.05);
+                Assert.True(contrast >= 4.5, $"{tint.Key} ({r},{g},{b}): {contrast:0.00}");
+            }
+        }
+    }
+
+    [Fact]
     public void PetAndDownloadWidenTheIdleIsland()
     {
         var idle = new IslandView(IslandViewKind.Idle);
@@ -42,6 +73,9 @@ public class IslandLookNameTests
 {
     [Fact]
     public void EveryChoiceHasAnEnglishName() => Assert.All(
-        IslandLook.Accents.Select(a => a.Name).Concat(IslandLook.Sizes.Select(s => s.Name)).Concat(IslandLook.Corners.Select(c => c.Name)),
+        IslandLook.Accents.Select(a => a.Name)
+            .Concat(IslandLook.Glasses.Select(g => g.Name))
+            .Concat(IslandLook.Sizes.Select(s => s.Name))
+            .Concat(IslandLook.Corners.Select(c => c.Name)),
         name => Assert.Contains(name, Lang.EnglishTexts.Keys));
 }

@@ -158,6 +158,13 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- Sağ tık menüsü cam dolgusu ve kenar ışığı; cam rengi ayarıyla güncellenir. -->
+        <SolidColorBrush x:Key="GlassMenuFillBrush" Color="#EC0E0F14"/>
+        <LinearGradientBrush x:Key="GlassMenuRimBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#70FFFFFF" Offset="0"/>
+            <GradientStop Color="#18FFFFFF" Offset="0.5"/>
+            <GradientStop Color="#30FFFFFF" Offset="1"/>
+        </LinearGradientBrush>
         <!-- Sağ tık menüsü (başlatıcı, Başlat paneli): dock menüsü gibi koyu cam, beyaz yazı. -->
         <Style x:Key="GlassContextMenu" TargetType="ContextMenu">
             <Setter Property="Foreground" Value="White"/>
@@ -168,8 +175,8 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="ContextMenu">
                         <Grid Margin="10">
-                            <Border CornerRadius="14" Background="#EC0E0F14" BorderThickness="1"
-                                    BorderBrush="{StaticResource GlassRimBrush}">
+                            <Border CornerRadius="14" Background="{DynamicResource GlassMenuFillBrush}" BorderThickness="1"
+                                    BorderBrush="{DynamicResource GlassMenuRimBrush}">
                                 <Border.Effect>
                                     <DropShadowEffect Color="#000000" BlurRadius="14" ShadowDepth="4" Opacity="0.34"/>
                                 </Border.Effect>

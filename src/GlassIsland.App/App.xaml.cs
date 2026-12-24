@@ -52,6 +52,7 @@ public partial class App : System.Windows.Application
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
         Lang.Use(settings.Language);
+        JumpMenu.ApplyTheme(settings);
         _window = new IslandWindow(settings);
         var workspaces = new Services.WorkspaceService();
         var catalog = new Launcher.LauncherBackend(settings, workspaces);
@@ -74,6 +75,7 @@ public partial class App : System.Windows.Application
                 // Dosya yazılamasa da ayarlar bu oturumda geçerli.
             }
             Lang.Use(s.Language);
+            JumpMenu.ApplyTheme(s);
             _window.ApplySettings(s);
             _launcher.ApplySettings(s);
             _dock.ApplySettings(s);
@@ -85,6 +87,8 @@ public partial class App : System.Windows.Application
             _startKey?.Enable(s.Dock && s.ReplaceTaskbar);
             if (tray) Dock.TrayHost.Apply(true);
             if (!s.Dock) _start?.Close();
+            else _start?.ApplySettings(s);
+            Dock.DockFlyout.ApplySettings(s);
             _displays?.Apply(s);
             _taskbarTint.ApplySettings(s);
             ApplySnipHotkey(s.SnipHotkey);
@@ -127,7 +131,7 @@ public partial class App : System.Windows.Application
                 _start.Close();
                 if (same) return;
             }
-            var panel = new Dock.StartPanel(catalog, settings.LightGlass, OpenSettings);
+            var panel = new Dock.StartPanel(catalog, settings, OpenSettings);
             panel.Closed += (_, _) =>
             {
                 if (_start == panel) { _start = null; startAnchor = null; }

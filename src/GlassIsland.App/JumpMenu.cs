@@ -1,7 +1,9 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using GlassIsland.App.Native;
+using GlassIsland.Core;
 
 namespace GlassIsland.App;
 
@@ -11,6 +13,23 @@ namespace GlassIsland.App;
 /// </summary>
 internal static class JumpMenu
 {
+    static readonly SolidColorBrush DefaultFill = Frozen(Color.FromArgb(0xEC, 0x0E, 0x0F, 0x14));
+
+    /// <summary>Sağ tık cam menülerinin dolgu ve kenar ışığını seçili cam rengine göre yeniler.</summary>
+    internal static void ApplyTheme(AppSettings settings)
+    {
+        var res = Application.Current.Resources;
+        res["GlassMenuFillBrush"] = GlassPaint.Fill(settings, GlassPaint.PopupAlpha(settings)) ?? DefaultFill;
+        res["GlassMenuRimBrush"] = GlassPaint.Rim(settings) ?? res["GlassRimBrush"];
+    }
+
+    static SolidColorBrush Frozen(Color c)
+    {
+        var b = new SolidColorBrush(c);
+        b.Freeze();
+        return b;
+    }
+
     internal static ContextMenu Create() => new() { Style = (Style)Application.Current.FindResource("GlassContextMenu") };
 
     /// <summary>Menüyü doldurur; gösterilecek bir şey yoksa false (menü açılmasın).</summary>

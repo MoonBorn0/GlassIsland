@@ -396,7 +396,8 @@ public partial class DockWindow : Window
         var primaryFg = light ? LightForeground : DarkForeground;
         var mutedFg = light ? LightMutedForeground : DarkMutedForeground;
         var dividerBrush = light ? DividerLightBrush : DividerDarkBrush;
-        var rimBrush = light ? _lightRimBrush : _darkRimBrush;
+        var tintRim = GlassPaint.Rim(_settings);
+        var rimBrush = tintRim ?? (light ? _lightRimBrush : _darkRimBrush);
 
         bool islands = _style == DockStyle.Islands;
         bool flat = islands || _style == DockStyle.Notch;
@@ -414,20 +415,34 @@ public partial class DockWindow : Window
         CollapseEmptyGroups();
 
         Foreground = primaryFg;
-        ShapeFill.Fill = _settings.Acrylic
-            ? (light ? LightAcrylicFill : DarkAcrylicFill)
-            : (light ? LightOpaqueFill : DarkOpaqueFill);
-        if (flat && !light)
-            ShapeFill.Fill = Frozen(Color.FromArgb(_settings.Acrylic ? (byte)0xEB : (byte)0xFF, 0x0A, 0x0B, 0x0F));
+        var tintFill = GlassPaint.Fill(_settings, GlassPaint.SurfaceAlpha(_settings));
+        if (tintFill != null)
+        {
+            ShapeFill.Fill = tintFill;
+        }
+        else
+        {
+            ShapeFill.Fill = _settings.Acrylic
+                ? (light ? LightAcrylicFill : DarkAcrylicFill)
+                : (light ? LightOpaqueFill : DarkOpaqueFill);
+            if (flat && !light)
+                ShapeFill.Fill = Frozen(Color.FromArgb(_settings.Acrylic ? (byte)0xEB : (byte)0xFF, 0x0A, 0x0B, 0x0F));
+        }
         _sheenBase = flat ? 0 : light ? 0.45 : 1.0;
         ShapeSheen.Opacity = _sheenBase;
         ShapeRim.Stroke = rimBrush;
 
+        var popupFill = GlassPaint.Fill(_settings, GlassPaint.PopupAlpha(_settings));
+
         Resources["DockHoverBrush"] = light ? LightHoverBrush : DarkHoverBrush;
         Resources["DockPressedBrush"] = light ? LightPressedBrush : DarkPressedBrush;
-        Resources["DockTooltipBg"] = light ? LightTooltipBg : DarkTooltipBg;
-        Resources["DockTooltipBorder"] = light ? LightTooltipBorder : DarkTooltipBorder;
+        Resources["DockTooltipBg"] = popupFill ?? (light ? LightTooltipBg : DarkTooltipBg);
+        Resources["DockTooltipBorder"] = tintRim ?? (Brush)(light ? LightTooltipBorder : DarkTooltipBorder);
         Resources["DockTooltipFg"] = primaryFg;
+
+        if (_trayPopup is { IsOpen: true })
+            foreach (var key in new[] { "DockHoverBrush", "DockTooltipBg", "DockTooltipBorder", "DockTooltipFg" })
+                _trayPopup.Resources[key] = Resources[key];
 
         StartIconPath.Fill = SourceIcons.DockStartBrush;
         LeftDivider.Background = dividerBrush;
@@ -435,9 +450,9 @@ public partial class DockWindow : Window
         DateText.Foreground = mutedFg;
 
         // Sağ tık cam menüsü teması
-        ContextMenuBorder.Background = _settings.Acrylic
+        ContextMenuBorder.Background = popupFill ?? (_settings.Acrylic
             ? (light ? LightContextAcrylicFill : DarkContextAcrylicFill)
-            : (light ? LightContextOpaqueFill : DarkContextOpaqueFill);
+            : (light ? LightContextOpaqueFill : DarkContextOpaqueFill));
         ContextMenuBorder.BorderBrush = rimBrush;
         ContextMenuSheen.Opacity = light ? 0.45 : 1.0;
         TextElement.SetForeground(ContextMenuBorder, primaryFg);

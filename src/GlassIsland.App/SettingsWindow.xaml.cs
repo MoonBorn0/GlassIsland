@@ -9,6 +9,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using GlassIsland.App.Native;
 using GlassIsland.App.Services;
 using GlassIsland.Core;
 using Screen = System.Windows.Forms.Screen;
@@ -26,6 +27,7 @@ internal partial class SettingsWindow : Window
     static readonly SolidColorBrush WarningBrush = Frozen(Color.FromRgb(0xFF, 0xB5, 0x47));
     static readonly SolidColorBrush SuccessBrush = Frozen(Color.FromRgb(0x86, 0xE0, 0xAC));
     static readonly SolidColorBrush TextBrush = Frozen(Color.FromRgb(0xF5, 0xF7, 0xFF));
+    static readonly SolidColorBrush SmokeSwatchBorder = Frozen(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF));
 
     static readonly (SettingsPage Page, string Glyph, string NavTitle, string PageTitle)[] Pages =
     {
@@ -379,6 +381,7 @@ internal partial class SettingsWindow : Window
     {
         ScreenRow();
         AccentRow();
+        GlassColorRow();
 
         Choice(Lang.T("Ada boyu"), null,
             IslandLook.Sizes.Select(s => (s.Key, Lang.T(s.Name))),
@@ -990,39 +993,65 @@ internal partial class SettingsWindow : Window
         Rows.Children.Add(Row(title, null, combo));
     }
 
-    void AccentRow()
+    void AccentRow() => SwatchRow(
+        Lang.T("Vurgu rengi"),
+        IslandLook.Accents.Select(a => (a.Key, a.Name,
+            (Brush)Frozen(Color.FromRgb((byte)a.Strong.R, (byte)a.Strong.G, (byte)a.Strong.B)), (Brush?)null)),
+        () => IslandLook.Accent(_settings.Accent).Key,
+        key =>
+        {
+            _settings.Accent = key;
+            ApplyAccent();
+        });
+
+    void GlassColorRow() => SwatchRow(
+        Lang.T("Cam rengi"),
+        IslandLook.Glasses.Select(g => (g.Key, g.Name, GlassPaint.Swatch(g),
+            g.Stops.Length == 0 ? (Brush?)SmokeSwatchBorder : null)),
+        () => _settings.LightGlass ? null : IslandLook.Glass(_settings.GlassColor).Key,
+        key =>
+        {
+            _settings.GlassColor = key;
+            _settings.LightGlass = false;
+        });
+
+    void SwatchRow(string title, IEnumerable<(string Key, string Name, Brush Background, Brush? Border)> items,
+        Func<string?> selected, Action<string> onPick)
     {
-        var title = Lang.T("Vurgu rengi");
         var stack = new StackPanel { Orientation = Orientation.Horizontal };
         var buttons = new List<(string Key, Button Button)>();
 
-        foreach (var accent in IslandLook.Accents)
+        foreach (var (key, rawName, background, border) in items)
         {
-            var name = Lang.T(accent.Name);
+            var name = Lang.T(rawName);
             var btn = new Button
             {
                 Style = (Style)Resources["SwatchButton"],
-                Background = Frozen(Color.FromRgb((byte)accent.Strong.R, (byte)accent.Strong.G, (byte)accent.Strong.B)),
+                Background = background,
                 ToolTip = name,
             };
+            if (border != null)
+            {
+                btn.BorderBrush = border;
+                btn.BorderThickness = new Thickness(1);
+            }
             AutomationProperties.SetName(btn, $"{title}: {name}");
             btn.Click += (_, _) =>
             {
                 if (_reloading) return;
-                _settings.Accent = accent.Key;
-                ApplyAccent();
+                onPick(key);
                 _apply(_settings);
                 Reload();
             };
-            buttons.Add((accent.Key, btn));
+            buttons.Add((key, btn));
             stack.Children.Add(btn);
         }
 
         _refreshers.Add(() =>
         {
-            var selected = IslandLook.Accent(_settings.Accent).Key;
+            var current = selected();
             foreach (var (key, btn) in buttons)
-                btn.Tag = string.Equals(key, selected, StringComparison.Ordinal) ? "selected" : null;
+                btn.Tag = current != null && string.Equals(key, current, StringComparison.Ordinal) ? "selected" : null;
         });
 
         Rows.Children.Add(Row(title, null, stack));

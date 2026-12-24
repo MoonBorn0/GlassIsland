@@ -20,22 +20,20 @@ internal partial class StartPanel : Window
 {
     readonly LauncherBackend _catalog;
     readonly Action _options;
+    readonly Brush? _darkBg, _darkBorder;
     bool _powerOpen;
 
     /// <summary>Kapanış animasyonu sürüyor: Windows tuşu bu paneli açık saymasın.</summary>
     internal bool Leaving { get; private set; }
 
-    internal StartPanel(LauncherBackend catalog, bool light, Action options)
+    internal StartPanel(LauncherBackend catalog, AppSettings settings, Action options)
     {
         _catalog = catalog;
         _options = options;
         InitializeComponent();
-        if (light)
-        {
-            Card.Background = Brushes.WhiteSmoke;
-            Foreground = Brushes.Black;
-        }
-        Query.CaretBrush = Foreground;
+        _darkBg = Card.Background;
+        _darkBorder = Card.BorderBrush;
+        ApplySettings(settings);
         Account.Text = AccountName();
         Initial.Text = Account.Text[..1].ToUpper();
         Tray.Chosen += RunPower;
@@ -56,6 +54,23 @@ internal partial class StartPanel : Window
         Apps.ContextMenuOpening += OpenMenu;
         Tiles.ContextMenuOpening += OpenMenu;
         Deactivated += (_, _) => { if (IsVisible && !Leaving) Close(); };
+    }
+
+    internal void ApplySettings(AppSettings settings)
+    {
+        if (settings.LightGlass)
+        {
+            Card.Background = Brushes.WhiteSmoke;
+            Card.BorderBrush = _darkBorder;
+            Foreground = Brushes.Black;
+        }
+        else
+        {
+            Card.Background = GlassPaint.Fill(settings, GlassPaint.PopupAlpha(settings)) ?? _darkBg;
+            Card.BorderBrush = GlassPaint.Rim(settings) ?? _darkBorder;
+            Foreground = Brushes.White;
+        }
+        Query.CaretBrush = Foreground;
     }
 
     internal async void Open(FrameworkElement anchor)

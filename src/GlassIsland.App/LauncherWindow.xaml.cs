@@ -360,13 +360,13 @@ public partial class LauncherWindow : Window
         var divider = light ? LightDividerBrush : DarkDividerBrush;
 
         Foreground = primaryFg;
-        ShapeFill.Fill = _settings.Acrylic
+        ShapeFill.Fill = GlassPaint.Fill(_settings, GlassPaint.SurfaceAlpha(_settings)) ?? (_settings.Acrylic
             ? (light ? LightAcrylicFill : DarkAcrylicFill)
-            : (light ? LightOpaqueFill : DarkOpaqueFill);
+            : (light ? LightOpaqueFill : DarkOpaqueFill));
         ShapeSheen.Opacity = light ? 0.45 : 1.0;
-        ShapeRim.Stroke = light ? _lightRimBrush : _darkRimBrush;
+        ShapeRim.Stroke = GlassPaint.Rim(_settings) ?? (light ? _lightRimBrush : _darkRimBrush);
 
-        WeekdayText.Foreground = accentFg;
+        WeekdayText.Foreground = GlassPaint.LightAccent(_settings) ?? accentFg;
         DateText.Foreground = mutedFg;
 
         SearchBorder.Background = light ? LightSearchFill : DarkSearchFill;

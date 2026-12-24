@@ -425,6 +425,8 @@
             <Setter Property="Width" Value="28"/>
             <Setter Property="Height" Value="28"/>
             <Setter Property="Margin" Value="6,0,0,0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="FocusVisualStyle" Value="{StaticResource CircleFocusRing}"/>
             <Setter Property="Template">
@@ -432,7 +434,8 @@
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Ring" Width="28" Height="28" CornerRadius="14" Padding="3"
                                 BorderThickness="2" BorderBrush="Transparent" Background="Transparent">
-                            <Border CornerRadius="10" Background="{TemplateBinding Background}"/>
+                            <Border CornerRadius="10" Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">

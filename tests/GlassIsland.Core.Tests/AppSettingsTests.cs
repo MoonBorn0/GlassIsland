@@ -48,4 +48,14 @@ public class AppSettingsTests
         File.WriteAllText(path, "{oops");
         Assert.Equal(new AppSettings(), AppSettings.Load(path));
     }
+
+    [Fact]
+    public void GlassColor_SurvivesSaveAndLoad()
+    {
+        Assert.Equal("", new AppSettings().GlassColor);
+        var path = TempPath();
+        var saved = new AppSettings { GlassColor = "sapphire" };
+        saved.Save(path);
+        Assert.Equal("sapphire", AppSettings.Load(path).GlassColor);
+    }
 }

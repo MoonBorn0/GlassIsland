@@ -30,7 +30,7 @@ internal sealed class SideHandle : Window, IDisposable
     readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
     SidePanel? _panel;
     AppSettings? _settings;
-    (bool Light, bool English, string Removed) _look;
+    (bool Light, bool Acrylic, string GlassColor, bool English, string Removed) _look;
     System.Drawing.Rectangle _placed;
     double? _pressed;
 
@@ -77,7 +77,7 @@ internal sealed class SideHandle : Window, IDisposable
         _settings = settings;
         bool light = settings.LightGlass;
         // Dil, cam rengi ya da sekmeler değişince panel yeni görünümüyle baştan kurulur.
-        var look = (light, Lang.English, settings.Removed);
+        var look = (light, settings.Acrylic, settings.GlassColor, Lang.English, settings.Removed);
         if (_panel != null && _look != look)
         {
             _panel.Close();
@@ -85,9 +85,11 @@ internal sealed class SideHandle : Window, IDisposable
         }
         _look = look;
         // Dolgu adanınkiyle aynı (IslandWindow.ApplySettings).
-        _fill.Fill = new SolidColorBrush(light ? Color.FromArgb(settings.Acrylic ? (byte)0xD0 : (byte)0xF2, 0xF4, 0xF6, 0xFA) : Color.FromArgb(settings.Acrylic ? (byte)0xEB : (byte)0xFF, 0x0A, 0x0B, 0x0F));
+        _fill.Fill = GlassPaint.Fill(settings, GlassPaint.SurfaceAlpha(settings))
+            ?? new SolidColorBrush(light ? Color.FromArgb(settings.Acrylic ? (byte)0xD0 : (byte)0xF2, 0xF4, 0xF6, 0xFA) : Color.FromArgb(settings.Acrylic ? (byte)0xEB : (byte)0xFF, 0x0A, 0x0B, 0x0F));
         var ink = light ? Color.FromRgb(0x14, 0x16, 0x1C) : Colors.White;
-        _rim.Stroke = new LinearGradientBrush(Color.FromArgb(0x20, ink.R, ink.G, ink.B), Color.FromArgb(0x58, ink.R, ink.G, ink.B), 0);
+        _rim.Stroke = GlassPaint.Rim(settings)
+            ?? new LinearGradientBrush(Color.FromArgb(0x20, ink.R, ink.G, ink.B), Color.FromArgb(0x58, ink.R, ink.G, ink.B), 0);
         _grip.Background = new SolidColorBrush(Color.FromArgb(0x70, ink.R, ink.G, ink.B));
         var name = Lang.T("Kenar çubuğunu aç");
         AutomationProperties.SetName(this, name);

@@ -32,8 +32,9 @@ public sealed record AppSettings
 
     /// <summary>Arayüz dili: "en" İngilizce, boş Türkçe.</summary>
     public string Language { get; set; } = "";
-    /// <summary>Vurgu rengi, ada boyu ve köşe yuvarlaklığı (bkz. <see cref="IslandLook"/>); boşsa varsayılan.</summary>
+    /// <summary>Vurgu ve cam rengi, ada boyu ve köşe yuvarlaklığı (bkz. <see cref="IslandLook"/>); boşsa varsayılan.</summary>
     public string Accent { get; set; } = "";
+    public string GlassColor { get; set; } = "";
     public string IslandSize { get; set; } = "";
     public string IslandCorners { get; set; } = "";
     /// <summary>Boştaki adada küçük evcil hayvan.</summary>

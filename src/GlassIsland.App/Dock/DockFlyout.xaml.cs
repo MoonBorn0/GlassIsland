@@ -9,6 +9,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using GlassIsland.App.Native;
 using GlassIsland.App.Services;
 using GlassIsland.Core;
 using NAudio.CoreAudioApi;
@@ -24,9 +25,36 @@ internal partial class DockFlyout : Popup
     internal static event Action<AppSettings>? SettingsChanged;
 
     static DockFlyout? _open;
+    readonly Brush? _darkBg, _darkBorder;
     bool _refreshing;
 
-    public DockFlyout() => InitializeComponent();
+    public DockFlyout()
+    {
+        InitializeComponent();
+        _darkBg = Card.Background;
+        _darkBorder = Card.BorderBrush;
+    }
+
+    internal static void ApplySettings(AppSettings settings)
+    {
+        if (_open is { IsOpen: true } open) open.ApplyTheme(settings);
+    }
+
+    void ApplyTheme(AppSettings settings)
+    {
+        if (settings.LightGlass)
+        {
+            Card.Background = Brushes.WhiteSmoke;
+            Card.BorderBrush = _darkBorder;
+            Title.Foreground = Brushes.Black;
+        }
+        else
+        {
+            Card.Background = GlassPaint.Fill(settings, GlassPaint.PopupAlpha(settings)) ?? _darkBg;
+            Card.BorderBrush = GlassPaint.Rim(settings) ?? _darkBorder;
+            Title.Foreground = Brushes.White;
+        }
+    }
 
     internal static void Show(Button target, bool light, Func<DockStatus>? readStatus = null)
     {
@@ -38,7 +66,9 @@ internal partial class DockFlyout : Popup
         }
         var panel = _open = new DockFlyout { PlacementTarget = target, HorizontalOffset = (target.ActualWidth - 324) / 2 };
         LightDismiss.Attach(panel);
-        if (light)
+        var current = GetSettings?.Invoke();
+        if (current != null) panel.ApplyTheme(current);
+        else if (light)
         {
             panel.Card.Background = Brushes.WhiteSmoke;
             panel.Title.Foreground = Brushes.Black;
@@ -55,7 +85,6 @@ internal partial class DockFlyout : Popup
             panel.Quick.Visibility = Visibility.Visible;
             panel.Title.Text = "Hızlı ayarlar";
             // Windows'un kendi Rahatsız Etmeyin durumu esas; Windows'ta değiştirildiyse adanın sessiz modu da ona uysun.
-            var current = GetSettings?.Invoke();
             bool dnd = WindowsFocusAssist.TryGetEnabled() ?? current?.DoNotDisturb ?? false;
             panel.SetDndVisual(dnd);
             if (current != null && current.DoNotDisturb != dnd)
