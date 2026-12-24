@@ -23,6 +23,7 @@
 
                 <!-- Boşta: pil ve saat -->
                 <DockPanel x:Name="IdlePanel" Visibility="Collapsed" Height="32" VerticalAlignment="Top" LastChildFill="False" Margin="6,0">
+                    <notch:MiniDisc x:Name="IdleDisc" DockPanel.Dock="Left" Width="22" Height="22" Margin="-3,0,9,0" VerticalAlignment="Center" Visibility="Collapsed"/>
                     <StackPanel x:Name="IdleBattery" DockPanel.Dock="Left" Orientation="Horizontal">
                         <Grid Width="14" Height="14" VerticalAlignment="Center">
                             <Ellipse Stroke="#40808080" StrokeThickness="2"/>
@@ -55,13 +56,7 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <Border Width="26" Height="26" CornerRadius="7" Background="#30FFFFFF">
-                        <Grid>
-                            <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE8D6;" FontSize="13"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.8"/>
-                            <Border x:Name="ArtSmall" CornerRadius="7"/>
-                        </Grid>
-                    </Border>
+                    <notch:MiniDisc x:Name="CompactDisc" Width="28" Height="28" VerticalAlignment="Center"/>
                     <TextBlock x:Name="MediaTitleSmall" Grid.Column="1" Margin="10,0" VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
                     <StackPanel x:Name="Equalizer" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,6,0">
@@ -284,13 +279,9 @@
 
                 <!-- İkinci etkinlik: kapalı çentiğin sağ ucunda -->
                 <Grid x:Name="Bubble" Visibility="Collapsed" Width="28" Height="40" HorizontalAlignment="Right" VerticalAlignment="Top">
-                    <Border x:Name="BubbleMedia" Visibility="Collapsed" Width="28" Height="28" CornerRadius="14" Background="#30FFFFFF">
-                        <Grid>
-                            <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE8D6;" FontSize="13"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.8"/>
-                            <Border x:Name="ArtBubble" CornerRadius="14"/>
-                        </Grid>
-                    </Border>
+                    <Grid x:Name="BubbleMedia" Visibility="Collapsed" Width="28" Height="28">
+                        <notch:MiniDisc x:Name="BubbleDisc" Width="28" Height="28"/>
+                    </Grid>
                     <Grid x:Name="BubbleAi" Visibility="Collapsed" Width="26" Height="26">
                         <Ellipse x:Name="BubbleAiSpinner" Width="16" Height="16" Stroke="#B48CFF" StrokeThickness="2.2"
                                  StrokeDashArray="5 3" StrokeDashCap="Round" RenderTransformOrigin="0.5,0.5">

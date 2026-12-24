@@ -98,6 +98,7 @@ public partial class IslandWindow : Window
     readonly Brush _waitingRimDark;
     readonly Brush _waitingRimLight;
     readonly DispatcherTimer _tick;
+    readonly RotateTransform _discSpin = new();
     // Fare ayrıldı mı diye bakan kısa zamanlayıcı (bkz. Island_MouseLeave).
     readonly DispatcherTimer _leaveCheck = new() { Interval = TimeSpan.FromMilliseconds(40) };
     DateTime? _outsideSince;
@@ -112,6 +113,9 @@ public partial class IslandWindow : Window
         _screen = settings.IslandScreen;
         Machine.DoNotDisturb = settings.DoNotDisturb;
         InitializeComponent();
+        IdleDisc.Spin = _discSpin;
+        CompactDisc.Spin = _discSpin;
+        BubbleDisc.Spin = _discSpin;
 
         _panels = new FrameworkElement[]
         {
@@ -302,6 +306,7 @@ public partial class IslandWindow : Window
                 Machine.HoldNotice(false, now);
                 EndEdit(returnFocus: false);
                 foreach (var page in _views.Values.OfType<Notch.INotchPage>()) page.Active = false;
+                SetDiscSpin(false);
                 Hide();
             }
             else Show(); // ShowActivated kapalı: oyunun odağını almaz
@@ -317,8 +322,8 @@ public partial class IslandWindow : Window
             if (v.Ai is { State: not AiState.Running }) _aiSessions = true;
             SetPage(IslandLayout.PageFor(v.Kind, _page, _pages), 0);
         }
-        // İçeri çekilmiş görünüm: fare üstünde değilse yalnızca pil ve saat görünür.
-        if (v.Tucked && !_hovered) v = v with { Kind = IslandViewKind.Idle, Secondary = null };
+        // İçeri çekilmiş görünüm: fare üstünde değilse yalnızca pil ve saat görünür (müzik çalıyorsa plak kalır).
+        if (v.Tucked && !_hovered) v = v with { Kind = IslandViewKind.Idle, Secondary = null, Media = Machine.Media };
         bool kindChanged = v.Kind != _view.Kind && !(open && _panelOpen);
         _view = v;
         _panelOpen = open;
@@ -538,6 +543,8 @@ public partial class IslandWindow : Window
 
     void UpdateIdle(IslandView v, DateTime now)
     {
+        bool playing = v.Media is { IsPlaying: true };
+        IdleDisc.Visibility = playing ? Visibility.Visible : Visibility.Collapsed;
         IdleTimer.Text = v.TimerText ?? "";
         IdleTimer.Opacity = Machine.Timer.Paused ? 0.5 : 1;
         IdleCapture.Visibility = v.Capture != null ? Visibility.Visible : Visibility.Collapsed;
@@ -545,7 +552,7 @@ public partial class IslandWindow : Window
         CameraDot.Visibility = v.Capture?.Camera.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         IdleDownload.Visibility = v.Download != null ? Visibility.Visible : Visibility.Collapsed;
         if (v.Download != null) IdleDownloadText.Text = DownloadTracker.SizeText(v.Download.Bytes);
-        bool extras = v.TimerText != null || v.Capture != null || v.Download != null || _settings.Pet;
+        bool extras = playing || v.TimerText != null || v.Capture != null || v.Download != null || _settings.Pet;
         IdleExtras.Visibility = v.TimerText != null || v.Capture != null || v.Download != null ? Visibility.Visible : Visibility.Collapsed;
         IdleClock.Text = now.ToLocalTime().ToString("HH:mm");
         if (now - _batteryReadAt < TimeSpan.FromSeconds(5) && extras == _idleExtras) return;
@@ -762,6 +769,10 @@ public partial class IslandWindow : Window
         bool bubbleWaiting = ApplySecondary(v.Secondary, !_panelOpen);
         Bubble.Visibility = v.Secondary != null && !_panelOpen ? Visibility.Visible : Visibility.Collapsed;
         MediaCompact.Margin = AiPanel.Margin = new Thickness(0, 0, v.Secondary != null ? IslandLayout.SecondaryWidth : 0, 0);
+        bool discShown = v.Kind == IslandViewKind.Media
+            || (v.Kind == IslandViewKind.Idle && !_fullscreen)
+            || v.Secondary?.Media != null;
+        SetDiscSpin(Machine.Media is { IsPlaying: true } && !_panelOpen && discShown);
         RimAccent effectiveRim = mainAccent != RimAccent.Normal
             ? mainAccent
             : bubbleWaiting ? RimAccent.Orange : RimAccent.Normal;
@@ -848,14 +859,16 @@ public partial class IslandWindow : Window
     {
         Artwork = image;
         Brush? brush = image == null ? null : new ImageBrush(image) { Stretch = Stretch.UniformToFill };
-        ArtSmall.Background = brush;
-        ArtBubble.Background = brush;
+        if (brush is { CanFreeze: true }) brush.Freeze();
+        IdleDisc.Art = brush;
+        CompactDisc.Art = brush;
+        BubbleDisc.Art = brush;
         View<Notch.MediaPage>()?.SetArtwork(image);
     }
 
     // ---------- Küçük animasyonlar (yalnızca görünürken çalışır) ----------
 
-    bool _spinning, _eqRunning, _aiPulsing, _bubbleSpinning, _bubblePulsing;
+    bool _spinning, _eqRunning, _discSpinning, _aiPulsing, _bubbleSpinning, _bubblePulsing;
 
     void SetSpinner(bool on)
     {
@@ -906,6 +919,32 @@ public partial class IslandWindow : Window
             st.BeginAnimation(ScaleTransform.ScaleYProperty, on
                 ? new DoubleAnimation(0.25, 1.0, TimeSpan.FromSeconds(periods[i])) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase() }
                 : null);
+        }
+    }
+
+    void SetDiscSpin(bool on)
+    {
+        if (on == _discSpinning) return;
+        _discSpinning = on;
+
+        double angle = _discSpin.Angle;
+        if (double.IsNaN(angle) || double.IsInfinity(angle)) angle = 0;
+        angle = ((angle % 360.0) + 360.0) % 360.0;
+
+        if (on)
+        {
+            var anim = new DoubleAnimation(angle, angle + 360.0, TimeSpan.FromSeconds(6))
+            {
+                RepeatBehavior = RepeatBehavior.Forever,
+            };
+            Timeline.SetDesiredFrameRate(anim, 30);
+            _discSpin.BeginAnimation(RotateTransform.AngleProperty, anim);
+        }
+        else
+        {
+            // Duraklayınca olduğu açıda kalsın, animasyon saati tamamen dursun.
+            _discSpin.Angle = angle;
+            _discSpin.BeginAnimation(RotateTransform.AngleProperty, null);
         }
     }
 

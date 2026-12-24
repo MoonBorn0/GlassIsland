@@ -33,4 +33,16 @@ public class IslandLayoutTests
         Assert.Equal((IslandLayout.NoticeWidth, IslandLayout.MaxNoticeHeight), IslandLayout.SizeFor(notice, true, false, noticeHeight: 500));
         Assert.Equal((IslandLayout.NoticeWidth, IslandLayout.NoticeHeight), IslandLayout.SizeFor(notice, true, false, noticeHeight: double.NaN));
     }
+
+    [Fact]
+    public void Idle_widens_for_playing_media_only_outside_fullscreen()
+    {
+        var plain = IslandLayout.SizeFor(new IslandView(IslandViewKind.Idle), false, false);
+        var playing = new IslandView(IslandViewKind.Idle, Media: new MediaInfo("Parça", "Sanatçı", IsPlaying: true));
+        var paused = new IslandView(IslandViewKind.Idle, Media: new MediaInfo("Parça", "Sanatçı", IsPlaying: false));
+
+        Assert.Equal((plain.Width + 30, plain.Height), IslandLayout.SizeFor(playing, false, false));
+        Assert.Equal(plain, IslandLayout.SizeFor(paused, false, false));
+        Assert.Equal((56.0, 6.0), IslandLayout.SizeFor(playing, false, fullscreen: true));
+    }
 }

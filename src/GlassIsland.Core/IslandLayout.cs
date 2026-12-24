@@ -49,7 +49,7 @@ public static class IslandLayout
                 ? Math.Clamp(noticeHeight, NoticeHeight, MaxNoticeHeight) : NoticeHeight),
             IslandViewKind.Permission => (PanelWidth, view.Permission?.Request.Questions != null ? QuestionHeight : PanelHeight),
             IslandViewKind.Timer or IslandViewKind.Device or IslandViewKind.Update or IslandViewKind.Download => (300, 40),
-            _ => fullscreen ? (56, 6) : (150 + (view.TimerText != null ? 58 : 0) + (view.Capture != null ? 26 : 0) + (view.Download != null ? 80 : 0) + (pet ? 30 : 0), 32),
+            _ => fullscreen ? (56, 6) : (150 + (view.Media is { IsPlaying: true } ? 30 : 0) + (view.TimerText != null ? 58 : 0) + (view.Capture != null ? 26 : 0) + (view.Download != null ? 80 : 0) + (pet ? 30 : 0), 32),
         };
     }
 
