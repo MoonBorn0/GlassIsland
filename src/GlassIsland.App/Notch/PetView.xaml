@@ -47,12 +47,12 @@
                          Fill="#F28A2E" Stroke="#5A2A1A" StrokeThickness="0.7"/>
                 <!-- Açık ifadesiz gözler -->
                 <Canvas x:Name="Awake">
-                    <Canvas.RenderTransform><TranslateTransform x:Name="Gaze"/></Canvas.RenderTransform>
+                    <Canvas.RenderTransform><TranslateTransform x:Name="Gaze" Y="-1.6"/></Canvas.RenderTransform>
                     <Ellipse Canvas.Left="8.75" Canvas.Top="8.55" Width="1.7" Height="1.7" Fill="#2A1410"/>
                     <Ellipse Canvas.Left="14.35" Canvas.Top="8.55" Width="1.7" Height="1.7" Fill="#2A1410"/>
                 </Canvas>
                 <!-- Kapalı gözler (kırpma / uyku) -->
-                <Path x:Name="Asleep" Visibility="Collapsed"
+                <Path x:Name="Asleep" Canvas.Top="-1.6" Visibility="Collapsed"
                       Data="M 8.7,9.4 Q 9.6,10.2 10.5,9.4 M 14.3,9.4 Q 15.2,10.2 16.1,9.4"
                       Stroke="#2A1410" StrokeThickness="0.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                 <!-- Sol arka kanat: omuzdan menteşeli -->

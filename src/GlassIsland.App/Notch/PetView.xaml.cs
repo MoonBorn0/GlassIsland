@@ -82,14 +82,14 @@ internal partial class PetView : UserControl
         _flapping = on;
         if (on)
         {
-            var flap = new DoubleAnimation(0, -70, TimeSpan.FromMilliseconds(130))
+            var flap = new DoubleAnimation(0, -55, TimeSpan.FromMilliseconds(120))
             {
                 AutoReverse = true,
                 RepeatBehavior = RepeatBehavior.Forever,
                 EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
             };
             Wing.BeginAnimation(RotateTransform.AngleProperty, flap);
-            var knifeFlap = new DoubleAnimation(0, 6, TimeSpan.FromMilliseconds(130))
+            var knifeFlap = new DoubleAnimation(0, 8, TimeSpan.FromMilliseconds(120))
             {
                 AutoReverse = true,
                 RepeatBehavior = RepeatBehavior.Forever,
@@ -125,15 +125,33 @@ internal partial class PetView : UserControl
         KnifeArm.BeginAnimation(RotateTransform.AngleProperty, chop);
     }
 
+    /// <summary>Uçarken gittiği yöne hafifçe eğilir; sola bakışta <see cref="Flip"/> zaten aynalar.</summary>
+    internal void Lean(int milliseconds)
+    {
+        var lean = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(milliseconds), FillBehavior = FillBehavior.Stop };
+        lean.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+        lean.KeyFrames.Add(new LinearDoubleKeyFrame(6, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(Math.Min(200, milliseconds / 3)))));
+        lean.KeyFrames.Add(new LinearDoubleKeyFrame(6, KeyTime.FromPercent(0.82)));
+        lean.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(1)));
+        Tilt.BeginAnimation(RotateTransform.AngleProperty, lean);
+    }
+
     public void Land()
     {
-        var squash = new DoubleAnimation(1, 0.8, TimeSpan.FromMilliseconds(90))
+        var squash = new DoubleAnimation(1, 0.84, TimeSpan.FromMilliseconds(100))
         {
             AutoReverse = true,
             FillBehavior = FillBehavior.Stop,
             EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
         };
         Squash.BeginAnimation(ScaleTransform.ScaleYProperty, squash);
+        var settle = new DoubleAnimation(0, -25, TimeSpan.FromMilliseconds(150))
+        {
+            AutoReverse = true,
+            RepeatBehavior = new RepeatBehavior(2),
+            FillBehavior = FillBehavior.Stop,
+        };
+        Wing.BeginAnimation(RotateTransform.AngleProperty, settle);
     }
 
     internal void Blink()

@@ -13,8 +13,7 @@ namespace GlassIsland.App.Notch;
 internal sealed class PetRoam : Canvas
 {
     const double PetSize = 24, FloorPad = 3, WalkSpeed = 34;
-    const double HopRise = 22, CrossRise = 40;
-    const int HopMs = 750, CrossMs = 1150, GlideMs = 1200;
+    const double HopRise = 12, CrossRise = 34;
 
     static readonly SineEase WalkEase = CreateWalkEase();
 
@@ -31,7 +30,7 @@ internal sealed class PetRoam : Canvas
     IReadOnlyList<(double Left, double Right)> _zones = Array.Empty<(double, double)>();
     int _zoneIndex;
     double _x, _y;
-    (int Zone, double X, double Rise, int Ms) _flight;
+    (int Zone, double X, double Rise) _flight;
 
     public PetRoam()
     {
@@ -95,7 +94,7 @@ internal sealed class PetRoam : Canvas
         double targetX = GlideTarget(targetZone);
 
         Snap(startX, startY);
-        StartFlight(startX, startY, targetX, FloorY, rise: 0, GlideMs, targetZone);
+        StartFlight(startX, startY, targetX, FloorY, rise: 0, PetPath.FlightMs(targetX - startX, FloorY - startY), targetZone);
     }
 
     public void Resize(double width, double height, double tabsWidth)
@@ -151,8 +150,7 @@ internal sealed class PetRoam : Canvas
         int zone = NearestZone(_x);
         double landX = Math.Clamp(_x, _zones[zone].Left, _zones[zone].Right);
         double landY = FloorY;
-        double span = Math.Max(1, landY - 4);
-        int ms = Math.Clamp((int)Math.Round(Math.Abs(landY - airY) / span * 1000), 250, 1000);
+        int ms = PetPath.FlightMs(landX - airX, landY - airY);
         StartFlight(airX, airY, landX, landY, rise: 0, ms, zone);
     }
 
@@ -203,7 +201,7 @@ internal sealed class PetRoam : Canvas
                 _pet.Uncrouch();
                 int zone = Math.Clamp(_flight.Zone, 0, _zones.Count - 1);
                 double targetX = Math.Clamp(_flight.X, _zones[zone].Left, _zones[zone].Right);
-                StartFlight(_x, _y, targetX, FloorY, _flight.Rise, _flight.Ms, zone);
+                StartFlight(_x, _y, targetX, FloorY, _flight.Rise, PetPath.FlightMs(targetX - _x, FloorY - _y), zone);
                 break;
 
             case Phase.Ground:
@@ -243,7 +241,7 @@ internal sealed class PetRoam : Canvas
         else if (roll < 97)
         {
             double targetX = PetPath.HopTarget(_x, _zones, _zoneIndex, _random.NextDouble(), _random.NextDouble());
-            QueueFlight(_zoneIndex, targetX, HopRise, HopMs);
+            QueueFlight(_zoneIndex, targetX, HopRise);
         }
         else if (_zones.Count >= 2)
         {
@@ -251,7 +249,7 @@ internal sealed class PetRoam : Canvas
             if (Math.Abs(innerEdge - _x) <= 60)
             {
                 double targetX = PetPath.CrossTarget(_zones, _zoneIndex, _random.NextDouble());
-                QueueFlight(1 - _zoneIndex, targetX, CrossRise, CrossMs);
+                QueueFlight(1 - _zoneIndex, targetX, CrossRise);
             }
             else
             {
@@ -296,9 +294,9 @@ internal sealed class PetRoam : Canvas
         Wait(ms);
     }
 
-    void QueueFlight(int targetZone, double targetX, double rise, int ms)
+    void QueueFlight(int targetZone, double targetX, double rise)
     {
-        _flight = (targetZone, targetX, rise, ms);
+        _flight = (targetZone, targetX, rise);
         if (Math.Abs(targetX - _x) > 0.5) Face(targetX >= _x);
         _pet.Walk(false);
         _pet.Crouch(120);
@@ -314,6 +312,7 @@ internal sealed class PetRoam : Canvas
         if (Math.Abs(toX - fromX) > 0.5) Face(toX >= fromX);
         _pet.Flap(true);
         AnimateFlight(fromX, fromY, toX, toY, rise, ms);
+        _pet.Lean(ms);
         _phase = Phase.Fly;
         Wait(ms);
     }
