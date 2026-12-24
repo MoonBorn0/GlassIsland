@@ -20,6 +20,7 @@ internal sealed class NotificationService(IslandWindow window, AppSettings setti
 {
     readonly NoticeTracker _tracker = new();
     readonly CancellationTokenSource _stop = new();
+    bool _allowed; // izni sormak da iş: varsa saniyede bir değil, yalnızca okumadan önce yeniden sorulur
 
     internal static bool Allowed
     {
@@ -39,7 +40,7 @@ internal sealed class NotificationService(IslandWindow window, AppSettings setti
             while (true)
             {
                 _stop.Token.ThrowIfCancellationRequested();
-                if (!settings.IslandNotifications || settings.DoNotDisturb || !Allowed)
+                if (!settings.IslandNotifications || settings.DoNotDisturb || !(_allowed || (_allowed = Allowed)))
                 {
                     _tracker.Reset();
                     lastRead = DateTime.MinValue; // yeniden açılınca hemen okunsun
@@ -69,7 +70,7 @@ internal sealed class NotificationService(IslandWindow window, AppSettings setti
 
     async Task<bool> ReadAsync()
     {
-        if (!settings.IslandNotifications || settings.DoNotDisturb || !Allowed) { _tracker.Reset(); return false; }
+        if (!settings.IslandNotifications || settings.DoNotDisturb || !(_allowed = Allowed)) { _tracker.Reset(); return false; }
         try
         {
             var toasts = await UserNotificationListener.Current.GetNotificationsAsync(NotificationKinds.Toast);
