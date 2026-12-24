@@ -178,6 +178,7 @@ public partial class IslandWindow : Window
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => Dispatcher.BeginInvoke(PositionWindow);
         Closed += (_, _) =>
         {
+            Roam.Stop();
             _videoThumbnail?.Dispose();
             _videoThumbnail = null;
         };
@@ -273,8 +274,12 @@ public partial class IslandWindow : Window
         var accent = IslandLook.Accent(_settings.Accent);
         Resources["AccentBrush"] = Frozen(Color.FromRgb((byte)accent.Soft.R, (byte)accent.Soft.G, (byte)accent.Soft.B));
         Resources["AccentFillBrush"] = Frozen(Color.FromRgb((byte)accent.Strong.R, (byte)accent.Strong.G, (byte)accent.Strong.B));
-        Pet.Visibility = _settings.Pet ? Visibility.Visible : Visibility.Collapsed;
+        var pet = _settings.Pet ? Visibility.Visible : Visibility.Collapsed;
+        Pet.Visibility = pet;
+        PetMedia.Visibility = pet;
         Pet.Still = _settings.DoNotDisturb;
+        PetMedia.Still = _settings.DoNotDisturb;
+        Roam.Still = _settings.DoNotDisturb;
         double size = IslandLook.Scale(_settings.IslandSize), radius = IslandLook.Radius(_settings.IslandCorners);
         if (size == _size && radius == _maxRadius) return;
         (_size, _maxRadius) = (size, radius);
@@ -331,6 +336,7 @@ public partial class IslandWindow : Window
                 EndEdit(returnFocus: false);
                 foreach (var page in _views.Values.OfType<Notch.INotchPage>()) page.Active = false;
                 SetDiscSpin(false);
+                UpdateRoam();
                 Hide();
             }
             else Show(); // ShowActivated kapalı: oyunun odağını almaz
@@ -363,6 +369,7 @@ public partial class IslandWindow : Window
         }
 
         ApplyView(v, now, kindChanged);
+        UpdateRoam();
         double noticeHeight = v.Kind == IslandViewKind.Notice ? _measuredNoticeHeight : IslandLayout.NoticeHeight;
         bool layoutHover = v.Kind == IslandViewKind.Notice ? _hovered : hovered;
         var (w, h) = IslandLayout.SizeFor(v, layoutHover, _fullscreen, _settings.Pet, noticeHeight, panelLyrics);
@@ -525,6 +532,41 @@ public partial class IslandWindow : Window
                 new DoubleAnimation(expanded || place < main ? 36 : 0, time) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
         }
         MarkTabs();
+        UpdateRoam();
+    }
+
+    (double Height, double Tabs)? _roamState;
+
+    double PageTabsWidth()
+    {
+        int main = IslandLayout.MainPages(_pages.Length);
+        int visible = _tabsExpanded ? _pages.Length : main;
+        if (_pages.Length > main) visible++;
+        return visible * 36;
+    }
+
+    void UpdateRoam()
+    {
+        if (!_panelOpen || !_settings.Pet || _away)
+        {
+            if (_roamState != null)
+            {
+                _roamState = null;
+                Roam.Stop();
+            }
+            return;
+        }
+        var state = (PagesPanel.Height, Tabs: PageTabsWidth());
+        if (_roamState is not { } current)
+        {
+            _roamState = state;
+            Roam.Start(440, state.Height, state.Tabs);
+        }
+        else if (current != state)
+        {
+            _roamState = state;
+            Roam.Resize(440, state.Height, state.Tabs);
+        }
     }
 
     /// <summary>Açık sayfanın simgesini, o gizliyse oku parlatır.</summary>

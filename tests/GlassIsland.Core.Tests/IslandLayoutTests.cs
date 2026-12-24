@@ -101,4 +101,17 @@ public class IslandLayoutTests
         Assert.Equal(playing, runningAi.Media);
         Assert.Equal(new IslandSecondary(Ai: ai), runningAi.Secondary);
     }
+
+    [Fact]
+    public void Media_widens_for_pet_in_plain_and_lyrics_views()
+    {
+        var media = new MediaInfo("Parça", "Sanatçı", IsPlaying: true);
+        var plain = new IslandView(IslandViewKind.Media, Media: media);
+        var lyrics = plain with { Lyrics = true };
+
+        Assert.Equal((300.0, 40.0), IslandLayout.SizeFor(plain, false, false, pet: false));
+        Assert.Equal((332.0, 40.0), IslandLayout.SizeFor(plain, false, false, pet: true));
+        Assert.Equal((400.0, 40.0), IslandLayout.SizeFor(lyrics, false, false, pet: false));
+        Assert.Equal((432.0, 40.0), IslandLayout.SizeFor(lyrics, false, false, pet: true));
+    }
 }

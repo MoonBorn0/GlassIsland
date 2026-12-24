@@ -8,14 +8,13 @@ using UserControl = System.Windows.Controls.UserControl;
 namespace GlassIsland.App.Notch;
 
 /// <summary>
-/// Boştaki adada oturan küçük filiz: arada bir göz kırpar, etrafa bakar, zıplar. Rahatsız Etmeyin açıkken kıpırdamadan uyur.
-/// Sürekli animasyon yok; birkaç saniyede bir kısa hareket.
+/// Adada oturan ya da gezen küçük civciv: göz kırpar, etrafa bakar, gagalar, zıplar. Rahatsız Etmeyin açıkken uyur.
 /// </summary>
 internal partial class PetView : UserControl
 {
     readonly DispatcherTimer _timer = new();
     readonly Random _random = new();
-    bool _still, _closed;
+    bool _still, _closed, _auto = true, _walking, _flapping;
 
     public PetView()
     {
@@ -26,6 +25,7 @@ internal partial class PetView : UserControl
 
     public bool Still
     {
+        get => _still;
         set
         {
             if (_still == value) return;
@@ -34,36 +34,162 @@ internal partial class PetView : UserControl
         }
     }
 
+    /// <summary>Kapalıyken kendi zamanlayıcısı yalnızca göz kırpar; diğer hareketleri gezinme katmanı yönetir.</summary>
+    public bool Auto
+    {
+        get => _auto;
+        set
+        {
+            if (_auto == value) return;
+            _auto = value;
+            if (!_auto) Gaze.X = 0;
+            Update();
+        }
+    }
+
+    public void Face(bool right) => Flip.ScaleX = right ? 1 : -1;
+
+    public void Walk(bool on)
+    {
+        if (_walking == on) return;
+        _walking = on;
+        if (on)
+        {
+            LeftFoot.BeginAnimation(TranslateTransform.YProperty, StepTrack((0, 0), (100, -1.8), (200, 0), (400, 0)));
+            RightFoot.BeginAnimation(TranslateTransform.YProperty, StepTrack((0, 0), (200, 0), (300, -1.8), (400, 0)));
+            LeftFoot.BeginAnimation(TranslateTransform.XProperty, StepTrack((0, -0.5), (120, 0.7), (220, 0.7), (400, -0.5)));
+            RightFoot.BeginAnimation(TranslateTransform.XProperty, StepTrack((0, 0.7), (200, -0.5), (320, 0.7), (400, 0.7)));
+            var bob = new DoubleAnimation(0, -1, TimeSpan.FromMilliseconds(100))
+            {
+                AutoReverse = true,
+                RepeatBehavior = RepeatBehavior.Forever,
+            };
+            Timeline.SetDesiredFrameRate(bob, 30);
+            Bob.BeginAnimation(TranslateTransform.YProperty, bob);
+        }
+        else
+        {
+            LeftFoot.BeginAnimation(TranslateTransform.YProperty, null);
+            RightFoot.BeginAnimation(TranslateTransform.YProperty, null);
+            LeftFoot.BeginAnimation(TranslateTransform.XProperty, null);
+            RightFoot.BeginAnimation(TranslateTransform.XProperty, null);
+            Bob.BeginAnimation(TranslateTransform.YProperty, null);
+        }
+    }
+
+    public void Flap(bool on)
+    {
+        if (_flapping == on) return;
+        _flapping = on;
+        if (on)
+        {
+            var flap = new DoubleAnimation(0, -70, TimeSpan.FromMilliseconds(90))
+            {
+                AutoReverse = true,
+                RepeatBehavior = RepeatBehavior.Forever,
+                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+            };
+            Timeline.SetDesiredFrameRate(flap, 30);
+            Wing.BeginAnimation(RotateTransform.AngleProperty, flap);
+        }
+        else
+        {
+            Wing.BeginAnimation(RotateTransform.AngleProperty, null);
+        }
+    }
+
+    public void Peck()
+    {
+        var peck = new DoubleAnimation(0, 18, TimeSpan.FromMilliseconds(140))
+        {
+            AutoReverse = true,
+            RepeatBehavior = new RepeatBehavior(2),
+            FillBehavior = FillBehavior.Stop,
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseInOut },
+        };
+        Tilt.BeginAnimation(RotateTransform.AngleProperty, peck);
+    }
+
+    public void Land()
+    {
+        var squash = new DoubleAnimation(1, 0.8, TimeSpan.FromMilliseconds(90))
+        {
+            AutoReverse = true,
+            FillBehavior = FillBehavior.Stop,
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+        };
+        Squash.BeginAnimation(ScaleTransform.ScaleYProperty, squash);
+    }
+
+    internal void Blink()
+    {
+        if (_still || !IsVisible) return;
+        _closed = true;
+        Eyes(open: false);
+        Wait(130);
+    }
+
+    internal void Crouch(int milliseconds)
+    {
+        var anim = new DoubleAnimation(1, 0.78, TimeSpan.FromMilliseconds(milliseconds))
+        {
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+        };
+        Squash.BeginAnimation(ScaleTransform.ScaleYProperty, anim);
+    }
+
+    internal void Uncrouch() => Squash.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+
+    internal void ClearMotion()
+    {
+        Walk(false);
+        Flap(false);
+        Hop.BeginAnimation(TranslateTransform.YProperty, null);
+        Squash.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+        Tilt.BeginAnimation(RotateTransform.AngleProperty, null);
+    }
+
     void Update()
     {
         _closed = false;
         Eyes(open: !_still);
         Gaze.X = 0;
-        _timer.IsEnabled = false;
-        if (!_still && IsVisible) Wait(_random.Next(2500, 6000));
+        _timer.Stop();
+        if (_still || !IsVisible)
+        {
+            ClearMotion();
+            return;
+        }
+        Wait(_random.Next(2500, 6000));
     }
 
     void Wait(int milliseconds)
     {
+        _timer.Stop();
         _timer.Interval = TimeSpan.FromMilliseconds(milliseconds);
         _timer.Start();
     }
 
     void Act()
     {
+        _timer.Stop();
         if (_closed)
         {
             _closed = false;
             Eyes(open: true);
         }
-        else switch (_random.Next(6))
+        else if (!_auto)
+        {
+            Blink();
+            return;
+        }
+        else switch (_random.Next(7))
         {
             case 0: Jump(); break;
-            case 1 or 2: Gaze.X = _random.Next(-1, 2) * 1.4; break;
+            case 1: Peck(); break;
+            case 2 or 3: Gaze.X = _random.Next(-1, 2) * 0.9; break;
             default:
-                _closed = true;
-                Eyes(open: false);
-                Wait(130);
+                Blink();
                 return;
         }
         Wait(_random.Next(2500, 6000));
@@ -77,9 +203,32 @@ internal partial class PetView : UserControl
 
     void Jump()
     {
-        var up = new DoubleAnimation(0, -3, TimeSpan.FromMilliseconds(160)) { AutoReverse = true, EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } };
-        var squash = new DoubleAnimation(1, 0.86, TimeSpan.FromMilliseconds(110)) { AutoReverse = true, BeginTime = TimeSpan.FromMilliseconds(300) };
+        var up = new DoubleAnimation(0, -3, TimeSpan.FromMilliseconds(160))
+        {
+            AutoReverse = true,
+            FillBehavior = FillBehavior.Stop,
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+        };
+        var squash = new DoubleAnimation(1, 0.86, TimeSpan.FromMilliseconds(110))
+        {
+            AutoReverse = true,
+            BeginTime = TimeSpan.FromMilliseconds(300),
+            FillBehavior = FillBehavior.Stop,
+        };
         Hop.BeginAnimation(TranslateTransform.YProperty, up);
         Squash.BeginAnimation(ScaleTransform.ScaleYProperty, squash);
+    }
+
+    static DoubleAnimationUsingKeyFrames StepTrack(params (int Ms, double Value)[] points)
+    {
+        var anim = new DoubleAnimationUsingKeyFrames
+        {
+            Duration = TimeSpan.FromMilliseconds(400),
+            RepeatBehavior = RepeatBehavior.Forever,
+        };
+        foreach (var (ms, value) in points)
+            anim.KeyFrames.Add(new LinearDoubleKeyFrame(value, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(ms))));
+        Timeline.SetDesiredFrameRate(anim, 30);
+        return anim;
     }
 }

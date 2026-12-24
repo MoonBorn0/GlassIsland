@@ -42,7 +42,7 @@ public static class IslandLayout
         double extra = view.Secondary != null ? SecondaryWidth : 0;
         return view.Kind switch
         {
-            IslandViewKind.Media => ((view.Lyrics ? LyricsWidth : 300) + extra, 40),
+            IslandViewKind.Media => ((view.Lyrics ? LyricsWidth : 300) + extra + (pet ? 32 : 0), 40),
             IslandViewKind.Ai => (300 + extra, 40),
             IslandViewKind.Level => (300, 40),
             IslandViewKind.Battery => (220, 40),

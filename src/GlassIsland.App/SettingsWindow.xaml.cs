@@ -293,9 +293,9 @@ internal partial class SettingsWindow : Window
             Lang.T("İşlemci ya da bellek 1 dakika boyunca %90'ın üstünde kalırsa haber verir.")));
         events.Children.Add(PartTile("\uEA8F", Lang.T("Windows bildirimleri"),
             () => _settings.IslandNotifications, v => _settings.IslandNotifications = v));
-        events.Children.Add(PartTile("\uE76E", Lang.T("Evcil hayvan (Filiz)"),
+        events.Children.Add(PartTile("\uE76E", Lang.T("Evcil hayvan (Civciv)"),
             () => _settings.Pet, v => _settings.Pet = v,
-            Lang.T("Boştaki adada küçük bir arkadaş görünür.")));
+            Lang.T("Kapalı adada oturur, ada açılınca içinde gezer, zıplar ve süzülür.")));
 
         var warning = new TextBlock
         {
