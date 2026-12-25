@@ -100,16 +100,15 @@ public static class IslandLayout
         return ((middle - half) / scale, 2 * half / scale);
     }
 
-    /// <summary>Panel açılırken hangi sayfa gelsin: çalan müzik ya da yapay zeka varsa onunki, yoksa son bakılan.</summary>
+    /// <summary>Panel açılırken hangi sayfa gelsin: müzik ya da süre görünümündeyse onunki, yoksa yapay zekâ (token) sayfası.</summary>
     /// <param name="pages">Kullanıcının çıkarmadığı sayfalar; boş olamaz.</param>
     public static IslandPage PageFor(IslandViewKind kind, IslandPage last, IReadOnlyList<IslandPage> pages)
     {
         var page = kind switch
         {
             IslandViewKind.Media or IslandViewKind.Video => IslandPage.Media,
-            IslandViewKind.Ai => IslandPage.Ai,
             IslandViewKind.Timer => IslandPage.Timer,
-            _ => last,
+            _ => IslandPage.Ai,
         };
         return pages.Contains(page) ? page : pages.Contains(last) ? last : pages[0];
     }

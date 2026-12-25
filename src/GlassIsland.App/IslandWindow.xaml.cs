@@ -143,6 +143,9 @@ public partial class IslandWindow : Window
         _screen = settings.IslandScreen;
         Machine.DoNotDisturb = settings.DoNotDisturb;
         InitializeComponent();
+        Pet.Room = PetRoom;
+        IdleWork.SizeChanged += IdleContent_SizeChanged;
+        IdleExtras.SizeChanged += IdleContent_SizeChanged;
         _beat.Tick += (_, _) => Beat();
         IdleDisc.Spin = _discSpin;
         CompactDisc.Spin = _discSpin;
@@ -276,6 +279,25 @@ public partial class IslandWindow : Window
         if (_hwnd != IntPtr.Zero) Refresh();
     }
 
+    /// <summary>Kapalı adada civcivin yanındaki boş yer: sağdaysa artı, soldaysa eksi.</summary>
+    double PetRoom()
+    {
+        var bounds = Pet.TransformToAncestor(IdlePanel).TransformBounds(new Rect(0, 0, Pet.ActualWidth, Pet.ActualHeight));
+        double left = bounds.Left, right = IdlePanel.ActualWidth - bounds.Right;
+        foreach (var child in IdlePanel.Children)
+        {
+            if (child is not FrameworkElement other || other == Pet || other.Visibility != Visibility.Visible || other.ActualWidth <= 0) continue;
+            var rect = other.TransformToAncestor(IdlePanel).TransformBounds(new Rect(0, 0, other.ActualWidth, other.ActualHeight));
+            if (rect.Right <= bounds.Left) left = Math.Min(left, bounds.Left - rect.Right);
+            else if (rect.Left >= bounds.Right) right = Math.Min(right, rect.Left - bounds.Right);
+        }
+        left = Math.Max(0, left - 6);
+        right = Math.Max(0, right - 6);
+        return right >= left ? right : -left;
+    }
+
+    void IdleContent_SizeChanged(object sender, SizeChangedEventArgs e) => Pet.KeepWithin(PetRoom());
+
     /// <summary>Vurgu rengi, boy, köşeler ve evcil hayvan.</summary>
     void ApplyLook()
     {
@@ -361,8 +383,8 @@ public partial class IslandWindow : Window
         {
             ExpandTabs(false, animate: false);
             View<Notch.SessionList>()?.ShowList();
-            // Claude bekliyor, yeni bitirdi ya da görülmemiş biten iş varsa oturum sekmesi önde açılır.
-            if (v.Ai is { State: not AiState.Running } || v.Mark == AiMark.Unseen) _aiSessions = true;
+            // Yapay zekâ sayfası her açılışta bugünün token ve maliyetiyle başlar.
+            (_aiSessions, _aiPeriod) = (false, UsagePeriod.Today);
             SetPage(IslandLayout.PageFor(v.Kind, _page, _pages), 0);
         }
         bool sessionsVisible = open && _page == IslandPage.Ai && _aiSessions;
@@ -680,6 +702,7 @@ public partial class IslandWindow : Window
         bool extras = playing || hasWork || v.TimerText != null || v.Capture != null || v.Download != null || _settings.Pet;
         IdleExtras.Visibility = v.TimerText != null || v.Capture != null || v.Download != null ? Visibility.Visible : Visibility.Collapsed;
         IdleClock.Text = now.ToLocalTime().ToString("HH:mm");
+        if (hasWork != _idleWork) Pet.GoHome();
         if (now - _batteryReadAt < TimeSpan.FromSeconds(5) && extras == _idleExtras && hasWork == _idleWork) return;
         _batteryReadAt = now;
         _idleExtras = extras;

@@ -100,7 +100,7 @@ public class IslandStateMachineTests
     [Theory]
     [InlineData(IslandViewKind.Media, IslandPage.Ai, IslandPage.Media)]
     [InlineData(IslandViewKind.Ai, IslandPage.Media, IslandPage.Ai)]
-    [InlineData(IslandViewKind.Idle, IslandPage.Controls, IslandPage.Controls)]
+    [InlineData(IslandViewKind.Idle, IslandPage.Controls, IslandPage.Ai)]
     public void Layout_PanelOpensOnRelevantPage(IslandViewKind kind, IslandPage last, IslandPage expected) =>
         Assert.Equal(expected, IslandLayout.PageFor(kind, last, Enum.GetValues<IslandPage>()));
 

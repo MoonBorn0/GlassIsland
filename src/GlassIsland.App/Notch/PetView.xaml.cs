@@ -15,6 +15,10 @@ internal partial class PetView : UserControl
     readonly DispatcherTimer _timer = new();
     readonly Random _random = new();
     bool _still, _closed, _auto = true, _walking, _flapping;
+    enum StrollPhase { None, Out, Pause, Back }
+    StrollPhase _stroll;
+    double _target;
+    internal Func<double>? Room { get; set; }
 
     public PetView()
     {
@@ -175,6 +179,7 @@ internal partial class PetView : UserControl
 
     internal void ClearMotion()
     {
+        if (!IsVisible || _still) CancelStroll();
         Walk(false);
         Flap(false);
         Hop.BeginAnimation(TranslateTransform.YProperty, null);
@@ -185,6 +190,7 @@ internal partial class PetView : UserControl
 
     void Update()
     {
+        if (_still || !IsVisible) CancelStroll();
         _closed = false;
         Eyes(open: !_still);
         Gaze.X = 0;
@@ -204,9 +210,71 @@ internal partial class PetView : UserControl
         _timer.Start();
     }
 
+    internal void KeepWithin(double room)
+    {
+        if (_stroll != StrollPhase.None && _stroll != StrollPhase.Back
+            && (Math.Sign(_target) != Math.Sign(room) || Math.Abs(_target) > Math.Abs(room))) GoHome();
+    }
+
+    internal void GoHome()
+    {
+        if (_stroll is StrollPhase.None or StrollPhase.Back) return;
+        StartBack(quick: true);
+    }
+
+    void CancelStroll()
+    {
+        if (_stroll == StrollPhase.None) return;
+        _stroll = StrollPhase.None;
+        Stroll.BeginAnimation(TranslateTransform.XProperty, null);
+        Stroll.X = 0;
+        if (_auto) Face(true);
+    }
+
+    void StartBack(bool quick = false)
+    {
+        _stroll = StrollPhase.Back;
+        Walk(true);
+        double from = Stroll.X;
+        Face(from < 0);
+        int ms = quick ? 250 : Math.Max(1, (int)(Math.Abs(from) / 16 * 1000));
+        AnimateStroll(from, 0, ms);
+        Wait(ms);
+    }
+
+    void AnimateStroll(double from, double to, int ms)
+    {
+        Stroll.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(from, to, TimeSpan.FromMilliseconds(ms))
+        {
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+        });
+    }
+
     void Act()
     {
         _timer.Stop();
+        if (_stroll != StrollPhase.None)
+        {
+            if (_stroll == StrollPhase.Out)
+            {
+                Stroll.X = _target;
+                Stroll.BeginAnimation(TranslateTransform.XProperty, null);
+                Walk(false);
+                _stroll = StrollPhase.Pause;
+                Wait(_random.Next(800, 2501));
+            }
+            else if (_stroll == StrollPhase.Pause) StartBack();
+            else
+            {
+                Stroll.X = 0;
+                Stroll.BeginAnimation(TranslateTransform.XProperty, null);
+                Walk(false);
+                Face(true);
+                _stroll = StrollPhase.None;
+                Wait(_random.Next(2500, 6000));
+            }
+            return;
+        }
         if (_closed)
         {
             _closed = false;
@@ -217,14 +285,29 @@ internal partial class PetView : UserControl
             Blink();
             return;
         }
-        else switch (_random.Next(7))
+        else
         {
-            case 0: Jump(); break;
-            case 1: Peck(); break;
-            case 2 or 3: Gaze.X = _random.Next(-1, 2) * 0.9; break;
-            default:
-                Blink();
+            int roll = _random.Next(9);
+            if (roll < 2)
+            {
+                double room = Math.Clamp(Room?.Invoke() ?? 0, -40, 40);
+                if (Math.Abs(room) < 8) { Blink(); return; }
+                _target = room * (0.5 + _random.NextDouble() * 0.5);
+                _stroll = StrollPhase.Out;
+                Face(_target > 0);
+                Walk(true);
+                int ms = Math.Max(1, (int)(Math.Abs(_target) / 16 * 1000));
+                AnimateStroll(0, _target, ms);
+                Wait(ms);
                 return;
+            }
+            switch (roll - 2)
+            {
+                case 0: Jump(); break;
+                case 1: Peck(); break;
+                case 2 or 3: Gaze.X = _random.Next(-1, 2) * 0.9; break;
+                default: Blink(); return;
+            }
         }
         Wait(_random.Next(2500, 6000));
     }

@@ -5,7 +5,10 @@
     <!-- Civciv: sağa hafif dönük, elinde bıçak tutan tombul sarı civciv -->
     <Canvas Width="24" Height="24">
         <Canvas.RenderTransform>
-            <ScaleTransform x:Name="Flip" CenterX="12" CenterY="12"/>
+            <TransformGroup>
+                <ScaleTransform x:Name="Flip" CenterX="12" CenterY="12"/>
+                <TranslateTransform x:Name="Stroll"/>
+            </TransformGroup>
         </Canvas.RenderTransform>
         <Canvas Width="24" Height="24">
             <Canvas.RenderTransform>
