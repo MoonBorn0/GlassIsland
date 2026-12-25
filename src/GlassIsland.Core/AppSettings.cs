@@ -76,6 +76,19 @@ public sealed record AppSettings
     public bool SnipHotkey { get; set; } = true;
     /// <summary>Dokunmatik yüzeyin kenar hareketleriyle ses, parlaklık ve medyayı kontrol et.</summary>
     public bool TouchEdges { get; set; }
+    public bool TouchRight { get; set; } = true;
+    public bool TouchLeft { get; set; } = true;
+    public bool TouchBottom { get; set; } = true;
+    public bool TouchCorner { get; set; } = true;
+
+    /// <summary>Kenar hareketleri açıkken bu hareketin kenarı da açık mı?</summary>
+    public bool UsesTouch(TouchEdgeAction action) => action switch
+    {
+        TouchEdgeAction.Volume => TouchRight,
+        TouchEdgeAction.Brightness => TouchLeft,
+        TouchEdgeAction.Mute => TouchCorner,
+        _ => TouchBottom,
+    };
 
     /// <summary>Oyun öndeyken ada gizlenir ve Rahatsız Etmeyin açılır.</summary>
     public bool GameMode { get; set; } = true;

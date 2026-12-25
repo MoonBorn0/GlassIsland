@@ -75,7 +75,9 @@ internal sealed class TouchEdgeService : IDisposable
     long _seekLastSentMs;
     bool _seekSent;
 
-    public TouchEdgeService(IslandWindow window) => _window = window;
+    readonly AppSettings _settings;
+
+    public TouchEdgeService(IslandWindow window, AppSettings settings) => (_window, _settings) = (window, settings);
 
     public void Start()
     {
@@ -337,7 +339,7 @@ internal sealed class TouchEdgeService : IDisposable
             if (fingers.Count == 0) return null;
 
             owned = true;
-            return new TouchDevice(preparsed, reportId, contactCountLink, fingers.ToArray(), width, height);
+            return new TouchDevice(preparsed, reportId, contactCountLink, fingers.ToArray(), new TouchEdgeTracker(width, height, _settings.UsesTouch));
         }
         finally
         {
@@ -817,13 +819,13 @@ internal sealed class TouchEdgeService : IDisposable
         public TouchEdgeTracker Tracker { get; }
         public int Remaining;
 
-        public TouchDevice(nint preparsed, byte reportId, ushort contactCountLink, FingerSlot[] fingers, double width, double height)
+        public TouchDevice(nint preparsed, byte reportId, ushort contactCountLink, FingerSlot[] fingers, TouchEdgeTracker tracker)
         {
             Preparsed = preparsed;
             ReportId = reportId;
             ContactCountLink = contactCountLink;
             Fingers = fingers;
-            Tracker = new TouchEdgeTracker(width, height);
+            Tracker = tracker;
         }
 
         public void Dispose()

@@ -176,6 +176,40 @@ public class TouchEdgesTests
         }
     }
 
+    static TouchEdgeTracker Without(params TouchEdgeAction[] off) => new(122, 77, a => !off.Contains(a));
+
+    [Theory]
+    [InlineData(TouchEdgeAction.Volume, 120, 40)]
+    [InlineData(TouchEdgeAction.Brightness, 4, 40)]
+    [InlineData(TouchEdgeAction.Seek, 60, 72)]
+    [InlineData(TouchEdgeAction.Mute, 110, 8)]
+    public void DisabledEdge_LeavesTheCursorAlone(TouchEdgeAction off, double x, double y)
+    {
+        var t = Without(off);
+        Assert.Null(Feed(t, 0, C(1, x, y)));
+        Assert.False(t.Holding);
+        Assert.Null(Feed(t, 50));
+    }
+
+    [Fact]
+    public void CornerAndRightEdge_AreSwitchedSeparately()
+    {
+        var noMute = Without(TouchEdgeAction.Mute);
+        Feed(noMute, 0, C(1, 120, 10));
+        Assert.Equal(new(TouchEdgePhase.Start, TouchEdgeAction.Volume), Feed(noMute, 10, C(1, 120, 6)));
+        Feed(noMute, 20);
+        Feed(noMute, 30, C(2, 120, 10));
+        Assert.Null(Feed(noMute, 60));
+
+        var noVolume = Without(TouchEdgeAction.Volume);
+        Feed(noVolume, 0, C(1, 120, 10));
+        Assert.Null(Feed(noVolume, 10, C(1, 120, 6)));
+        Assert.False(noVolume.Holding);
+        Feed(noVolume, 20);
+        Feed(noVolume, 30, C(2, 120, 10));
+        Assert.Equal(new(TouchEdgePhase.FirstTap, TouchEdgeAction.Mute), Feed(noVolume, 60));
+    }
+
     [Fact]
     public void AssemblerHandlesOneTwoThreeFingersAndLostReports()
     {

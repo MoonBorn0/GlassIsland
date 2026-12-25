@@ -10,7 +10,8 @@ public readonly record struct TouchContact(int Id, double X, double Y, bool Conf
 /// <summary>Bir kenar hareketi olayı; Delta imzalı ped uzunluğu oranıdır.</summary>
 public readonly record struct TouchEdgeEvent(TouchEdgePhase Phase, TouchEdgeAction Action, double Delta = 0);
 
-public sealed class TouchEdgeTracker(double width, double height)
+/// <param name="enabled">Hangi hareketlerin açık olduğu; kapalı kenar imlece bırakılır. Seek, duraklatma dokunmasını da kapsar.</param>
+public sealed class TouchEdgeTracker(double width, double height, Func<TouchEdgeAction, bool>? enabled = null)
 {
     const double SideStripMm = 8;
     const double BottomStripMm = 8;
@@ -96,8 +97,9 @@ public sealed class TouchEdgeTracker(double width, double height)
             _landX = _lastX = contact.X;
             _landY = _lastY = contact.Y;
             _landTime = timeMs;
-            _action = LandingAction(contact.X, contact.Y, out _cornerTap);
-            _state = _cornerTap || IsEdge(contact.X, contact.Y) ? State.Undecided : State.Rejected;
+            var action = LandingAction(contact.X, contact.Y, out _cornerTap);
+            _action = action ?? default;
+            _state = action != null ? State.Undecided : State.Rejected;
             _holding = _state == State.Undecided;
             return null;
         }
@@ -125,7 +127,7 @@ public sealed class TouchEdgeTracker(double width, double height)
         double distance = Math.Sqrt(dx * dx + dy * dy);
         if (distance >= ClaimDistanceMm)
         {
-            if (_cornerTap && _landX < width - SideStripMm) return Reject();
+            if (_cornerTap && (_landX < width - SideStripMm || !Enabled(TouchEdgeAction.Volume))) return Reject();
             double along = _action == TouchEdgeAction.Seek ? Math.Abs(dx) : Math.Abs(dy);
             double across = _action == TouchEdgeAction.Seek ? Math.Abs(dy) : Math.Abs(dx);
             if (along < AxisDominance * across) return Reject();
@@ -156,17 +158,18 @@ public sealed class TouchEdgeTracker(double width, double height)
         return wasClaimed ? new(TouchEdgePhase.End, _action) : null;
     }
 
-    TouchEdgeAction LandingAction(double x, double y, out bool cornerTap)
+    /// <summary>Parmağın değdiği yerin hareketi; kenar değilse ya da kenar kapalıysa null.</summary>
+    TouchEdgeAction? LandingAction(double x, double y, out bool cornerTap)
     {
-        cornerTap = x >= width - TopRightCornerMm && y <= TopRightCornerMm;
+        cornerTap = x >= width - TopRightCornerMm && y <= TopRightCornerMm && Enabled(TouchEdgeAction.Mute);
         if (cornerTap) return TouchEdgeAction.Volume;
-        if (x >= width - SideStripMm) return TouchEdgeAction.Volume;
-        if (x <= SideStripMm) return TouchEdgeAction.Brightness;
-        if (y >= height - BottomStripMm) return TouchEdgeAction.Seek;
-        return TouchEdgeAction.PlayPause;
+        if (x >= width - SideStripMm && Enabled(TouchEdgeAction.Volume)) return TouchEdgeAction.Volume;
+        if (x <= SideStripMm && Enabled(TouchEdgeAction.Brightness)) return TouchEdgeAction.Brightness;
+        if (y >= height - BottomStripMm && Enabled(TouchEdgeAction.Seek)) return TouchEdgeAction.Seek;
+        return null;
     }
 
-    bool IsEdge(double x, double y) => x >= width - SideStripMm || x <= SideStripMm || y >= height - BottomStripMm;
+    bool Enabled(TouchEdgeAction action) => enabled?.Invoke(action) ?? true;
 
     static long Elapsed(long now, long then) => now < then ? 0 : now - then;
 }

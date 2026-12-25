@@ -1,7 +1,9 @@
+using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using GlassIsland.Core;
@@ -43,6 +45,14 @@ internal partial class SettingsWindow
         var zoneBadges = new Border[items.Length];
         var rowCards = new Border[items.Length];
         var rowBadges = new Border[items.Length];
+        var toggles = new ToggleButton[items.Length];
+        var edges = new (Func<bool> Get, Action<bool> Set)[]
+        {
+            (() => _settings.TouchRight, v => _settings.TouchRight = v),
+            (() => _settings.TouchLeft, v => _settings.TouchLeft = v),
+            (() => _settings.TouchBottom, v => _settings.TouchBottom = v),
+            (() => _settings.TouchCorner, v => _settings.TouchCorner = v),
+        };
 
         var canvas = new Canvas { Width = 338, Height = 213 };
         var listPanel = new StackPanel();
@@ -73,6 +83,7 @@ internal partial class SettingsWindow
             var rowGrid = new Grid();
             rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             Grid.SetColumn(listBadge, 0);
             rowGrid.Children.Add(listBadge);
@@ -97,6 +108,24 @@ internal partial class SettingsWindow
             });
             Grid.SetColumn(textStack, 1);
             rowGrid.Children.Add(textStack);
+
+            var edge = edges[i];
+            var toggle = new ToggleButton
+            {
+                Style = (Style)Resources["Switch"],
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(10, 0, 0, 0),
+            };
+            AutomationProperties.SetName(toggle, item.Edge);
+            toggle.Click += (_, _) =>
+            {
+                edge.Set(toggle.IsChecked == true);
+                _apply(_settings);
+                Reload();
+            };
+            Grid.SetColumn(toggle, 2);
+            rowGrid.Children.Add(toggle);
+            toggles[i] = toggle;
 
             var row = new Border
             {
@@ -252,6 +281,13 @@ internal partial class SettingsWindow
         _refreshers.Add(() =>
         {
             guide.Opacity = _settings.TouchEdges ? 1.0 : 0.5;
+            for (int i = 0; i < items.Length; i++)
+            {
+                bool on = edges[i].Get();
+                toggles[i].IsChecked = on;
+                toggles[i].IsEnabled = _settings.TouchEdges;
+                zoneShapes[i].Opacity = on ? 1.0 : 0.25;
+            }
             RebuildBrushes();
             PaintZones();
         });
