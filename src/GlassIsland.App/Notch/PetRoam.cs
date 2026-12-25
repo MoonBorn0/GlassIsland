@@ -25,7 +25,7 @@ internal sealed class PetRoam : Canvas
     readonly Random _random = new();
 
     Phase _phase = Phase.Idle;
-    bool _still, _facingRight = true, _justFlew;
+    bool _facingRight = true, _justFlew;
     double _height;
     IReadOnlyList<(double Left, double Right)> _zones = Array.Empty<(double, double)>();
     int _zoneIndex;
@@ -44,19 +44,6 @@ internal sealed class PetRoam : Canvas
     }
 
     double FloorY => Math.Max(4, _height - PetSize - FloorPad);
-
-    public bool Still
-    {
-        set
-        {
-            if (_still == value) return;
-            _still = value;
-            _pet.Still = value;
-            if (_phase is Phase.Idle or Phase.NoZone) return;
-            if (_still) SleepOnFloor();
-            else Wait(350);
-        }
-    }
 
     public void Start(double width, double height, double tabsWidth)
     {
@@ -80,12 +67,6 @@ internal sealed class PetRoam : Canvas
 
         Opacity = 1;
         Visibility = Visibility.Visible;
-
-        if (_still)
-        {
-            SleepOnFloor();
-            return;
-        }
 
         // Üst ortadan rastgele bölgenin iç kenarına yakın bir noktaya süzülür.
         double startX = (width - PetSize) / 2;
@@ -113,14 +94,6 @@ internal sealed class PetRoam : Canvas
         if (_phase == Phase.NoZone)
         {
             Start(width, height, tabsWidth);
-            return;
-        }
-
-        if (_still)
-        {
-            _zoneIndex = 0;
-            double targetX = Math.Clamp(_pos.X, _zones[0].Left, _zones[0].Right);
-            SlideTo(_pos.X, _pos.Y, targetX, FloorY, 250);
             return;
         }
 
@@ -172,7 +145,7 @@ internal sealed class PetRoam : Canvas
     void OnStep()
     {
         _timer.Stop();
-        if (_still || _phase is Phase.Idle or Phase.NoZone) return;
+        if (_phase is Phase.Idle or Phase.NoZone) return;
 
         switch (_phase)
         {
@@ -315,25 +288,6 @@ internal sealed class PetRoam : Canvas
         _pet.Lean(ms);
         _phase = Phase.Fly;
         Wait(ms);
-    }
-
-    void SleepOnFloor()
-    {
-        _timer.Stop();
-        _justFlew = false;
-        _pet.ClearMotion();
-        _pet.Still = true;
-        if (_zones.Count == 0)
-        {
-            FadeOutNoZone();
-            return;
-        }
-        _zoneIndex = 0;
-        _x = (_zones[0].Left + _zones[0].Right) / 2;
-        _y = FloorY;
-        Snap(_x, _y);
-        Face(true);
-        _phase = Phase.Ground;
     }
 
     void FadeOutNoZone()

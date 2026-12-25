@@ -285,9 +285,9 @@ public partial class IslandWindow : Window
         var pet = _settings.Pet ? Visibility.Visible : Visibility.Collapsed;
         Pet.Visibility = pet;
         PetMedia.Visibility = pet;
+        // Rahatsız Etmeyin'de yalnız kapalı adadaki civciv uyur; ada açılınca her zaman gezer.
         Pet.Still = _settings.DoNotDisturb;
         PetMedia.Still = _settings.DoNotDisturb;
-        Roam.Still = _settings.DoNotDisturb;
         double size = IslandLook.Scale(_settings.IslandSize), radius = IslandLook.Radius(_settings.IslandCorners);
         if (size == _size && radius == _maxRadius) return;
         (_size, _maxRadius) = (size, radius);
