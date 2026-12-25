@@ -118,7 +118,8 @@ internal sealed class MediaService : IDisposable
             bool playing = status == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
             MediaInfo? info = closed || props == null || string.IsNullOrWhiteSpace(props.Title)
                 ? null
-                : new MediaInfo(props.Title, props.Artist ?? "", playing);
+                : new MediaInfo(props.Title, props.Artist ?? "", playing,
+                    VideoMirror.IsPlayerVideo(session.SourceAppUserModelId, playback?.PlaybackType == Windows.Media.MediaPlaybackType.Video));
 
             BitmapImage? art = null;
             // Kapak çoğu zaman başlıktan sonra ayrı bir olayla gelir: kapak olup olmadığı da anahtarın parçası.

@@ -1,6 +1,6 @@
 namespace GlassIsland.Core;
 
-public record MediaInfo(string Title, string Artist, bool IsPlaying);
+public record MediaInfo(string Title, string Artist, bool IsPlaying, bool IsPlayerVideo = false);
 public sealed record VideoInfo(string Title, double Aspect);
 
 public enum LevelKind { Volume, Brightness, Seek }

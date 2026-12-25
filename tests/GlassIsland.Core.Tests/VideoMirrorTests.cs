@@ -11,6 +11,13 @@ public class VideoMirrorTests
     public void MatchesTitles(string window, string media, bool expected) => Assert.Equal(expected, VideoMirror.TitleMatches(window, media));
 
     [Theory]
+    [InlineData("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic", true, true)]
+    [InlineData("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic", false, false)]
+    [InlineData("Chrome", true, false)]
+    [InlineData(null, true, false)]
+    public void RecognisesMediaPlayerVideos(string? app, bool video, bool expected) => Assert.Equal(expected, VideoMirror.IsPlayerVideo(app, video));
+
+    [Theory]
     [InlineData(4, 9, true)]
     [InlineData(5, 9, false)]
     [InlineData(0, 0, false)]

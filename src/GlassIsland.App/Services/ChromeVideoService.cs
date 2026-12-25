@@ -12,11 +12,11 @@ using GlassIsland.Core;
 
 namespace GlassIsland.App.Services;
 
-/// <summary>Adada yansıtılacak Chrome penceresi ve pencereye göre video alanı.</summary>
+/// <summary>Adada yansıtılacak Chrome ya da Medya Oynatıcı penceresi ve pencereye göre video alanı.</summary>
 internal sealed record ChromeVideo(nint Window, Win32.RECT Source, string Title);
 
 /// <summary>
-/// Google Chrome'da oynayan bir video başka bir pencereyle örtüldüğünde video alanını bulur ve adaya bildirir.
+/// Google Chrome'da ya da Medya Oynatıcı'da oynayan bir video başka bir pencereyle örtüldüğünde video alanını bulur ve adaya bildirir.
 /// </summary>
 internal sealed class ChromeVideoService : IDisposable
 {
@@ -163,6 +163,8 @@ internal sealed class ChromeVideoService : IDisposable
             dismissedTitle = _dismissedTitle;
         }
 
+        if (media.IsPlayerVideo) return PollPlayer(media.Title, dismissedTitle != null);
+
         if (!TryFindChromeWindow(media.Title, out nint chrome, out string windowTitle, out Win32.RECT windowRect))
         {
             _covered = 0;
@@ -244,6 +246,48 @@ internal sealed class ChromeVideoService : IDisposable
         return null;
     }
 
+    /// <summary>Medya Oynatıcı'da video pencerenin tamamını kaplar; yerini aramak gerekmez.</summary>
+    ChromeVideo? PollPlayer(string title, bool dismissed)
+    {
+        bool found = TryFindPlayerWindow(out nint player, out var windowRect, out var source);
+        bool covered = found && IsCovered(player, Offset(windowRect, source));
+        if (found && !covered) ClearDismissed();
+        _covered = covered && !dismissed ? _covered + 1 : 0;
+        return _covered >= 2 ? new ChromeVideo(player, source, title) : null;
+    }
+
+    static bool TryFindPlayerWindow(out nint player, out Win32.RECT windowRect, out Win32.RECT source)
+    {
+        nint frame = 0;
+        Win32.RECT outer = default, inner = default;
+        Win32.EnumWindows((hwnd, _) =>
+        {
+            if (!Win32.IsWindowVisible(hwnd) || Win32.IsIconic(hwnd) || GetClass(hwnd) != "ApplicationFrameWindow" || IsCloaked(hwnd))
+                return true;
+            // Mağaza uygulamasının dış çerçevesi Windows'undur; asıl uygulama içindeki CoreWindow'dan anlaşılır.
+            EnumChildWindows(hwnd, (child, _) =>
+            {
+                if (GetClass(child) != "Windows.UI.Core.CoreWindow" || !IsProcess(child, "Microsoft.Media.Player")
+                    || !Win32.GetWindowRect(hwnd, out outer) || !Win32.GetWindowRect(child, out inner))
+                    return true;
+                frame = hwnd;
+                return false;
+            }, IntPtr.Zero);
+            return frame == 0;
+        }, IntPtr.Zero);
+
+        player = frame;
+        windowRect = outer;
+        source = new Win32.RECT
+        {
+            Left = inner.Left - outer.Left,
+            Top = inner.Top - outer.Top,
+            Right = inner.Right - outer.Left,
+            Bottom = inner.Bottom - outer.Top,
+        };
+        return frame != 0;
+    }
+
     static bool TryFindChromeWindow(string mediaTitle, out nint chosen, out string title, out Win32.RECT rect)
     {
         nint matchedHwnd = 0;
@@ -262,7 +306,7 @@ internal sealed class ChromeVideoService : IDisposable
             string windowTitle = GetTitle(hwnd);
             if (!VideoMirror.TitleMatches(windowTitle, mediaTitle))
                 return true;
-            if (!IsChromeProcess(hwnd))
+            if (!IsProcess(hwnd, "chrome"))
                 return true;
             if (!Win32.GetWindowRect(hwnd, out var windowRect))
                 return true;
@@ -285,11 +329,11 @@ internal sealed class ChromeVideoService : IDisposable
         Win32.DwmGetWindowAttribute(hwnd, Win32.DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0
         && cloaked != 0;
 
-    static bool IsChromeProcess(nint hwnd)
+    static bool IsProcess(nint hwnd, string name)
     {
         if (Win32.GetWindowThreadProcessId(hwnd, out uint pid) == 0) return false;
         var exe = DockInventory.ImagePath(pid);
-        return string.Equals(Path.GetFileNameWithoutExtension(exe), "chrome", StringComparison.OrdinalIgnoreCase);
+        return string.Equals(Path.GetFileNameWithoutExtension(exe), name, StringComparison.OrdinalIgnoreCase);
     }
 
     static Win32.RECT Offset(Win32.RECT windowRect, Win32.RECT relative) => new()

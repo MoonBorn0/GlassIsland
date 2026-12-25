@@ -34,7 +34,7 @@ public static class BarItems
         new(Battery, "\uE83F", "Şarj bilgisi"),
         new(Bluetooth, "\uE702", "Bluetooth bağlantısı"),
         new(Capture, "\uE720", "Mikrofon ve kamera noktası"),
-        new(Video, "\uE714", "Chrome'daki video"),
+        new(Video, "\uE714", "Chrome ve Medya Oynatıcı videosu"),
     ];
 
     public static readonly IReadOnlyList<BarItem> Dock =

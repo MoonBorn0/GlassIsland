@@ -5,6 +5,10 @@ public static class VideoMirror
     public static bool TitleMatches(string windowTitle, string mediaTitle) =>
         !string.IsNullOrWhiteSpace(mediaTitle) && Normalize(windowTitle).Contains(Normalize(mediaTitle), StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Windows'un Medya Oynatıcı'sı müzik de çalar; yalnızca video oynatırken adaya yansıtılır.</summary>
+    public static bool IsPlayerVideo(string? appId, bool isVideo) =>
+        isVideo && appId?.StartsWith("Microsoft.ZuneMusic_", StringComparison.OrdinalIgnoreCase) == true;
+
     static string Normalize(string value) => string.Join(' ', (value ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     public static bool IsCovered(int visiblePoints, int totalPoints) => totalPoints > 0 && visiblePoints * 2 < totalPoints;
