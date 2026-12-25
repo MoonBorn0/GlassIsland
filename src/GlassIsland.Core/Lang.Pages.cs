@@ -15,6 +15,7 @@ public static partial class Lang
         ["token"] = "tokens",
         ["tahmini"] = "est.",
         ["Sistem sesleri"] = "System sounds",
+        ["Bildirimler yalnızca adada çıkar. Windows'un kendi kutusu kapanır, bildirimler merkezde kalır."] = "Notifications appear only in the island. The Windows pop-up is turned off; notifications stay in the notification centre.",
         ["PSÇPCCP"] = "MTWTFSS",
         ["Önceki ay"] = "Previous month",
         ["Sonraki ay"] = "Next month",

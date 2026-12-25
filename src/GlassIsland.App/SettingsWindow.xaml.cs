@@ -294,7 +294,8 @@ internal partial class SettingsWindow : Window
             () => _settings.StrainAlerts, v => _settings.StrainAlerts = v,
             Lang.T("İşlemci ya da bellek 1 dakika boyunca %90'ın üstünde kalırsa haber verir.")));
         events.Children.Add(PartTile("\uEA8F", Lang.T("Windows bildirimleri"),
-            () => _settings.IslandNotifications, v => _settings.IslandNotifications = v));
+            () => _settings.IslandNotifications, v => _settings.IslandNotifications = v,
+            Lang.T("Bildirimler yalnızca adada çıkar. Windows'un kendi kutusu kapanır, bildirimler merkezde kalır.")));
         events.Children.Add(PartTile("\uE76E", Lang.T("Evcil hayvan (Civciv)"),
             () => _settings.Pet, v => _settings.Pet = v,
             Lang.T("Kapalı adada oturur, ada açılınca içinde gezer, zıplar ve süzülür.")));

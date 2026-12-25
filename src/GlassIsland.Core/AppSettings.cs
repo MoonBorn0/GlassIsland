@@ -49,6 +49,8 @@ public sealed record AppSettings
 
     /// <summary>Diğer uygulamaların Windows bildirimlerini adada göster.</summary>
     public bool IslandNotifications { get; set; }
+    /// <summary>Windows kutusu kapatılan uygulamalar.</summary>
+    public string MutedBanners { get; set; } = "";
 
     /// <summary>Ana ekranın sol kenarında projeler, dosyalar ve bugün panelini açan kulp.</summary>
     public bool SidePanel { get; set; } = true;
