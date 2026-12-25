@@ -37,7 +37,7 @@
                     <StackPanel x:Name="IdleWork" DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
                         <Ellipse x:Name="IdleWorkDot" Width="7" Height="7" VerticalAlignment="Center" Visibility="Collapsed"/>
                         <TextBlock x:Name="IdleWorkCount" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Visibility="Collapsed"/>
-                        <TextBlock x:Name="IdleWorkText" Margin="6,0,0,0" FontSize="12" Opacity="0.85" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" MaxWidth="130" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="IdleWorkText" Margin="6,0,0,0" FontSize="12" Opacity="0.85" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" MaxWidth="165" VerticalAlignment="Center"/>
                         <TextBlock x:Name="IdleWorkElapsed" Margin="6,0,0,0" FontSize="11" Opacity="0.55" VerticalAlignment="Center"/>
                     </StackPanel>
                     <StackPanel x:Name="IdleExtras" DockPanel.Dock="Left" Orientation="Horizontal" Margin="12,0,0,0">
