@@ -23,6 +23,7 @@
 
                 <!-- Boşta: pil ve saat -->
                 <DockPanel x:Name="IdlePanel" Visibility="Collapsed" Height="32" VerticalAlignment="Top" LastChildFill="False" Margin="6,0">
+                    <TextBlock x:Name="IdleClock" DockPanel.Dock="Right" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     <notch:MiniDisc x:Name="IdleDisc" DockPanel.Dock="Left" Width="22" Height="22" Margin="-3,0,9,0" VerticalAlignment="Center" Visibility="Collapsed"/>
                     <StackPanel x:Name="IdleBattery" DockPanel.Dock="Left" Orientation="Horizontal">
                         <Grid Width="14" Height="14" VerticalAlignment="Center">
@@ -52,7 +53,6 @@
                         </StackPanel>
                         <TextBlock x:Name="IdleTimer" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFB547" VerticalAlignment="Center"/>
                     </StackPanel>
-                    <TextBlock x:Name="IdleClock" DockPanel.Dock="Right" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 </DockPanel>
 
                 <!-- Müzik: küçük -->

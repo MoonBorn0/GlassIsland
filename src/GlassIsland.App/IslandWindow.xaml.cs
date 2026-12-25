@@ -648,12 +648,14 @@ public partial class IslandWindow : Window
         IdleDownload.Visibility = v.Download != null ? Visibility.Visible : Visibility.Collapsed;
         if (v.Download != null) IdleDownloadText.Text = DownloadTracker.SizeText(v.Download.Bytes);
         bool hasWork = v.Work?.Progress != null;
+        // Civciv, iş yazısı varken onunla saatin arasında durur.
+        DockPanel.SetDock(Pet, hasWork ? System.Windows.Controls.Dock.Right : System.Windows.Controls.Dock.Left);
+        Pet.Margin = hasWork ? new Thickness(4, 0, 6, 0) : new Thickness(10, 0, -4, 0);
         if (v.Work is { Progress: { } progress } work)
         {
             var brush = SourceIcons.BrushFor(work.Source);
             bool compact = v.TimerText != null || v.Download != null;
             IdleWork.Visibility = Visibility.Visible;
-            IdleWork.Margin = new Thickness(_settings.Pet ? 10 : 0, 0, 0, 0);
             if (progress.Count is { } count)
             {
                 IdleWorkCount.Text = count;
