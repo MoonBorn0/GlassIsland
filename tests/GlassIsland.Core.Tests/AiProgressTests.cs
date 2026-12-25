@@ -366,7 +366,7 @@ public class AiProgressTests
     }
 
     [Fact]
-    public void StateMachine_WorkAndMarkObeyShowAiAndDoNotDisturb()
+    public void StateMachine_WorkAndMarkObeyShowAiAndStayInDoNotDisturb()
     {
         var m = new IslandStateMachine();
         var work = new AiSession("Claude", "a", "p", AiState.Running, T0, Progress: new(Array.Empty<AiStep>(), AiActivity.Reading, T0));
@@ -379,8 +379,8 @@ public class AiProgressTests
 
         m.DoNotDisturb = true;
         var dnd = m.Current(T0.AddSeconds(1));
-        Assert.Null(dnd.Work);
-        Assert.Equal(AiMark.None, dnd.Mark);
+        Assert.Equal("a", dnd.Work?.Id);
+        Assert.Equal(AiMark.Unseen, dnd.Mark);
 
         m.DoNotDisturb = false;
         m.ShowAi = false;
