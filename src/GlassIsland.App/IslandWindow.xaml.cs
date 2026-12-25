@@ -78,6 +78,7 @@ public partial class IslandWindow : Window
 
     // Başlatıcının medya düğmeleri aynı olayları kullanır.
     public void RequestPlayPause() => PlayPauseRequested?.Invoke();
+    public void RequestSeek(TimeSpan position) => SeekRequested?.Invoke(position);
     public void RequestNext() => NextRequested?.Invoke();
     public void RequestPrevious() => PreviousRequested?.Invoke();
 
@@ -790,8 +791,16 @@ public partial class IslandWindow : Window
                 break;
 
             case IslandViewKind.Level:
-                LevelIcon.Text = v.Level == LevelKind.Brightness ? "\uE706" : v.Value <= 0 ? "\uE74F" : "\uE767";
-                LevelText.Text = Lang.Percent(v.Value * 100);
+                LevelIcon.Text = v.Level switch
+                {
+                    LevelKind.Brightness => "\uE706",
+                    LevelKind.Seek => "\uE768",
+                    _ => v.Value <= 0 ? "\uE74F" : "\uE767",
+                };
+                string levelText = v.LevelText ?? Lang.Percent(v.Value * 100);
+                LevelText.Text = levelText;
+                if (v.Level == LevelKind.Seek && levelText.Length > 5) LevelText.FontSize = 10.5;
+                else LevelText.ClearValue(TextBlock.FontSizeProperty);
                 double trackWidth = 300 - 16 - 26 - 44 - 20;
                 LevelFill.Width = trackWidth * v.Value;
                 panel = LevelPanel;

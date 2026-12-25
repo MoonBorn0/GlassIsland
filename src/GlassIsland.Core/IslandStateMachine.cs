@@ -3,7 +3,7 @@ namespace GlassIsland.Core;
 public record MediaInfo(string Title, string Artist, bool IsPlaying);
 public sealed record VideoInfo(string Title, double Aspect);
 
-public enum LevelKind { Volume, Brightness }
+public enum LevelKind { Volume, Brightness, Seek }
 
 public enum IslandViewKind { Idle, Media, Ai, Battery, Level, LimitAlert, Permission, Timer, Reminder, Device, Notice, Update, Download, Video }
 
@@ -36,7 +36,8 @@ public record IslandView(
     VideoInfo? Video = null,
     bool Lyrics = false,
     AiSession? Work = null,
-    AiMark Mark = AiMark.None);
+    AiMark Mark = AiMark.None,
+    string? LevelText = null);
 
 /// <summary>Adada o an neyin görüneceğine karar verir. Öncelik: Permission > Level > Battery > Timer > Reminder > Device > Notice > LimitAlert > Update > Download > Video > Ai > Media > Idle.</summary>
 public sealed class IslandStateMachine
@@ -76,7 +77,7 @@ public sealed class IslandStateMachine
     /// <summary>Yeni bir olay (müzik başladı, şarkı değişti, AI durumu değişti) bu kadar görünür, sonra ada içeri çekilir.</summary>
     public static readonly TimeSpan PeekDuration = TimeSpan.FromSeconds(5);
     readonly Dictionary<string, AiStatus> _ai = new(StringComparer.OrdinalIgnoreCase);
-    (LevelKind Kind, double Value, DateTime Until)? _level;
+    (LevelKind Kind, double Value, DateTime Until, string? Text)? _level;
     (int Percent, bool Charging, DateTime Until)? _battery;
     (ConnectedDevice Device, DateTime Until)? _device;
     (AppUpdate Update, DateTime Until)? _update;
@@ -184,8 +185,8 @@ public sealed class IslandStateMachine
 
     public void SetSystemStats(SystemStats stats) => _system = stats;
 
-    public void ShowLevel(LevelKind kind, double value, DateTime now) =>
-        _level = (kind, Math.Clamp(value, 0, 1), now + LevelDuration);
+    public void ShowLevel(LevelKind kind, double value, DateTime now, string? text = null) =>
+        _level = (kind, Math.Clamp(value, 0, 1), now + LevelDuration, text);
 
     public void ShowBattery(int percent, bool charging, DateTime now) =>
         _battery = (Math.Clamp(percent, 0, 100), charging, now + BatteryDuration);
@@ -329,7 +330,7 @@ public sealed class IslandStateMachine
         if (Permissions.Current is { } permission)
             return new IslandView(IslandViewKind.Permission, Permission: permission);
         if (_level is { } l && now < l.Until)
-            return new IslandView(IslandViewKind.Level, Level: l.Kind, Value: l.Value);
+            return new IslandView(IslandViewKind.Level, Level: l.Kind, Value: l.Value, LevelText: l.Text);
         if (_battery is { } b && now < b.Until)
             return new IslandView(IslandViewKind.Battery, Value: b.Percent, Charging: b.Charging);
         if (Timer.Alert(now) is { } timer) // kullanıcının kendi kurduğu süre: Rahatsız Etmeyin'de de çıkar

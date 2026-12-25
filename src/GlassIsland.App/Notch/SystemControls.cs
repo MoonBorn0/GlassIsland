@@ -36,6 +36,18 @@ internal static class SystemControls
         catch (Exception e) when (e is COMException or InvalidOperationException or UnauthorizedAccessException) { }
     }
 
+    internal static void ToggleMute()
+    {
+        try
+        {
+            using var devices = new MMDeviceEnumerator();
+            using var device = devices.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+            var audio = device.AudioEndpointVolume;
+            audio.Mute = !audio.Mute;
+        }
+        catch (Exception e) when (e is COMException or InvalidOperationException or UnauthorizedAccessException) { }
+    }
+
     /// <summary>Dizüstü ekranının parlaklığı (0-100). WMI yavaştır; arka planda çağır.</summary>
     internal static int? GetBrightness()
     {

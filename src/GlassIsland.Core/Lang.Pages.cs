@@ -139,5 +139,18 @@ public static partial class Lang
         ["Açık oturum yok"] = "No open sessions",
         ["Penceresini öne getir"] = "Bring its window to the front",
         ["Şehir zaten ekli"] = "City already added",
+        ["Dokunmatik yüzey"] = "Touchpad",
+        ["Kenar hareketleri"] = "Edge gestures",
+        ["Parmağını dokunmatik yüzeyin kenarında kaydırarak sesi, parlaklığı ve videoyu ayarla."] = "Slide a finger along the edges of the touchpad to change volume and brightness and to move through a video.",
+        ["Hangi kenar ne yapar?"] = "What does each edge do?",
+        ["Sağ kenar"] = "Right edge",
+        ["Yukarı ya da aşağı kaydır: ses"] = "Slide up or down: volume",
+        ["Sol kenar"] = "Left edge",
+        ["Yukarı ya da aşağı kaydır: ekran parlaklığı"] = "Slide up or down: screen brightness",
+        ["Alt kenar"] = "Bottom edge",
+        ["Sağa ya da sola kaydır: videoyu veya şarkıyı sar. Bir kez dokun: duraklat ya da sürdür"] = "Slide left or right: move through the video or song. Tap once: pause or resume",
+        ["Sağ üst köşe"] = "Top right corner",
+        ["İki kez dokun: sesi kapat ya da aç"] = "Tap twice: mute or unmute",
+        ["Hareket kenarda başlamalı. İki parmakla kaydırma ve normal imleç kullanımı değişmez. Sarma yalnızca oynatıcı izin veriyorsa çalışır."] = "The movement must start at the edge. Two-finger scrolling and normal cursor use do not change. Moving through media works only if the player allows it.",
     };
 }

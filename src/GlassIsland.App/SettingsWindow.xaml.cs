@@ -19,7 +19,7 @@ namespace GlassIsland.App;
 
 internal partial class SettingsWindow : Window
 {
-    internal enum SettingsPage { General, Customize, Island, Dock, Launcher, Workspaces, Quiet, Ai }
+    internal enum SettingsPage { General, Customize, Island, Dock, Launcher, Touch, Workspaces, Quiet, Ai }
 
     static readonly SolidColorBrush RowBg = Frozen(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF));
     static readonly SolidColorBrush RowHoverBg = Frozen(Color.FromArgb(0x1C, 0xFF, 0xFF, 0xFF));
@@ -37,6 +37,7 @@ internal partial class SettingsWindow : Window
         (SettingsPage.Island, "\uE771", "Ada", "Ada"),
         (SettingsPage.Dock, "\uE737", "Dock", "Dock ve görev çubuğu"),
         (SettingsPage.Launcher, "\uE721", "Başlatıcı", "Başlatıcı ve ekran görüntüsü"),
+        (SettingsPage.Touch, "\uEFA5", "Dokunmatik yüzey", "Dokunmatik yüzey"),
         (SettingsPage.Workspaces, "\uE8A9", "Çalışma düzenleri", "Çalışma düzenleri"),
         (SettingsPage.Quiet, "\uE708", "Sessizlik ve oyun", "Sessizlik ve oyun"),
         (SettingsPage.Ai, "\uE99A", "Yapay zekâ", "Yapay zekâ"),
@@ -221,6 +222,7 @@ internal partial class SettingsWindow : Window
             case SettingsPage.Island: BuildIsland(); break;
             case SettingsPage.Dock: BuildDock(); break;
             case SettingsPage.Launcher: BuildLauncher(); break;
+            case SettingsPage.Touch: BuildTouch(); break;
             case SettingsPage.Workspaces: BuildWorkspaces(); break;
             case SettingsPage.Quiet: BuildQuiet(); break;
             case SettingsPage.Ai: BuildAi(); break;

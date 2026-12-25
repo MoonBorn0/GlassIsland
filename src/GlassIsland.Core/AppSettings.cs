@@ -74,6 +74,8 @@ public sealed record AppSettings
     public bool Currency { get; set; } = true;
     /// <summary>Ctrl+PrtScn GlassIsland'ın ekran görüntüsü aracını açar.</summary>
     public bool SnipHotkey { get; set; } = true;
+    /// <summary>Dokunmatik yüzeyin kenar hareketleriyle ses, parlaklık ve medyayı kontrol et.</summary>
+    public bool TouchEdges { get; set; }
 
     /// <summary>Oyun öndeyken ada gizlenir ve Rahatsız Etmeyin açılır.</summary>
     public bool GameMode { get; set; } = true;

@@ -83,6 +83,7 @@ public partial class App
         When(() => settings.Island && settings.IslandNotifications, () => { var s = new NotificationService(window, settings); s.Start(); return s; });
         When(() => settings.Island, () => { var s = new FullscreenWatcher(window); s.Start(); return s; });
         When(settings.UsesSide, () => _side = new Side.SideHandle(window.Shelf, window.Notes, _calendar), () => _side = null);
+        When(() => settings.TouchEdges, () => { var s = new TouchEdgeService(window); s.Start(); return s; });
         SyncServices(settings);
         window.SnipRequested += () => StartSnip(Capture.SnipMode.Choose);
         ApplySnipHotkey(settings.SnipHotkey);

@@ -29,6 +29,7 @@ Windows'un görev çubuğunun yerini alan, koyu cam görünümlü, akıcı anima
 | ✂️ **Ekran görüntüsü (Ctrl+PrtScn)** | Alan seçin; kopyalayın, dosya rafına atın ya da görüntüdeki yazıyı alın. |
 | 🎮 **Oyun modu** | Oyun öne gelince ada gizlenir, bildirimler susar; oyundan çıkınca eski hâline döner. |
 | 🔕 **Rahatsız Etmeyin** | Windows'un kendi modunu açıp kapatır; bu modun susturamadığı uygulamaların (Claude, Codex) sesini de kısar. |
+| 👆 **Dokunmatik yüzey kenarları** | Sağ kenarda kaydırmak sesi, sol kenarda kaydırmak parlaklığı ayarlar; alt kenar videoyu sarar, tek dokunuşla duraklatır; sağ üst köşeye çift dokunmak sesi kapatır. Ayarlar → Dokunmatik yüzey sayfasından açılır (varsayılan kapalı). |
 | 🛎️ **Hızlı ayarlar ve tepsi** | Ses, ağ, pil, sistem tepsisi uygulamaları, takvim ve bildirimler dock'tan. |
 
 ## 🚀 Kurulum
