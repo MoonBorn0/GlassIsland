@@ -53,6 +53,8 @@ public sealed record AppSettings
     public bool IslandNotifications { get; set; }
     /// <summary>Windows kutusu kapatılan uygulamalar.</summary>
     public string MutedBanners { get; set; } = "";
+    /// <summary>Bildirim sesi kapatılan uygulamalar.</summary>
+    public string MutedSounds { get; set; } = "";
 
     /// <summary>Ana ekranın sol kenarında projeler, dosyalar ve bugün panelini açan kulp.</summary>
     public bool SidePanel { get; set; } = true;
