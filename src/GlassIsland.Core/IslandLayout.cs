@@ -20,10 +20,18 @@ public static class IslandLayout
     /// <summary>Şarkı sözü görünümü: kapalı adanın genişliği ve müzik sayfasındaki alt şerit.</summary>
     public const double LyricsWidth = 400, LyricsHeight = 44;
 
-    public static (double Width, double Height) VideoSize(double aspect)
+    const double MinVideoScale = 0.6, MaxVideoScale = 2;
+    /// <summary>Video görünürken pencerenin boyu: en büyük video, kulaklar ve gölge payı sığar.</summary>
+    public static readonly (double Width, double Height) VideoWindow = (780, 456);
+
+    /// <summary>Tekerleğin bir tıkı (120) videoyu %10 büyütür ya da küçültür.</summary>
+    public static double StepVideoScale(double scale, double delta) =>
+        double.IsFinite(scale) ? Math.Clamp(scale + delta / 1200, MinVideoScale, MaxVideoScale) : 1;
+
+    public static (double Width, double Height) VideoSize(double aspect, double scale = 1)
     {
         if (aspect <= 0 || double.IsNaN(aspect) || double.IsInfinity(aspect)) aspect = 16.0 / 9;
-        double height = Math.Min(203, 360 / aspect);
+        double height = Math.Min(203, 360 / aspect) * StepVideoScale(scale, 0);
         return (height * aspect, height);
     }
 
@@ -31,12 +39,12 @@ public static class IslandLayout
     public static bool IsPanelOpen(IslandViewKind kind, bool hovered) => hovered && kind is not (IslandViewKind.Video or IslandViewKind.LimitAlert or IslandViewKind.Reminder or IslandViewKind.Notice or IslandViewKind.Update or IslandViewKind.Permission);
 
     /// <summary>Çentiğin boyu. Tam ekran bir uygulama öndeyken boştaki çentik ince bir çizgiye iner (film ve oyunu kapatmasın).</summary>
-    public static (double Width, double Height) SizeFor(IslandView view, bool hovered, bool fullscreen, bool pet = false, double noticeHeight = NoticeHeight, bool panelLyrics = false)
+    public static (double Width, double Height) SizeFor(IslandView view, bool hovered, bool fullscreen, bool pet = false, double noticeHeight = NoticeHeight, bool panelLyrics = false, double videoScale = 1)
     {
         if (IsPanelOpen(view.Kind, hovered)) return (PanelWidth, PanelHeight + (panelLyrics ? LyricsHeight : 0));
         if (view.Kind == IslandViewKind.Video)
         {
-            var (pictureWidth, pictureHeight) = VideoSize(view.Video?.Aspect ?? 16.0 / 9);
+            var (pictureWidth, pictureHeight) = VideoSize(view.Video?.Aspect ?? 16.0 / 9, videoScale);
             return (Math.Max(pictureWidth, 200) + 20, 8 + pictureHeight + 30);
         }
         double extra = view.Secondary != null ? SecondaryWidth : 0;

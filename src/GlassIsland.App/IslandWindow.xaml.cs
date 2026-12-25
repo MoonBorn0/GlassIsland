@@ -98,6 +98,8 @@ public partial class IslandWindow : Window
 
     /// <summary>Kullanıcı adadaki videoyu × düğmesiyle gizledi.</summary>
     internal event Action? VideoDismissed;
+    /// <summary>Kullanıcı videonun boyunu değiştirdi; ayar kaydedilmeli.</summary>
+    internal event Action? VideoResized;
 
     internal FileShelf Shelf { get; } = new(FileShelf.DefaultPath);
     internal ClipboardHistory Clipboard { get; } = new();
@@ -107,6 +109,8 @@ public partial class IslandWindow : Window
     IntPtr _hwnd;
     string _screen = "";
     double _size = 1, _maxRadius = 24;
+    // Büyütülen video sığsın diye pencere yalnızca video görünürken genişler.
+    double _baseWidth = BaseWidth, _baseHeight = BaseHeight;
     double _curW, _curH, _targetW, _targetH;
     bool _animating, _hovered, _panelOpen, _fullscreen;
     IslandPage _page = IslandPage.Controls;
@@ -195,6 +199,7 @@ public partial class IslandWindow : Window
         };
 
         _leaveCheck.Tick += (_, _) => CheckLeave();
+        _videoSave.Tick += (_, _) => { _videoSave.Stop(); VideoResized?.Invoke(); };
         _tick = new DispatcherTimer(TimeSpan.FromMilliseconds(200), DispatcherPriority.Background, (_, _) => OnTick(), Dispatcher);
     }
 
@@ -314,7 +319,7 @@ public partial class IslandWindow : Window
         if (size == _size && radius == _maxRadius) return;
         (_size, _maxRadius) = (size, radius);
         RootCanvas.LayoutTransform = size == 1 ? Transform.Identity : new ScaleTransform(size, size);
-        (Width, Height) = (BaseWidth * size, BaseHeight * size);
+        (Width, Height) = (_baseWidth * size, _baseHeight * size);
         PositionWindow();
     }
 
@@ -415,8 +420,10 @@ public partial class IslandWindow : Window
         UpdateRoam();
         double noticeHeight = v.Kind == IslandViewKind.Notice ? _measuredNoticeHeight : IslandLayout.NoticeHeight;
         bool layoutHover = v.Kind == IslandViewKind.Notice ? _hovered : hovered;
-        var (w, h) = IslandLayout.SizeFor(v, layoutHover, _fullscreen, _settings.Pet, noticeHeight, panelLyrics);
+        var (w, h) = IslandLayout.SizeFor(v, layoutHover, _fullscreen, _settings.Pet, noticeHeight, panelLyrics, _settings.VideoScale);
+        if (v.Kind == IslandViewKind.Video) FitWindow(IslandLayout.VideoWindow);
         SetTarget(w, h);
+        if (!_animating && v.Kind != IslandViewKind.Video) FitWindow((BaseWidth, BaseHeight));
         UpdateVideoThumbnail();
     }
 
@@ -888,7 +895,7 @@ public partial class IslandWindow : Window
 
             case IslandViewKind.Video:
                 var video = v.Video!;
-                var (vw, vh) = IslandLayout.VideoSize(video.Aspect);
+                var (vw, vh) = IslandLayout.VideoSize(video.Aspect, _settings.VideoScale);
                 VideoFrame.Width = vw;
                 VideoFrame.Height = vh;
                 VideoStrip.Width = Math.Max(vw, 200);
@@ -1234,13 +1241,14 @@ public partial class IslandWindow : Window
         {
             CompositionTarget.Rendering -= OnRendering;
             _animating = false;
+            if (_view.Kind != IslandViewKind.Video) FitWindow((BaseWidth, BaseHeight));
             UpdateVideoThumbnail();
         }
     }
 
     void ApplySize()
     {
-        const double center = BaseWidth / 2;
+        double center = _baseWidth / 2;
         _currentGeometry = NotchGeometry.Build(center, _curW, _curH, _maxRadius, MaxEar, outline: false);
         ShapeFill.Data = _currentGeometry;
         ApplyClearBacking();
@@ -1315,6 +1323,33 @@ public partial class IslandWindow : Window
         }
     }
 
+    void FitWindow((double Width, double Height) size)
+    {
+        if (size == (_baseWidth, _baseHeight)) return;
+        (_baseWidth, _baseHeight) = size;
+        (Width, Height) = (size.Width * _size, size.Height * _size);
+        PositionWindow();
+    }
+
+    readonly DispatcherTimer _videoSave = new() { Interval = TimeSpan.FromMilliseconds(600) };
+
+    void ResizeVideo(double delta)
+    {
+        double scale = IslandLayout.StepVideoScale(_settings.VideoScale, delta);
+        if (scale == _settings.VideoScale || _view.Kind != IslandViewKind.Video) return;
+        _settings.VideoScale = scale;
+        // Animasyon sırasında video gizlenir; her adımda yanıp sönmesin diye yeni boya doğrudan geçilir.
+        if (!_animating) (_curW, _curH) = (_targetW, _targetH) = IslandLayout.SizeFor(_view, false, _fullscreen, videoScale: scale);
+        Refresh();
+        ApplySize();
+        _videoSave.Stop();
+        _videoSave.Start();
+    }
+
+    void Video_MouseWheel(object sender, MouseWheelEventArgs e) { e.Handled = true; ResizeVideo(e.Delta); }
+    void VideoLarger_Click(object sender, RoutedEventArgs e) => ResizeVideo(120);
+    void VideoSmaller_Click(object sender, RoutedEventArgs e) => ResizeVideo(-120);
+
     void VideoDismiss_Click(object sender, RoutedEventArgs e)
     {
         _video = null;
@@ -1378,7 +1413,7 @@ public partial class IslandWindow : Window
         if (_hwnd == IntPtr.Zero || !GetCursorPos(out var p)) return false;
         var cursor = RootCanvas.PointFromScreen(new Point(p.X, p.Y));
         double w = Math.Max(_curW, _targetW), h = Math.Max(_curH, _targetH);
-        var zone = new Rect((BaseWidth - w) / 2, 0, w, h);
+        var zone = new Rect((_baseWidth - w) / 2, 0, w, h);
         zone.Inflate(6, 6);
         return zone.Contains(cursor);
     }

@@ -54,6 +54,7 @@ public partial class App : System.Windows.Application
         Lang.Use(settings.Language);
         JumpMenu.ApplyTheme(settings);
         _window = new IslandWindow(settings);
+        _window.VideoResized += () => { try { settings.Save(AppSettings.DefaultPath); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } };
         var workspaces = new Services.WorkspaceService();
         var catalog = new Launcher.LauncherBackend(settings, workspaces);
         _launcher = new LauncherWindow(_window, settings, catalog);

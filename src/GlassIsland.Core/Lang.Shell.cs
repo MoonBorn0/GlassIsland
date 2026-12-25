@@ -157,6 +157,8 @@ public static partial class Lang
         ["Yazı kopyalandı"] = "Text copied",
         ["Windows'ta yazı tanıma dili yüklü değil"] = "No text recognition language is installed in Windows",
         ["Chrome ve Medya Oynatıcı videosu"] = "Video from Chrome and Media Player",
+        ["Büyüt (tekerlek de olur)"] = "Larger (the wheel works too)",
+        ["Küçült (tekerlek de olur)"] = "Smaller (the wheel works too)",
         ["Bu videoyu gizle"] = "Hide this video",
     };
 }

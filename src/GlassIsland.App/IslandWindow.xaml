@@ -151,11 +151,15 @@
                 </Grid>
 
                 <!-- Chrome'daki ya da Medya Oynatıcı'daki canlı video -->
-                <StackPanel x:Name="VideoPanel" Visibility="Collapsed" VerticalAlignment="Top">
+                <StackPanel x:Name="VideoPanel" Visibility="Collapsed" VerticalAlignment="Top" Background="Transparent" MouseWheel="Video_MouseWheel">
                     <Border x:Name="VideoFrame" Background="Black" HorizontalAlignment="Center" Margin="0,8,0,0"/>
                     <DockPanel x:Name="VideoStrip" Height="30" HorizontalAlignment="Center">
                         <Button x:Name="VideoDismiss" DockPanel.Dock="Right" Style="{StaticResource SmallIconButton}" Margin="6,0,0,0"
                                 Content="×" ToolTip="{local:T 'Bu videoyu gizle'}" Click="VideoDismiss_Click"/>
+                        <Button x:Name="VideoLarger" DockPanel.Dock="Right" Style="{StaticResource SmallIconButton}"
+                                Content="+" ToolTip="{local:T 'Büyüt (tekerlek de olur)'}" Click="VideoLarger_Click"/>
+                        <Button x:Name="VideoSmaller" DockPanel.Dock="Right" Style="{StaticResource SmallIconButton}" Margin="6,0,0,0"
+                                Content="−" ToolTip="{local:T 'Küçült (tekerlek de olur)'}" Click="VideoSmaller_Click"/>
                         <TextBlock x:Name="VideoCaption" FontSize="12" Opacity="0.75" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                     </DockPanel>
                 </StackPanel>

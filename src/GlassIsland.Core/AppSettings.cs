@@ -37,6 +37,8 @@ public sealed record AppSettings
     public string GlassColor { get; set; } = "";
     public string IslandSize { get; set; } = "";
     public string IslandCorners { get; set; } = "";
+    /// <summary>Adadaki videonun boyu; 1 varsayılan boy.</summary>
+    public double VideoScale { get; set; } = 1;
     /// <summary>Boştaki adada küçük evcil hayvan.</summary>
     public bool Pet { get; set; }
     /// <summary>İndirilenler klasöründeki tarayıcı indirmelerini adada göster.</summary>

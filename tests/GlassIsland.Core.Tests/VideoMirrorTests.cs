@@ -52,6 +52,26 @@ public class VideoMirrorTests
         Assert.Equal((220.0, 241.0), IslandLayout.SizeFor(tallView, hovered: true, fullscreen: true));
     }
 
+    [Theory]
+    [InlineData(1, 120, 1.1)]
+    [InlineData(1, -120, 0.9)]
+    [InlineData(1, 30, 1.025)] // dokunmatik yüzey küçük adımlar yollar
+    [InlineData(1.95, 120, 2)]
+    [InlineData(0.65, -120, 0.6)]
+    [InlineData(double.NaN, 0, 1)]
+    public void VideoScale_StepsWithinLimits(double scale, double delta, double expected) =>
+        Assert.Equal(expected, IslandLayout.StepVideoScale(scale, delta), 6);
+
+    [Fact]
+    public void VideoScale_GrowsPictureAndIslandAndFitsVideoWindow()
+    {
+        var (w, h) = IslandLayout.VideoSize(16.0 / 9, 2);
+        Assert.Equal((720, 405), (Math.Round(w, 3), Math.Round(h, 3)));
+        var view = new IslandView(IslandViewKind.Video, Video: new VideoInfo("Clip", 16.0 / 9));
+        Assert.Equal((740.0, 443.0), IslandLayout.SizeFor(view, false, false, videoScale: 2));
+        Assert.True(IslandLayout.VideoWindow.Width >= 760 && IslandLayout.VideoWindow.Height >= 452);
+    }
+
     [Fact]
     public void VideoPriority_BeatsAiAndMedia_YieldsToDownload_CarriesWaitingAi_AndIgnoresDnd()
     {
