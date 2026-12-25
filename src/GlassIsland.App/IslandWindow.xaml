@@ -34,6 +34,12 @@
                         <TextBlock x:Name="IdleBatteryText" Margin="6,0,0,0" FontSize="12" Opacity="0.8" VerticalAlignment="Center"/>
                     </StackPanel>
                     <notch:PetView x:Name="Pet" DockPanel.Dock="Left" Margin="10,0,-4,0" VerticalAlignment="Bottom" Visibility="Collapsed"/>
+                    <StackPanel x:Name="IdleWork" DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
+                        <Ellipse x:Name="IdleWorkDot" Width="7" Height="7" VerticalAlignment="Center" Visibility="Collapsed"/>
+                        <TextBlock x:Name="IdleWorkCount" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Visibility="Collapsed"/>
+                        <TextBlock x:Name="IdleWorkText" Margin="6,0,0,0" FontSize="12" Opacity="0.85" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" MaxWidth="130" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="IdleWorkElapsed" Margin="6,0,0,0" FontSize="11" Opacity="0.55" VerticalAlignment="Center"/>
+                    </StackPanel>
                     <StackPanel x:Name="IdleExtras" DockPanel.Dock="Left" Orientation="Horizontal" Margin="12,0,0,0">
                         <!-- Windows'un renkleri: mikrofon turuncu, kamera yeşil -->
                         <StackPanel x:Name="IdleCapture" Orientation="Horizontal" Background="Transparent" Margin="0,0,8,0">
@@ -298,9 +304,17 @@
                                  StrokeDashArray="5 3" StrokeDashCap="Round" RenderTransformOrigin="0.5,0.5">
                             <Ellipse.RenderTransform><RotateTransform x:Name="BubbleSpinnerRotate"/></Ellipse.RenderTransform>
                         </Ellipse>
+                        <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock x:Name="BubbleAiCount" FontSize="10.5" FontWeight="SemiBold" Visibility="Collapsed"/>
+                        </Viewbox>
                         <TextBlock x:Name="BubbleAiIcon" FontFamily="{StaticResource IconFont}" Text="&#xE7BA;" FontSize="15"
                                    Foreground="#FFB547" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
                     </Grid>
+                </Grid>
+
+                <!-- Biten iş noktası: kapalı çentiğin sağ ucunda -->
+                <Grid x:Name="FinishedMarkHost" Visibility="Collapsed" Height="32" HorizontalAlignment="Right" VerticalAlignment="Top">
+                    <Ellipse x:Name="FinishedMark" Width="7" Height="7" VerticalAlignment="Center" Margin="0,0,5,0"/>
                 </Grid>
             </Grid>
         </Grid>

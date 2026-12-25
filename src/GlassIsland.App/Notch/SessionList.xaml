@@ -29,14 +29,11 @@
             <Setter Property="CornerRadius" Value="10"/>
             <Setter Property="Padding" Value="10,0,6,0"/>
             <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Cursor" Value="Hand"/>
             <Style.Triggers>
-                <MultiTrigger>
-                    <MultiTrigger.Conditions>
-                        <Condition Property="IsMouseOver" Value="True"/>
-                        <Condition Property="Cursor" Value="Hand"/>
-                    </MultiTrigger.Conditions>
+                <Trigger Property="IsMouseOver" Value="True">
                     <Setter Property="Background" Value="#18808080"/>
-                </MultiTrigger>
+                </Trigger>
             </Style.Triggers>
         </Style>
     </UserControl.Resources>
@@ -48,15 +45,20 @@
                 <StackPanel x:Name="Rows"/>
             </ScrollViewer>
         </Grid>
-        <DockPanel x:Name="MessageView" Visibility="Collapsed">
+        <DockPanel x:Name="DetailView" Visibility="Collapsed">
             <DockPanel DockPanel.Dock="Top" Height="24">
-                <Button Style="{StaticResource GlyphButton}" Width="28" Height="22" FontSize="11" Content="&#xE72B;" ToolTip="{local:T 'Geri'}" Focusable="False" Click="Back_Click"/>
-                <TextBlock x:Name="MessageTitle" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0" TextTrimming="CharacterEllipsis"/>
+                <Button Style="{StaticResource GlyphButton}" DockPanel.Dock="Left" Width="28" Height="22" FontSize="11" Content="&#xE72B;" ToolTip="{local:T 'Geri'}" Focusable="False" Click="Back_Click"/>
+                <Button x:Name="DetailFocus" DockPanel.Dock="Right" Style="{StaticResource PanelButton}" Height="22" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" Click="Focus_Click">
+                    <TextBlock Text="{local:T 'Penceresine git'}" Margin="9,0"/>
+                </Button>
+                <TextBlock x:Name="DetailElapsed" DockPanel.Dock="Right" FontSize="12" FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+                <TextBlock x:Name="DetailTitle" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,0,0" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
+            <UniformGrid x:Name="DetailBar" DockPanel.Dock="Top" Rows="1" Height="3" Margin="-2,4,-2,1" Visibility="Collapsed"/>
             <Border CornerRadius="10" Background="#1E808080" Margin="0,3,0,0" Padding="10,5,4,5">
-                <ScrollViewer x:Name="MessageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                <ScrollViewer x:Name="DetailScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               Focusable="False" PreviewMouseWheel="Scroll_Wheel">
-                    <TextBlock x:Name="MessageText" FontSize="12" TextWrapping="Wrap" Margin="0,0,6,0"/>
+                    <StackPanel x:Name="DetailBody" Margin="0,0,6,0"/>
                 </ScrollViewer>
             </Border>
         </DockPanel>

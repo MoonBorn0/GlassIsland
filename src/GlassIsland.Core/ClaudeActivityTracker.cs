@@ -1,7 +1,7 @@
 namespace GlassIsland.Core;
 
 /// <summary>Bir Claude Code oturumunun anlık görüntüsü (ana dosya + alt ajan dosyaları birlikte).</summary>
-public record ClaudeSession(DateTime LastWriteUtc, bool Pending, long Tokens, string? Folder = null, string? Message = null);
+public record ClaudeSession(DateTime LastWriteUtc, bool Pending, long Tokens, string? Folder = null, string? Message = null, AiProgress? Progress = null);
 
 /// <summary>Oturumların son yazılma zamanlarından "çalışıyor / bitti" durumunu çıkarır.</summary>
 public sealed class ClaudeActivityTracker
@@ -37,7 +37,7 @@ public sealed class ClaudeActivityTracker
         {
             var state = waiting.Contains(id) ? AiState.Waiting
                 : !hooks.IsStopped(id) && IsActive(s, now) ? AiState.Running : AiState.Done;
-            yield return new("Claude", id, s.Folder, state, s.LastWriteUtc, hooks.MessageOf(id) ?? s.Message, hooks.WindowOf(id) != 0);
+            yield return new("Claude", id, s.Folder, state, s.LastWriteUtc, hooks.MessageOf(id) ?? s.Message, hooks.WindowOf(id) != 0, s.Progress);
         }
     }
 

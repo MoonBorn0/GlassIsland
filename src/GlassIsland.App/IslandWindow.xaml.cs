@@ -26,6 +26,7 @@ public partial class IslandWindow : Window
     const double MaxEar = 10;
 
     static readonly SolidColorBrush DoneBrush = Frozen(Color.FromRgb(0x6E, 0xE7, 0x9C));
+    static readonly SolidColorBrush UnseenBrush = Frozen(Color.FromRgb(0x5B, 0xA8, 0xFF));
     static readonly SolidColorBrush ErrorBrush = Frozen(Color.FromRgb(0xFF, 0x7A, 0x7A));
     static readonly SolidColorBrush WaitingBrush = Frozen(Color.FromRgb(0xFF, 0xB5, 0x47));
     static readonly SolidColorBrush AlertLowLightBrush = Frozen(Color.FromRgb(0xD9, 0x77, 0x06));
@@ -109,7 +110,8 @@ public partial class IslandWindow : Window
     bool _animating, _hovered, _panelOpen, _fullscreen;
     IslandPage _page = IslandPage.Controls;
     DateTime _batteryReadAt;
-    bool _idleExtras;
+    bool _idleExtras, _idleWork, _sawSessions;
+    AiMark _mark;
     RimAccent _rimAccent;
     TimeSpan _lastFrame;
     IslandView _view = new(IslandViewKind.Idle);
@@ -335,6 +337,11 @@ public partial class IslandWindow : Window
             _away = away;
             if (away)
             {
+                if (_sawSessions)
+                {
+                    _sawSessions = false;
+                    Machine.Sessions.MarkSeen(now);
+                }
                 _videoThumbnail?.Hide();
                 _hovered = false;
                 Machine.HoldNotice(false, now);
@@ -353,9 +360,17 @@ public partial class IslandWindow : Window
         {
             ExpandTabs(false, animate: false);
             View<Notch.SessionList>()?.ShowList();
-            // Claude bekliyor ya da yeni bitirdiyse asıl merak edilen oturumlardır.
-            if (v.Ai is { State: not AiState.Running }) _aiSessions = true;
+            // Claude bekliyor, yeni bitirdi ya da görülmemiş biten iş varsa oturum sekmesi önde açılır.
+            if (v.Ai is { State: not AiState.Running } || v.Mark == AiMark.Unseen) _aiSessions = true;
             SetPage(IslandLayout.PageFor(v.Kind, _page, _pages), 0);
+        }
+        bool sessionsVisible = open && _page == IslandPage.Ai && _aiSessions;
+        if (sessionsVisible) _sawSessions = true;
+        else if (_sawSessions)
+        {
+            _sawSessions = false;
+            Machine.Sessions.MarkSeen(now);
+            v = Machine.Current(now);
         }
         // İçeri çekilmiş görünüm: fare üstünde değilse söz ya da şarkı adı kalır, yoksa pil ve saat görünür.
         if (v.Tucked && !_hovered) v = IslandLayout.Tuck(v, Machine.Media, LyricsReady);
@@ -632,12 +647,48 @@ public partial class IslandWindow : Window
         CameraDot.Visibility = v.Capture?.Camera.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         IdleDownload.Visibility = v.Download != null ? Visibility.Visible : Visibility.Collapsed;
         if (v.Download != null) IdleDownloadText.Text = DownloadTracker.SizeText(v.Download.Bytes);
-        bool extras = playing || v.TimerText != null || v.Capture != null || v.Download != null || _settings.Pet;
+        bool hasWork = v.Work?.Progress != null;
+        if (v.Work is { Progress: { } progress } work)
+        {
+            var brush = SourceIcons.BrushFor(work.Source);
+            bool compact = v.TimerText != null || v.Download != null;
+            IdleWork.Visibility = Visibility.Visible;
+            IdleWork.Margin = new Thickness(_settings.Pet ? 10 : 0, 0, 0, 0);
+            if (progress.Count is { } count)
+            {
+                IdleWorkCount.Text = count;
+                IdleWorkCount.Foreground = brush;
+                IdleWorkCount.Visibility = Visibility.Visible;
+                IdleWorkDot.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                IdleWorkDot.Fill = brush;
+                IdleWorkDot.Visibility = Visibility.Visible;
+                IdleWorkCount.Visibility = Visibility.Collapsed;
+            }
+            IdleWorkText.Text = compact ? "" : progress.CurrentText;
+            IdleWorkText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+            string? elapsed = compact ? null : Notch.SessionList.FormatElapsed(progress.StartedAt, now);
+            IdleWorkElapsed.Text = elapsed ?? "";
+            IdleWorkElapsed.Visibility = elapsed != null ? Visibility.Visible : Visibility.Collapsed;
+        }
+        else IdleWork.Visibility = Visibility.Collapsed;
+        bool extras = playing || hasWork || v.TimerText != null || v.Capture != null || v.Download != null || _settings.Pet;
         IdleExtras.Visibility = v.TimerText != null || v.Capture != null || v.Download != null ? Visibility.Visible : Visibility.Collapsed;
         IdleClock.Text = now.ToLocalTime().ToString("HH:mm");
-        if (now - _batteryReadAt < TimeSpan.FromSeconds(5) && extras == _idleExtras) return;
+        if (now - _batteryReadAt < TimeSpan.FromSeconds(5) && extras == _idleExtras && hasWork == _idleWork) return;
         _batteryReadAt = now;
         _idleExtras = extras;
+        _idleWork = hasWork;
+        if (hasWork)
+        {
+            IdleBattery.Visibility = Visibility.Collapsed;
+            DockPanel.SetDock(IdleClock, System.Windows.Controls.Dock.Right);
+            IdleClock.HorizontalAlignment = HorizontalAlignment.Right;
+            IdleClock.Height = double.NaN;
+            return;
+        }
         var power = System.Windows.Forms.SystemInformation.PowerStatus;
         bool hasBattery = !power.BatteryChargeStatus.HasFlag(System.Windows.Forms.BatteryChargeStatus.NoSystemBattery)
                           && power.BatteryLifePercent <= 1;
@@ -853,9 +904,12 @@ public partial class IslandWindow : Window
         Island.Cursor = v.Kind is IslandViewKind.Video or IslandViewKind.LimitAlert or IslandViewKind.Reminder or IslandViewKind.Notice or IslandViewKind.Update
             || v.DownloadCard is { Done: true } ? Cursors.Hand : null;
 
-        bool bubbleWaiting = ApplySecondary(v.Secondary, !_panelOpen);
+        bool bubbleWaiting = ApplySecondary(v.Secondary, v.Work, !_panelOpen);
         Bubble.Visibility = v.Secondary != null && !_panelOpen ? Visibility.Visible : Visibility.Collapsed;
-        MediaCompact.Margin = AiPanel.Margin = new Thickness(0, 0, v.Secondary != null ? IslandLayout.SecondaryWidth : 0, 0);
+        bool markShown = ApplyMark(v);
+        AiPanel.Margin = new Thickness(0, 0, v.Secondary != null ? IslandLayout.SecondaryWidth : 0, 0);
+        MediaCompact.Margin = new Thickness(0, 0, v.Secondary != null ? IslandLayout.SecondaryWidth : markShown ? 12 : 0, 0);
+        IdlePanel.Margin = new Thickness(6, 0, markShown ? 18 : 6, 0);
         bool discShown = v.Kind == IslandViewKind.Media
             || (v.Kind == IslandViewKind.Idle && !_fullscreen)
             || v.Secondary?.Media != null;
@@ -944,7 +998,33 @@ public partial class IslandWindow : Window
         _ => "\uE702",
     };
 
-    bool ApplySecondary(IslandSecondary? secondary, bool visible)
+    bool ApplyMark(IslandView v)
+    {
+        bool show = !_panelOpen && !_fullscreen && v.Mark != AiMark.None
+            && (v.Kind == IslandViewKind.Idle || (v.Kind == IslandViewKind.Media && v.Secondary == null));
+        FinishedMarkHost.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (show) FinishedMarkHost.Height = v.Kind == IslandViewKind.Media ? 40 : 32;
+        if (v.Mark != _mark)
+        {
+            _mark = v.Mark;
+            if (v.Mark == AiMark.Seen)
+            {
+                FinishedMark.Fill = DoneBrush;
+                FinishedMark.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0, TimeSpan.FromSeconds(2.5)));
+            }
+            else
+            {
+                FinishedMark.BeginAnimation(OpacityProperty, null);
+                FinishedMark.Opacity = 1;
+                FinishedMark.Fill = UnseenBrush;
+            }
+        }
+        string? tip = v.Mark == AiMark.Unseen ? Lang.T("Biten iş var") : null;
+        if (!Equals(FinishedMark.ToolTip, tip)) FinishedMark.ToolTip = tip;
+        return show;
+    }
+
+    bool ApplySecondary(IslandSecondary? secondary, AiSession? work, bool visible)
     {
         if (!visible || secondary == null)
         {
@@ -957,12 +1037,18 @@ public partial class IslandWindow : Window
         {
             bool running = ai.State == AiState.Running;
             bool waiting = ai.State == AiState.Waiting;
+            string? count = running && work is { Progress.Count: { } c }
+                && string.Equals(work.Source, ai.Source, StringComparison.OrdinalIgnoreCase) ? c : null;
+            var brush = SourceIcons.BrushFor(ai.Source);
             BubbleMedia.Visibility = Visibility.Collapsed;
             BubbleAi.Visibility = Visibility.Visible;
-            BubbleAiSpinner.Stroke = SourceIcons.BrushFor(ai.Source);
-            BubbleAiSpinner.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
+            BubbleAiSpinner.Stroke = brush;
+            BubbleAiSpinner.Visibility = running && count == null ? Visibility.Visible : Visibility.Collapsed;
+            BubbleAiCount.Text = count ?? "";
+            BubbleAiCount.Foreground = brush;
+            BubbleAiCount.Visibility = count != null ? Visibility.Visible : Visibility.Collapsed;
             BubbleAiIcon.Visibility = waiting ? Visibility.Visible : Visibility.Collapsed;
-            SetBubbleSpinner(running);
+            SetBubbleSpinner(running && count == null);
             SetBubblePulse(waiting);
             return waiting;
         }

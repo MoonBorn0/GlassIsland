@@ -100,7 +100,8 @@ public class AiSessionTests
         Assert.Equal(AiState.Running, t.ReadSession("a", Now, Now)!.State);
         Assert.Equal(AiState.Done, t.ReadSession("a", Now, Now.AddMinutes(5))!.State);
         t.Add("""{"timestamp":"2026-12-23T10:00:00Z","type":"event_msg","payload":{"type":"task_complete","last_agent_message":"Tamam."}}""");
-        Assert.Equal(new AiSession("Codex", "a", "proje", AiState.Done, Now, "Tamam."), t.ReadSession("a", Now, Now));
+        var expectedProgress = new AiProgress(Array.Empty<AiStep>(), AiActivity.None, new(2026, 12, 23, 9, 59, 30, DateTimeKind.Utc));
+        Assert.Equal(new AiSession("Codex", "a", "proje", AiState.Done, Now, "Tamam.", Progress: expectedProgress), t.ReadSession("a", Now, Now));
     }
 
     [Fact]

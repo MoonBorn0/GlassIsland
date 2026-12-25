@@ -12,8 +12,13 @@ public sealed class CodexTranscript : ITranscript
     public string? Folder { get; private set; }
     /// <summary>Biten işin son mesajı.</summary>
     public string? LastMessage { get; private set; }
+    /// <summary>Oturumun şu anki işi (adımlar boş; başlangıç ve kısa durum).</summary>
+    public AiProgress Progress => _progress;
     DateTime? _lastLine;
     DateTime? _completed;
+    DateTime? _startedAt;
+    AiActivity _activity;
+    AiProgress _progress = new(Array.Empty<AiStep>());
     bool _newCompletion;
 
     public void Add(string line)
@@ -27,14 +32,41 @@ public sealed class CodexTranscript : ITranscript
                 ? stamp.UtcDateTime : null;
             if (root.Field("type") is not { ValueKind: JsonValueKind.String } type) return;
             var payload = root.Field("payload");
-            if (type.ValueEquals("session_meta")) Folder ??= FolderName.Of(payload.Field("cwd"));
+            if (type.ValueEquals("session_meta")) { Folder ??= FolderName.Of(payload.Field("cwd")); return; }
+            if (type.ValueEquals("response_item"))
+            {
+                if (payload.Field("type") is { ValueKind: JsonValueKind.String } rtype
+                    && (rtype.ValueEquals("custom_tool_call") || rtype.ValueEquals("function_call"))
+                    && !(payload.Field("name") is { ValueKind: JsonValueKind.String } name && name.ValueEquals("wait")))
+                {
+                    _activity = AiActivity.Command;
+                    SyncProgress();
+                }
+                return;
+            }
             if (!type.ValueEquals("event_msg")) return;
-            switch (payload.Field("type").GetString())
+            if (payload.Field("type") is not { ValueKind: JsonValueKind.String } etype) return;
+            switch (etype.GetString())
             {
                 case "task_started":
                     State = AiState.Running;
                     LastMessage = null;
                     _newCompletion = false;
+                    _startedAt = _lastLine;
+                    _activity = AiActivity.None;
+                    SyncProgress();
+                    break;
+                case "item_completed":
+                    if (payload.Field("item").Field("type") is { ValueKind: JsonValueKind.String } itemType)
+                    {
+                        var next = itemType.GetString() switch
+                        {
+                            "FileChange" => AiActivity.Editing,
+                            "CommandExecution" => AiActivity.Command,
+                            _ => (AiActivity?)null,
+                        };
+                        if (next is { } activity) { _activity = activity; SyncProgress(); }
+                    }
                     break;
                 case "task_complete":
                     State = payload.Field("error").ValueKind is JsonValueKind.Null or JsonValueKind.Undefined
@@ -54,6 +86,12 @@ public sealed class CodexTranscript : ITranscript
         }
         catch (JsonException) { }
         catch (InvalidOperationException) { }
+    }
+
+    void SyncProgress()
+    {
+        if (_progress.Activity == _activity && _progress.StartedAt == _startedAt) return;
+        _progress = new(Array.Empty<AiStep>(), _activity, _startedAt);
     }
 
     void ReadLimits(JsonElement rates, DateTime at)
@@ -78,7 +116,7 @@ public sealed class CodexTranscript : ITranscript
         if (State is not { } state) return null;
         var last = _lastLine ?? lastWrite;
         if (state == AiState.Running && now - last > Timeout) state = AiState.Done; // sessizce kapanmış
-        return new("Codex", id, Folder, state, last, LastMessage);
+        return new("Codex", id, Folder, state, last, LastMessage, Progress: _progress);
     }
 
     public AiStatus? ReadStatus(DateTime lastWrite, DateTime now)

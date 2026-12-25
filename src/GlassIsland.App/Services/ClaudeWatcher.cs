@@ -97,6 +97,7 @@ internal sealed class ClaudeWatcher : IDisposable
                 long tokens = 0;
                 bool pending = false;
                 string? folder = null, message = null;
+                AiProgress? progress = null;
                 foreach (var f in group)
                 {
                     writes[f.FullName] = f.LastWriteTimeUtc;
@@ -105,13 +106,13 @@ internal sealed class ClaudeWatcher : IDisposable
                     var tf = Read(f.FullName, now);
                     if (f.Name.Equals(id + ".jsonl", StringComparison.OrdinalIgnoreCase))
                     {
-                        (folder, message) = (tf.Data.Folder, tf.Data.LastMessage);
+                        (folder, message, progress) = (tf.Data.Folder, tf.Data.LastMessage, tf.Data.Progress);
                         if (tf.Data.Interrupted) interrupted.Add(id);
                     }
                     tokens += tf.Usage.Fresh;
                     if (f == newest) pending = tf.Pending;
                 }
-                sessions[id] = new ClaudeSession(newest.LastWriteTimeUtc, pending, tokens, folder, message);
+                sessions[id] = new ClaudeSession(newest.LastWriteTimeUtc, pending, tokens, folder, message, progress);
             }
 
             // Disk okurken kancaları bekletme. Yalnızca taramada gördüğümüz yolları kullan.

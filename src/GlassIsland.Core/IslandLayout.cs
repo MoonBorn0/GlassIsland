@@ -42,7 +42,7 @@ public static class IslandLayout
         double extra = view.Secondary != null ? SecondaryWidth : 0;
         return view.Kind switch
         {
-            IslandViewKind.Media => ((view.Lyrics ? LyricsWidth : 300) + extra + (pet ? 32 : 0), 40),
+            IslandViewKind.Media => ((view.Lyrics ? LyricsWidth : 300) + extra + (view.Mark != AiMark.None && view.Secondary == null ? 12 : 0) + (pet ? 32 : 0), 40),
             IslandViewKind.Ai => (300 + extra, 40),
             IslandViewKind.Level => (300, 40),
             IslandViewKind.Battery => (220, 40),
@@ -52,7 +52,14 @@ public static class IslandLayout
                 ? Math.Clamp(noticeHeight, NoticeHeight, MaxNoticeHeight) : NoticeHeight),
             IslandViewKind.Permission => (PanelWidth, view.Permission?.Request.Questions != null ? QuestionHeight : PanelHeight),
             IslandViewKind.Timer or IslandViewKind.Device or IslandViewKind.Update or IslandViewKind.Download => (300, 40),
-            _ => fullscreen ? (56, 6) : (150 + (view.Media is { IsPlaying: true } ? 30 : 0) + (view.TimerText != null ? 58 : 0) + (view.Capture != null ? 26 : 0) + (view.Download != null ? 80 : 0) + (pet ? 30 : 0), 32),
+            _ => fullscreen ? (56, 6) : (Math.Min(PanelWidth, 150
+                + (view.Media is { IsPlaying: true } ? 30 : 0)
+                + (view.TimerText != null ? 58 : 0)
+                + (view.Capture != null ? 26 : 0)
+                + (view.Download != null ? 80 : 0)
+                + (pet ? 30 : 0)
+                + (view.Work != null ? (view.TimerText == null && view.Download == null ? 190 : 34) : 0)
+                + (view.Mark != AiMark.None ? 12 : 0)), 32),
         };
     }
 

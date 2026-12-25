@@ -34,7 +34,9 @@ public record IslandView(
     DownloadInfo? Download = null,
     DownloadInfo? DownloadCard = null,
     VideoInfo? Video = null,
-    bool Lyrics = false);
+    bool Lyrics = false,
+    AiSession? Work = null,
+    AiMark Mark = AiMark.None);
 
 /// <summary>Adada o an neyin görüneceğine karar verir. Öncelik: Permission > Level > Battery > Timer > Reminder > Device > Notice > LimitAlert > Update > Download > Video > Ai > Media > Idle.</summary>
 public sealed class IslandStateMachine
@@ -288,7 +290,14 @@ public sealed class IslandStateMachine
         var limits = _limits.Values.Select(l => l.Live(now)).OfType<SourceLimits>()
                                    .OrderBy(l => l.Source, StringComparer.OrdinalIgnoreCase).ToList();
         var usage = _usage.Values.OrderBy(u => u.Source, StringComparer.OrdinalIgnoreCase).ToList();
-        var view = Pick(now, alert) with { Limits = limits, Usage = usage, System = _system, TimerText = Timer.Display(now), Capture = _capture.Any ? _capture : null, Download = _download };
+        bool aiPill = _showAi && !_doNotDisturb;
+        var view = Pick(now, alert) with
+        {
+            Limits = limits, Usage = usage, System = _system, TimerText = Timer.Display(now),
+            Capture = _capture.Any ? _capture : null, Download = _download,
+            Work = aiPill ? Sessions.Working() : null,
+            Mark = aiPill ? Sessions.Mark(now) : AiMark.None,
+        };
         return view with { Tucked = ShouldTuck(view, now) };
     }
 
