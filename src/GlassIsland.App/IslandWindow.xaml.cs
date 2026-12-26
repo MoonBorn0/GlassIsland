@@ -388,8 +388,8 @@ public partial class IslandWindow : Window
         {
             ExpandTabs(false, animate: false);
             View<Notch.SessionList>()?.ShowList();
-            // Yapay zekâ sayfası her açılışta bugünün token ve maliyetiyle başlar.
-            (_aiSessions, _aiPeriod) = (false, UsagePeriod.Today);
+            // Yapay zekâ sayfası her açılışta kalan limitlerle başlar.
+            (_aiSessions, _aiPeriod) = (false, null);
             SetPage(IslandLayout.PageFor(v.Kind, _page, _pages), 0);
         }
         bool sessionsVisible = open && _page == IslandPage.Ai && _aiSessions;
