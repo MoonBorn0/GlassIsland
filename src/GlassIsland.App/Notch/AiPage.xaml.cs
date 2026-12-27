@@ -26,12 +26,19 @@ internal partial class AiPage : UserControl
     }
 
     public void Update(IReadOnlyList<AiStatus> statuses, IReadOnlyList<SourceLimits> limits,
-        IReadOnlyList<SourceUsage> usage, UsagePeriod? period, bool lightGlass, DateTime now)
+        IReadOnlyList<SourceUsage> usage, UsagePeriod? period, bool lightGlass, DateTime now,
+        Func<string, LimitForecast?>? forecast = null)
     {
         foreach (AiRow row in Rows.Children)
         {
             bool Mine(string source) => string.Equals(source, row.Source, StringComparison.OrdinalIgnoreCase);
-            row.Update(statuses.FirstOrDefault(s => Mine(s.Source)), limits.FirstOrDefault(l => Mine(l.Source)), lightGlass, now);
+            var status = statuses.FirstOrDefault(s => Mine(s.Source));
+            var sourceLimits = limits.FirstOrDefault(l => Mine(l.Source));
+            var estimate = period == null && (status == null || status.State == AiState.Running)
+                ? forecast?.Invoke(row.Source) : null;
+            var forecastText = estimate == null ? null : LimitForecaster.Text(
+                estimate, estimate.RunsOutAtUtc?.ToLocalTime(), DateTime.Now);
+            row.Update(status, sourceLimits, lightGlass, now, forecastText);
             if (period is { } p) row.ShowUsage(usage.FirstOrDefault(u => Mine(u.Source))?.For(p) ?? PeriodUsage.Zero);
         }
     }

@@ -20,20 +20,20 @@ internal partial class AiRow : UserControl
     public string Source { get => NameText.Text; set => NameText.Text = value; }
     public AiStatus? Status { get; private set; }
 
-    public void Update(AiStatus? status, SourceLimits? limits, bool lightGlass, DateTime now)
+    public void Update(AiStatus? status, SourceLimits? limits, bool lightGlass, DateTime now, string? forecastText = null)
     {
         Status = status;
         Cursor = status != null ? Cursors.Hand : null;
         Ring.UpdateRemainingWithIcon(Source, limits?.Primary?.RemainingPercent, lightGlass);
         Dot.Visibility = status != null ? Visibility.Visible : Visibility.Collapsed;
         if (status != null) Dot.Fill = BrushFor(status.State);
-        StatusText.Text = status == null ? Lang.T("Boşta") : !string.IsNullOrWhiteSpace(status.Text) ? status.Text : status.State switch
+        StatusText.Text = forecastText ?? (status == null ? Lang.T("Boşta") : !string.IsNullOrWhiteSpace(status.Text) ? status.Text : status.State switch
         {
             AiState.Running => Lang.T("Çalışıyor"),
             AiState.Waiting => Lang.T("Onay bekliyor"),
             AiState.Done => Lang.T("Bitti"),
             _ => Lang.T("Hata"),
-        };
+        });
         Show(limits?.FiveHour, Lang.T("5 sa"), FiveText, FiveLeft, now);
         Show(limits?.Week, Lang.T("Hafta"), WeekText, WeekLeft, now);
     }

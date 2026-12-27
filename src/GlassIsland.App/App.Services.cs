@@ -64,6 +64,8 @@ public partial class App
         When(() => settings.UsesEvent(BarItems.Level), () => { var s = new BrightnessService(window); s.Start(); return s; });
         When(() => settings.UsesEvent(BarItems.Battery), () => { var s = new BatteryService(window); s.Start(); return s; });
         When(() => settings.UsesEvent(BarItems.Bluetooth), () => { var s = new BluetoothService(window); s.Start(); return s; });
+        When(() => settings.UsesEvent(BarItems.Countdown), () => { var s = new CountdownService(window, SideData); s.Start(); return s; },
+            () => window.Machine.SetCountdown(null));
         When(() => settings.UsesEvent(BarItems.Capture), () => { var s = new CaptureService(window); s.Start(); return s; },
             () => window.Machine.SetCapture(CaptureUse.None));
         When(settings.UsesAi, () => { _claude = new ClaudeWatcher(window); _claude.Start(); return _claude; },
@@ -82,7 +84,7 @@ public partial class App
         }, () => window.Machine.SetDownload(null, DateTime.UtcNow));
         When(() => settings.Island && settings.IslandNotifications, () => { var s = new NotificationService(window, settings); s.Start(); return s; });
         When(() => settings.Island, () => { var s = new FullscreenWatcher(window); s.Start(); return s; });
-        When(settings.UsesSide, () => _side = new Side.SideHandle(window.Shelf, window.Notes, _calendar), () => _side = null);
+        When(settings.UsesSide, () => _side = new Side.SideHandle(window.Shelf, window.Notes, _calendar, SideData), () => _side = null);
         When(() => settings.TouchEdges, () => { var s = new TouchEdgeService(window, settings); s.Start(); return s; });
         SyncServices(settings);
         window.SnipRequested += () => StartSnip(Capture.SnipMode.Choose);

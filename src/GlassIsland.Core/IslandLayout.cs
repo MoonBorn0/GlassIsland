@@ -63,10 +63,11 @@ public static class IslandLayout
             _ => fullscreen ? (56, 6) : (Math.Min(PanelWidth, 150
                 + (view.Media is { IsPlaying: true } ? 30 : 0)
                 + (view.TimerText != null ? 58 : 0)
+                + (view.Countdown != null ? 148 : 0)
                 + (view.Capture != null ? 26 : 0)
                 + (view.Download != null ? 80 : 0)
                 + (pet ? 30 : 0)
-                + (view.Work != null ? (view.TimerText == null && view.Download == null ? 190 : 34) : 0)
+                + (view.Work != null ? (view.TimerText == null && view.Countdown == null && view.Download == null ? 190 : 34) : 0)
                 + (view.Mark != AiMark.None ? 12 : 0)), 32),
         };
     }

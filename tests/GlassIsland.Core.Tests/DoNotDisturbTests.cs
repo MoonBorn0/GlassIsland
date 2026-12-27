@@ -112,4 +112,33 @@ public class DoNotDisturbTests
         m.DoNotDisturb = false;
         Assert.True(m.Current(T0.AddSeconds(1)).Tucked);
     }
+
+    [Fact]
+    public void CountdownIsSilentVisibleDuringDndAndTimerHidesOnlyNonSoon()
+    {
+        var m = new IslandStateMachine { DoNotDisturb = true };
+        var later = new Countdown("Sınav", "yarın", false);
+        m.SetCountdown(later);
+        Assert.Equal(later, m.Current(T0).Countdown);
+        m.Timer.StartCountdown(TimeSpan.FromMinutes(5), T0);
+        Assert.Null(m.Current(T0).Countdown);
+        var soon = new Countdown("Ders", "30 dk", true);
+        m.SetCountdown(soon);
+        Assert.Equal(soon, m.Current(T0).Countdown);
+    }
+
+    [Fact]
+    public void NonSoonCountdownHidesForDownloadAndWorkToo()
+    {
+        var m = new IslandStateMachine();
+        m.SetCountdown(new Countdown("Sınav", "yarın", false));
+        m.SetDownload(new DownloadInfo("dosya.zip", 100, 10, false), T0);
+        Assert.Null(m.Current(T0).Countdown);
+        m.SetDownload(null, T0.AddSeconds(1));
+        var work = new AiSession("Claude", "one", "proje", AiState.Running, T0,
+            Progress: new AiProgress(Array.Empty<AiStep>(), AiActivity.Reading, T0));
+        m.Sessions.Update("Claude", [work], T0);
+        Assert.NotNull(m.Current(T0).Work);
+        Assert.Null(m.Current(T0).Countdown);
+    }
 }

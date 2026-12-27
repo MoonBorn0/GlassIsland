@@ -21,7 +21,7 @@ namespace GlassIsland.App.Side;
 internal sealed class SideHandle : Window, IDisposable
 {
     const double Wide = 26, Tall = 148, Line = 14, Hover = 20, Radius = 11, Ear = 10;
-    readonly SideStore _store = new(SideStore.DefaultPath);
+    readonly SideStore _store;
     readonly FileShelf _shelf;
     readonly NoteList _notes;
     readonly CalendarService _calendar;
@@ -34,9 +34,9 @@ internal sealed class SideHandle : Window, IDisposable
     System.Drawing.Rectangle _placed;
     double? _pressed;
 
-    internal SideHandle(FileShelf shelf, NoteList notes, CalendarService calendar)
+    internal SideHandle(FileShelf shelf, NoteList notes, CalendarService calendar, SideStore store)
     {
-        (_shelf, _notes, _calendar) = (shelf, notes, calendar);
+        (_shelf, _notes, _calendar, _store) = (shelf, notes, calendar, store);
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         ShowInTaskbar = false;

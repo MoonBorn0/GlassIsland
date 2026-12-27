@@ -9,6 +9,7 @@ public static class BarItems
 {
     public const string Level = "island.level", Battery = "island.battery", Bluetooth = "island.bluetooth", Capture = "island.capture";
     public const string Video = "island.video";
+    public const string Countdown = "island.countdown";
     public const string Start = "dock.start", Search = "dock.search", Tray = "dock.tray", Status = "dock.status", Clock = "dock.clock", Badges = "dock.badges";
     public const string Projects = "side.projects", Files = "side.files", Today = "side.today";
 
@@ -35,6 +36,7 @@ public static class BarItems
         new(Bluetooth, "\uE702", "Bluetooth bağlantısı"),
         new(Capture, "\uE720", "Mikrofon ve kamera noktası"),
         new(Video, "\uE714", "Chrome ve Medya Oynatıcı videosu"),
+        new(Countdown, "\uE787", "Ders ve sınav geri sayımı"),
     ];
 
     public static readonly IReadOnlyList<BarItem> Dock =

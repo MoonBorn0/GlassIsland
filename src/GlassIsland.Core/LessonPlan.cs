@@ -4,9 +4,40 @@ using System.Text.RegularExpressions;
 
 namespace GlassIsland.Core;
 
+public sealed record Countdown(string Name, string Left, bool Soon);
+
 /// <summary>Ders ve sınav metinlerini ayrıştırır, sıradaki dersi ve kalan süreyi hesaplar.</summary>
 public static partial class LessonPlan
 {
+    public static Countdown? CountdownFor(IReadOnlyList<Lesson> lessons, IReadOnlyList<Exam> exams, DateTime now)
+    {
+        var candidates = new List<(DateTime At, string Name, bool Exam)>();
+        foreach (var lesson in lessons)
+        {
+            var next = Next([lesson], now);
+            if (next is { Running: false } item && item.Start > now && item.Start - now <= TimeSpan.FromMinutes(60))
+                candidates.Add((item.Start, lesson.Name, false));
+        }
+        foreach (var exam in exams)
+            if (exam.HasTime && exam.At > now && exam.At - now <= TimeSpan.FromMinutes(60))
+                candidates.Add((exam.At, exam.Name, true));
+        if (candidates.Count > 0)
+        {
+            var soon = candidates.OrderBy(x => x.At).ThenByDescending(x => x.Exam).First();
+            return new(soon.Name, Lang.F("{0} dk", Math.Max(1, (int)Math.Ceiling((soon.At - now).TotalMinutes))), true);
+        }
+        var examNext = exams.Where(e => !IsPast(e.At, e.HasTime, now) && (e.At.Date - now.Date).Days <= 14)
+            .OrderBy(e => e.HasTime ? e.At : e.At.Date).FirstOrDefault();
+        if (examNext == null) return null;
+        int days = (examNext.At.Date - now.Date).Days;
+        if (days == 0 && !examNext.HasTime) return new(examNext.Name, Lang.T("bugün"), false);
+        if (days == 1) return new(examNext.Name, Lang.T("yarın"), false);
+        if (days > 1) return new(examNext.Name, Lang.F("{0} gün", days), false);
+        int mins = (int)Math.Ceiling((examNext.At - now).TotalMinutes);
+        int hours = mins / 60;
+        return new(examNext.Name, mins % 60 == 0 ? Lang.F("{0} sa", hours) : Lang.F("{0} sa {1} dk", hours, mins % 60), false);
+    }
+
     public const int MaxLength = 60;
 
     // "<gün> <başlangıç>-<bitiş>" kalıbı; adında gün geçen dersleri karıştırmaz.

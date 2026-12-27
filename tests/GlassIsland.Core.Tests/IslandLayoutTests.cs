@@ -114,4 +114,12 @@ public class IslandLayoutTests
         Assert.Equal((400.0, 40.0), IslandLayout.SizeFor(lyrics, false, false, pet: false));
         Assert.Equal((432.0, 40.0), IslandLayout.SizeFor(lyrics, false, false, pet: true));
     }
+
+    [Fact]
+    public void Countdown_widens_idle_by_148_pixels()
+    {
+        var plain = IslandLayout.SizeFor(new IslandView(IslandViewKind.Idle), false, false);
+        var countdown = new IslandView(IslandViewKind.Idle, Countdown: new Countdown("Fizik", "30 dk", true));
+        Assert.Equal((plain.Width + 148, plain.Height), IslandLayout.SizeFor(countdown, false, false));
+    }
 }

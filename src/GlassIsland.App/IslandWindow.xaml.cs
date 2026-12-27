@@ -661,7 +661,7 @@ public partial class IslandWindow : Window
             case Notch.SessionList sessions: sessions.Update(Machine.Sessions.List(), now); break;
             case Notch.AiPage ai:
                 ai.Update(Machine.AiStatuses(now), v.Limits ?? Array.Empty<SourceLimits>(), v.Usage ?? Array.Empty<SourceUsage>(),
-                    _aiPeriod, _settings.LightGlass, now);
+                    _aiPeriod, _settings.LightGlass, now, source => Machine.Forecast(source, now));
                 break;
         }
     }
@@ -672,6 +672,14 @@ public partial class IslandWindow : Window
         IdleDisc.Visibility = playing ? Visibility.Visible : Visibility.Collapsed;
         IdleTimer.Text = v.TimerText ?? "";
         IdleTimer.Opacity = Machine.Timer.Paused ? 0.5 : 1;
+        IdleCountdown.Visibility = v.Countdown == null ? Visibility.Collapsed : Visibility.Visible;
+        if (v.Countdown != null)
+        {
+            IdleCountdownName.Text = v.Countdown.Name;
+            IdleCountdownLeft.Text = " · " + v.Countdown.Left;
+            IdleCountdown.Opacity = v.Countdown.Soon ? 1 : 0.75;
+            IdleCountdownName.Foreground = IdleCountdownLeft.Foreground = v.Countdown.Soon ? WaitingBrush : Foreground;
+        }
         IdleCapture.Visibility = v.Capture != null ? Visibility.Visible : Visibility.Collapsed;
         MicDot.Visibility = v.Capture?.Microphone.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         CameraDot.Visibility = v.Capture?.Camera.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -684,7 +692,7 @@ public partial class IslandWindow : Window
         if (v.Work is { Progress: { } progress } work)
         {
             var brush = SourceIcons.BrushFor(work.Source);
-            bool compact = v.TimerText != null || v.Download != null;
+            bool compact = v.TimerText != null || v.Countdown != null || v.Download != null;
             IdleWork.Visibility = Visibility.Visible;
             if (progress.Count is { } count)
             {
@@ -706,8 +714,8 @@ public partial class IslandWindow : Window
             IdleWorkElapsed.Visibility = elapsed != null ? Visibility.Visible : Visibility.Collapsed;
         }
         else IdleWork.Visibility = Visibility.Collapsed;
-        bool extras = playing || hasWork || v.TimerText != null || v.Capture != null || v.Download != null || _settings.Pet;
-        IdleExtras.Visibility = v.TimerText != null || v.Capture != null || v.Download != null ? Visibility.Visible : Visibility.Collapsed;
+        bool extras = playing || hasWork || v.TimerText != null || v.Countdown != null || v.Capture != null || v.Download != null || _settings.Pet;
+        IdleExtras.Visibility = v.TimerText != null || v.Countdown != null || v.Capture != null || v.Download != null ? Visibility.Visible : Visibility.Collapsed;
         IdleClock.Text = now.ToLocalTime().ToString("HH:mm");
         if (hasWork != _idleWork) Pet.GoHome();
         if (now - _batteryReadAt < TimeSpan.FromSeconds(5) && extras == _idleExtras && hasWork == _idleWork) return;
@@ -865,7 +873,8 @@ public partial class IslandWindow : Window
                 var device = v.Device!;
                 DeviceName.Text = device.Name;
                 DeviceIcon.Text = DeviceGlyph(device.Category);
-                DeviceState.Visibility = device.Battery == null ? Visibility.Visible : Visibility.Collapsed;
+                DeviceState.Text = Lang.T(device.Low ? "Pil azaldı" : "Bağlandı");
+                DeviceState.Visibility = device.Low || device.Battery == null ? Visibility.Visible : Visibility.Collapsed;
                 DeviceBattery.Visibility = device.Battery != null ? Visibility.Visible : Visibility.Collapsed;
                 if (device.Battery is { } charge)
                 {

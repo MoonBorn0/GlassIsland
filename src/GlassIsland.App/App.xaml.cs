@@ -26,6 +26,8 @@ public partial class App : System.Windows.Application
     readonly System.Windows.Threading.DispatcherTimer _badgeTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     Services.TaskbarTintService? _taskbarTint;
     Services.DndAudioMute? _dndMute;
+    SideStore? _sideStore;
+    SideStore SideData => _sideStore ??= new SideStore(SideStore.DefaultPath);
 
     protected override void OnStartup(StartupEventArgs e)
     {

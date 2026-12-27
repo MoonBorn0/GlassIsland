@@ -4,6 +4,20 @@ namespace GlassIsland.Core.Tests;
 
 public class BluetoothTests
 {
+    [Fact]
+    public void BatteryWarningArmsAtThirtyAndWarnsOnceAtTwenty()
+    {
+        var tracker = new BluetoothTracker();
+        Assert.False(tracker.BatteryLow("mouse", 21));
+        Assert.True(tracker.BatteryLow("mouse", 20));
+        Assert.False(tracker.BatteryLow("mouse", 19));
+        Assert.False(tracker.BatteryLow("mouse", 25));
+        Assert.False(tracker.BatteryLow("mouse", 20));
+        Assert.False(tracker.BatteryLow("mouse", null));
+        Assert.False(tracker.BatteryLow("mouse", 30));
+        Assert.True(tracker.BatteryLow("mouse", 20));
+    }
+
     static readonly DateTime Now = new(2026, 12, 22, 10, 0, 0, DateTimeKind.Utc);
 
     [Fact]
@@ -53,5 +67,19 @@ public class BluetoothTests
         machine.DoNotDisturb = true;
         machine.ShowDevice(device, Now);
         Assert.Equal(IslandViewKind.Idle, machine.Current(Now).Kind);
+    }
+
+    [Fact]
+    public void LowCardShowsUnderDoNotDisturbForSixSecondsButNormalCardDoesNot()
+    {
+        var machine = new IslandStateMachine { DoNotDisturb = true };
+        var normal = new ConnectedDevice("Mouse", "Input.Mouse", 80);
+        machine.ShowDevice(normal, Now);
+        Assert.Equal(IslandViewKind.Idle, machine.Current(Now).Kind);
+        var low = new ConnectedDevice("Mouse", "Input.Mouse", 20, true);
+        machine.ShowDevice(low, Now);
+        Assert.Equal(low, machine.Current(Now).Device);
+        Assert.Equal(IslandViewKind.Device, machine.Current(Now.AddSeconds(5.999)).Kind);
+        Assert.Equal(IslandViewKind.Idle, machine.Current(Now.AddSeconds(6)).Kind);
     }
 }

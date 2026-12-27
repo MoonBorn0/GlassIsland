@@ -37,7 +37,8 @@ public record IslandView(
     bool Lyrics = false,
     AiSession? Work = null,
     AiMark Mark = AiMark.None,
-    string? LevelText = null);
+    string? LevelText = null,
+    Countdown? Countdown = null);
 
 /// <summary>Adada o an neyin görüneceğine karar verir. Öncelik: Permission > Level > Battery > Timer > Reminder > Device > Notice > LimitAlert > Update > Download > Video > Ai > Media > Idle.</summary>
 public sealed class IslandStateMachine
@@ -85,6 +86,8 @@ public sealed class IslandStateMachine
     readonly Dictionary<string, SourceUsage> _usage = new(StringComparer.OrdinalIgnoreCase);
     readonly Queue<SourceLimits> _pendingLimits = new();
     readonly LimitAlerts _limitAlerts = new();
+    readonly LimitForecaster _forecaster = new();
+    Countdown? _countdown;
     SystemStats? _system;
     bool _doNotDisturb, _mediaInFront;
 
@@ -131,6 +134,7 @@ public sealed class IslandStateMachine
             if (value) return;
             Permissions.DismissAll();
             _limits.Clear();
+            _forecaster.Clear();
             _usage.Clear();
             _pendingLimits.Clear();
             _limitAlerts.Clear();
@@ -163,6 +167,7 @@ public sealed class IslandStateMachine
     {
         if (!_showAi) return;
         _limits[limits.Source] = limits;
+        _forecaster.Add(limits);
         _pendingLimits.Enqueue(limits);
     }
 
@@ -170,6 +175,7 @@ public sealed class IslandStateMachine
     public void SetLimits(SourceLimits limits, DateTime now)
     {
         _limits[limits.Source] = limits;
+        _forecaster.Add(limits);
         DrainPendingLimits(now);
         _limitAlerts.Update(limits, now, suppress: _doNotDisturb);
     }
@@ -194,8 +200,11 @@ public sealed class IslandStateMachine
     /// <summary>Bir Bluetooth aygıtı bağlandı.</summary>
     public void ShowDevice(ConnectedDevice device, DateTime now)
     {
-        if (!_doNotDisturb) _device = (device, now + DeviceDuration);
+        if (!_doNotDisturb || device.Low) _device = (device, now + (device.Low ? TimeSpan.FromSeconds(6) : DeviceDuration));
     }
+
+    public void SetCountdown(Countdown? countdown) => _countdown = countdown;
+    public LimitForecast? Forecast(string source, DateTime now) => _forecaster.For(source, now);
 
     /// <summary>Yeni sürüm kartı. Rahatsız Etmeyin açıksa gösterilmez ve false döner; sonraki denetimde yeniden denenir.</summary>
     public bool ShowUpdate(AppUpdate update, DateTime now)
@@ -291,12 +300,16 @@ public sealed class IslandStateMachine
         var limits = _limits.Values.Select(l => l.Live(now)).OfType<SourceLimits>()
                                    .OrderBy(l => l.Source, StringComparer.OrdinalIgnoreCase).ToList();
         var usage = _usage.Values.OrderBy(u => u.Source, StringComparer.OrdinalIgnoreCase).ToList();
+        var timerText = Timer.Display(now);
+        var work = _showAi ? Sessions.Working() : null;
         // Adımlar ve biten iş noktası sessizdir, adayı açmaz: Rahatsız Etmeyin açıkken de görünür.
         var view = Pick(now, alert) with
         {
-            Limits = limits, Usage = usage, System = _system, TimerText = Timer.Display(now),
+            Limits = limits, Usage = usage, System = _system, TimerText = timerText,
             Capture = _capture.Any ? _capture : null, Download = _download,
-            Work = _showAi ? Sessions.Working() : null,
+            Work = work,
+            Countdown = _countdown is { Soon: true } || timerText == null && _download == null && work == null
+                ? _countdown : null,
             Mark = _showAi ? Sessions.Mark(now) : AiMark.None,
         };
         return view with { Tucked = ShouldTuck(view, now) };
@@ -341,7 +354,7 @@ public sealed class IslandStateMachine
             _reminderUntil ??= now + ReminderDuration;
             return new IslandView(IslandViewKind.Reminder, Reminder: reminder);
         }
-        if (!_doNotDisturb && _device is { } d && now < d.Until)
+        if (_device is { } d && now < d.Until && (!_doNotDisturb || d.Device.Low))
             return new IslandView(IslandViewKind.Device, Device: d.Device);
         if (!_noticeHeld && now >= _noticeUntil) DismissNotice();
         if (_notices.TryPeek(out var notice))

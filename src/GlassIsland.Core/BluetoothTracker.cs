@@ -2,7 +2,7 @@ namespace GlassIsland.Core;
 
 /// <param name="Category">Windows'un aygıt türü, ör. "Input.Mouse".</param>
 /// <param name="Battery">Pil yüzdesi; aygıt bildirmiyorsa null.</param>
-public sealed record ConnectedDevice(string Name, string Category, int? Battery);
+public sealed record ConnectedDevice(string Name, string Category, int? Battery, bool Low = false);
 
 /// <summary>Hangi bağlantıların kart olarak gösterileceğine karar verir: açılışta zaten bağlı olanlar gösterilmez.</summary>
 public sealed class BluetoothTracker
@@ -12,6 +12,16 @@ public sealed class BluetoothTracker
 
     readonly Dictionary<string, (bool Connected, DateTime LostAt)> _devices = new();
     bool _listed;
+    readonly Dictionary<string, bool> _batteryArmed = new(StringComparer.OrdinalIgnoreCase);
+
+    public bool BatteryLow(string id, int? battery)
+    {
+        if (battery == null) return false;
+        bool armed = _batteryArmed.GetValueOrDefault(id, true);
+        if (battery >= 30) { _batteryArmed[id] = true; return false; }
+        if (battery <= 20 && armed) { _batteryArmed[id] = false; return true; }
+        return false;
+    }
 
     /// <summary>Eşleşmiş aygıtların ilk listesi tamamlandı; bundan sonraki bağlantılar yenidir.</summary>
     public void ListCompleted() => _listed = true;

@@ -52,6 +52,11 @@
                             <TextBlock x:Name="IdleDownloadText" Margin="4,0,0,0" FontSize="12" Opacity="0.8" VerticalAlignment="Center"/>
                         </StackPanel>
                         <TextBlock x:Name="IdleTimer" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFB547" VerticalAlignment="Center"/>
+                        <!-- Yer darsa adı kısalır, kalan süre hep görünür -->
+                        <DockPanel x:Name="IdleCountdown" MaxWidth="140" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed">
+                            <TextBlock x:Name="IdleCountdownLeft" DockPanel.Dock="Right" FontSize="12.5" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="IdleCountdownName" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
                     </StackPanel>
                 </DockPanel>
 
