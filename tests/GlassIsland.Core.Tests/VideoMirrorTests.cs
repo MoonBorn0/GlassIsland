@@ -8,6 +8,9 @@ public class VideoMirrorTests
     [InlineData("Title - Chrome", " title ", true)]
     [InlineData("A   long\ttitle", "long title", true)]
     [InlineData("Chrome", "", false)]
+    // YouTube adı parçalı harflerle (s + çengel) bildirebiliyor, sekme başlığında ise tek harf var.
+    [InlineData("Ta\u015Facak B\u00F6l\u00FCm - YouTube - Google Chrome", "Tas\u0327acak Bo\u0308lu\u0308m", true)]
+    [InlineData("Ta\u015Facak - YouTube - Google Chrome", "Tasacak", false)]
     public void MatchesTitles(string window, string media, bool expected) => Assert.Equal(expected, VideoMirror.TitleMatches(window, media));
 
     [Theory]

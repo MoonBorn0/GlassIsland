@@ -3,7 +3,7 @@ namespace GlassIsland.Core;
 public static class VideoMirror
 {
     public static bool TitleMatches(string windowTitle, string mediaTitle) =>
-        !string.IsNullOrWhiteSpace(mediaTitle) && Normalize(windowTitle).Contains(Normalize(mediaTitle), StringComparison.OrdinalIgnoreCase);
+        !string.IsNullOrWhiteSpace(mediaTitle) && Normalize(windowTitle).Contains(Normalize(mediaTitle), StringComparison.InvariantCultureIgnoreCase);
 
     /// <summary>Windows'un Medya Oynatıcı'sı müzik de çalar; yalnızca video oynatırken adaya yansıtılır.</summary>
     public static bool IsPlayerVideo(string? appId, bool isVideo) =>
