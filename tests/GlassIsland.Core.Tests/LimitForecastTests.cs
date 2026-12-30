@@ -2,6 +2,7 @@ using GlassIsland.Core;
 
 namespace GlassIsland.Core.Tests;
 
+[Collection("Dil")]
 public class LimitForecastTests
 {
     static readonly DateTime T = new(2026, 12, 27, 12, 0, 0, DateTimeKind.Utc);
