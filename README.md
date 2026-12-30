@@ -22,7 +22,7 @@ Windows'un görev çubuğunun yerini alan, koyu cam görünümlü, akıcı anima
 |---|---|
 | 🏝️ **Dinamik Ada** | Ekranın üst kenarına yapışık bir çentik: boştayken pil ve saat, bir şey olunca müzik, ses/parlaklık ya da yapay zekâ durumu. Fareyle üstüne gelince müzik, kontrol merkezi ve yapay zekâ sayfaları açılır. |
 | 🧊 **Cam Dock** | Windows görev çubuğunun yerini alır. Her monitörde ayrı çalışır, alta gelince ince bir tutamaçtan açılır, pencere önizlemesi ve sürükle-bırak sıralama vardır. |
-| 💬 **Oda sohbeti** | dock'taki sohbet simgesi arkadaş odanızı küçük bir pencerede açar: yazışma, fotoğraf ve sesli konuşma. Odaya yalnızca davet bağlantısıyla girilir. Pencere kapanınca sesli konuşma sürer. Simge ayarlardan kaldırılabilir. |
+| 💬 **Oda sohbeti** | dock'taki sohbet simgesi arkadaş odanızı küçük bir pencerede açar: yazışma, fotoğraf ve sesli konuşma. Kendi odanızı kurabilir ya da bir odaya davet bağlantısıyla (veya oda adı ve şifresiyle) girebilirsiniz. Pencere kapanınca sesli konuşma sürer. Simge ayarlardan kaldırılabilir. |
 | 🖱️ **Uygulamaların kendi menüleri** | Sağ tıkta uygulamanın atlama listesi: Chrome → *Yeni Gizli pencere*, son kapatılanlar; Not Defteri → son dosyalar; Terminal → profiller. |
 | 🤖 **Yapay zekâ kontrol merkezi** | Claude Code, Codex ve Gemini (Antigravity) çalışırken / onay beklerken / bitince adada görünür. Claude'un çoktan seçmeli sorularını adadan yanıtlayabilir, biten işin son mesajını ve sizi bekleyen oturumları görebilirsiniz. Adanın yapay zekâ sayfasında kalan kullanım limitleri halkalarla izlenir, limit dolmadan uyarı gelir. |
 | ⚡ **Başlatıcı (Ctrl+Space)** | Uygulama, pencere ve dosya arama; hesap, birim ve döviz çevirme; sık kullanılanlar, canlı CPU/RAM ve medya kartları. |
