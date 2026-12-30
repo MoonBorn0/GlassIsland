@@ -28,6 +28,9 @@ public sealed class EnglishTextTests : IDisposable
     }
 
     [Fact]
+    public void OdaNameHasEnglishTranslation() => Assert.Equal("Oda chat", Lang.T("Oda sohbeti"));
+
+    [Fact]
     public void Limits()
     {
         Assert.Equal("Claude · 5% of weekly limit left",

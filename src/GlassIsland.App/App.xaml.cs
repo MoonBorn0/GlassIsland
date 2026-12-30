@@ -23,6 +23,8 @@ public partial class App : System.Windows.Application
     Launcher.StartKeyService? _startKey;
     Dock.DockDisplays? _displays;
     Dock.DockBackend? _dockBackend;
+    Dock.OdaWindow? _odaWindow;
+    OdaState _odaState = new(false, 0);
     readonly System.Windows.Threading.DispatcherTimer _badgeTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     Services.TaskbarTintService? _taskbarTint;
     Services.DndAudioMute? _dndMute;
@@ -78,10 +80,19 @@ public partial class App : System.Windows.Application
                 // Dosya yazılamasa da ayarlar bu oturumda geçerli.
             }
             Lang.Use(s.Language);
+            _odaWindow?.ApplyLanguage();
             JumpMenu.ApplyTheme(s);
             _window.ApplySettings(s);
             _launcher.ApplySettings(s);
             _dock.ApplySettings(s);
+            if (!s.UsesDock(BarItems.Oda))
+            {
+                _odaWindow?.ShutdownWindow();
+                _odaWindow = null;
+                _odaState = new OdaState(false, 0);
+                _dock.SetOdaState(_odaState);
+                _displays?.SetOdaState(_odaState);
+            }
             // Tepsi sunucusu açıkken görev çubuğu mesajları bize gelir: Windows çubuğunun otomatik gizleme
             // durumu, sunucu durdurulduktan sonra geri alınsın, başlatılmadan önce ayarlansın.
             bool tray = HostsTray(s);
@@ -125,6 +136,24 @@ public partial class App : System.Windows.Application
         _tray = new TrayIcon(settings, Apply, () => Shutdown(), _launcher.Toggle, OpenSettings);
         _dock.SettingsMenuRequested += _tray.ShowMenu;
         _dock.SearchRequested += _launcher.Toggle;
+        void OpenOda(FrameworkElement anchor)
+        {
+            if (!settings.UsesDock(BarItems.Oda)) return;
+            if (_odaWindow is null)
+            {
+                string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GlassIsland", "Oda");
+                var window = _odaWindow = new Dock.OdaWindow(OdaLink.Site, folder);
+                window.StateChanged += state =>
+                {
+                    if (_odaWindow != window) return;
+                    _odaState = state;
+                    _dock.SetOdaState(state);
+                    _displays?.SetOdaState(state);
+                };
+            }
+            _odaWindow.Toggle(anchor);
+        }
+        _dock.OdaRequested += OpenOda;
         FrameworkElement? startAnchor = null;
         Action<FrameworkElement> openStart = anchor =>
         {
@@ -154,7 +183,9 @@ public partial class App : System.Windows.Application
         // Dock (ve Windows çubuğunun otomatik gizlemesi) StartServices içinde kuruldu; tepsiyi şimdi devral.
         Dock.TrayHost.Apply(HostsTray(settings));
         _dock.SecondaryDisplays = _displays = new Dock.DockDisplays(
-            settings, _dockBackend, _tray.ShowMenu, _launcher.Toggle, openStart);
+            settings, _dockBackend, _tray.ShowMenu, _launcher.Toggle, openStart, OpenOda);
+        _dock.SetOdaState(_odaState);
+        _displays.SetOdaState(_odaState);
         var badges = new Dock.AiBadges();
         void UpdateBadges()
         {
@@ -194,6 +225,8 @@ public partial class App : System.Windows.Application
         _startKey?.Dispose();
         Dock.TrayHost.Stop();
         StopServices();
+        _odaWindow?.ShutdownWindow();
+        _odaWindow = null;
         _displays?.Dispose();
         _taskbarTint?.Dispose();
         _dndMute?.Dispose();

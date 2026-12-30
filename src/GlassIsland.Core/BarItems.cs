@@ -10,7 +10,7 @@ public static class BarItems
     public const string Level = "island.level", Battery = "island.battery", Bluetooth = "island.bluetooth", Capture = "island.capture";
     public const string Video = "island.video";
     public const string Countdown = "island.countdown";
-    public const string Start = "dock.start", Search = "dock.search", Tray = "dock.tray", Status = "dock.status", Clock = "dock.clock", Badges = "dock.badges";
+    public const string Start = "dock.start", Search = "dock.search", Oda = "dock.oda", Tray = "dock.tray", Status = "dock.status", Clock = "dock.clock", Badges = "dock.badges";
     public const string Projects = "side.projects", Files = "side.files", Today = "side.today";
 
     /// <summary>Adanın sayfaları, <see cref="IslandPage"/> sırasıyla.</summary>
@@ -43,6 +43,7 @@ public static class BarItems
     [
         new(Start, "\uE80A", "Başlat düğmesi"),
         new(Search, "\uE721", "Arama"),
+        new(Oda, "\uE8BD", "Oda sohbeti"),
         new(Tray, "\uE70E", "Sistem tepsisi"),
         new(Status, "\uE839", "Ağ, ses ve pil"),
         new(Clock, "\uE823", "Saat ve tarih"),

@@ -164,7 +164,7 @@
                                 VerticalAlignment="Center"/>
                 </ScrollViewer>
 
-                <!-- Sağ grup: ayırıcı, tepsi oku, ağ/ses/pil kümesi, saat ve tarih -->
+                <!-- Sağ grup: ayırıcı, Oda, tepsi oku, ağ/ses/pil kümesi, saat ve tarih -->
                 <StackPanel x:Name="RightGroupPanel"
                             Grid.Column="2"
                             Orientation="Horizontal"
@@ -176,6 +176,30 @@
                             Margin="8,0,6,0"
                             Background="#22FFFFFF"
                             VerticalAlignment="Center"/>
+
+                    <Button x:Name="OdaButton"
+                            Style="{StaticResource DockPillButton}"
+                            Width="34"
+                            Height="38"
+                            Margin="0,0,2,0"
+                            ToolTip="Oda sohbeti"
+                            Click="OdaButton_Click">
+                        <Grid Width="34" Height="38">
+                            <TextBlock FontFamily="{StaticResource IconFont}"
+                                       Text="&#xE8BD;"
+                                       FontSize="14"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"/>
+                            <Ellipse x:Name="OdaDot"
+                                     Width="7"
+                                     Height="7"
+                                     HorizontalAlignment="Right"
+                                     VerticalAlignment="Top"
+                                     Margin="0,5,4,0"
+                                     IsHitTestVisible="False"
+                                     Visibility="Collapsed"/>
+                        </Grid>
+                    </Button>
 
                     <Button x:Name="TrayButton"
                             Style="{StaticResource DockPillButton}"

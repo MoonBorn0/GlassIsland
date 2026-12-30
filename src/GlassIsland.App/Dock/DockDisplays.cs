@@ -18,15 +18,18 @@ internal sealed class DockDisplays : IDisposable
     readonly IDockBackend _backend;
     readonly Action _options, _search;
     readonly Action<FrameworkElement> _start;
+    readonly Action<FrameworkElement> _oda;
+    OdaState _odaState = new(false, 0);
     AppSettings _settings;
 
     internal DockDisplays(AppSettings settings, IDockBackend backend, Action options,
-        Action search, Action<FrameworkElement> start)
+        Action search, Action<FrameworkElement> start, Action<FrameworkElement> oda)
     {
         _backend = backend;
         _options = options;
         _search = search;
         _start = start;
+        _oda = oda;
         _settings = settings;
         _timer.Tick += (_, _) => Sync();
         Apply(settings);
@@ -44,6 +47,12 @@ internal sealed class DockDisplays : IDisposable
     internal void SetAiStatuses(IReadOnlyDictionary<string, AiState> states)
     {
         foreach (var pair in _others.Values) pair.Window.SetAiStatuses(states);
+    }
+
+    internal void SetOdaState(OdaState state)
+    {
+        _odaState = state;
+        foreach (var pair in _others.Values) pair.Window.SetOdaState(state);
     }
 
     internal void Apply(AppSettings settings)
@@ -87,6 +96,8 @@ internal sealed class DockDisplays : IDisposable
             window.SettingsMenuRequested += _options;
             window.SearchRequested += _search;
             window.StartRequested += _start;
+            window.OdaRequested += _oda;
+            window.SetOdaState(_odaState);
             var bar = new DockBar(window, id);
             _others.Add(id, (window, bar));
             // Position the HWND before its first visible frame, including on

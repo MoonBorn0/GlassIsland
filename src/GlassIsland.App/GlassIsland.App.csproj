@@ -26,6 +26,7 @@
     <PackageReference Include="System.Management" Version="8.0.0" />
     <PackageReference Include="QRCoder" Version="1.10.0" />
     <PackageReference Include="ManagedShell" Version="0.0.379" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4129.50" />
   </ItemGroup>
 
 </Project>

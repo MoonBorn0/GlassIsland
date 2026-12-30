@@ -91,6 +91,8 @@ public partial class DockWindow : Window
 
     static readonly SolidColorBrush ChargingDarkBrush = Frozen(Color.FromRgb(0x6E, 0xE7, 0x9C));
     static readonly SolidColorBrush ChargingLightBrush = Frozen(Color.FromRgb(0x1A, 0x8C, 0x49));
+    static readonly SolidColorBrush DarkAccentBrush = Frozen(Color.FromRgb(0xFF, 0x5C, 0x7A));
+    static readonly SolidColorBrush LightAccentBrush = Frozen(Color.FromRgb(0xD6, 0x3B, 0x5B));
     static readonly SolidColorBrush DangerDarkBrush = Frozen(Color.FromRgb(0xFF, 0x7A, 0x7A));
     static readonly SolidColorBrush DangerLightBrush = Frozen(Color.FromRgb(0xD1, 0x34, 0x38));
 
@@ -174,6 +176,8 @@ public partial class DockWindow : Window
 
     bool IsEffectivelyVisible => _settings.Dock && !_suppressed;
     internal DockDisplays? SecondaryDisplays { get; set; }
+    internal event Action<FrameworkElement>? OdaRequested;
+    OdaState _odaState = new(false, 0);
     /// <summary>Başlat panelinin hizalanacağı yer: düğmesi, o çıkarılmışsa dock'un kendisi.</summary>
     internal FrameworkElement StartAnchor => _settings.Shows(BarItems.Start) ? StartButton : DockContainer;
 
@@ -410,7 +414,10 @@ public partial class DockWindow : Window
         _groupDivider.Background = dividerBrush;
         StartButton.Visibility = PartVisibility(BarItems.Start);
         SearchButton.Visibility = PartVisibility(BarItems.Search);
+        OdaButton.Visibility = PartVisibility(BarItems.Oda);
+        OdaButton.ToolTip = Lang.T("Oda sohbeti");
         TrayButton.Visibility = PartVisibility(BarItems.Tray);
+        UpdateOdaDot();
         StatusButton.Visibility = PartVisibility(BarItems.Status);
         CollapseEmptyGroups();
 
@@ -482,8 +489,36 @@ public partial class DockWindow : Window
     void CollapseEmptyGroups()
     {
         LeftGroupPanel.Visibility = _settings.Shows(BarItems.Start) || _settings.Shows(BarItems.Search) ? Visibility.Visible : Visibility.Collapsed;
-        RightGroupPanel.Visibility = _settings.Shows(BarItems.Tray) || _settings.Shows(BarItems.Status) || ClockButton.Visibility == Visibility.Visible
+        RightGroupPanel.Visibility = _settings.Shows(BarItems.Oda) || _settings.Shows(BarItems.Tray) || _settings.Shows(BarItems.Status) || ClockButton.Visibility == Visibility.Visible
             ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    internal void SetOdaState(OdaState state)
+    {
+        _odaState = state;
+        UpdateOdaDot();
+    }
+
+    void UpdateOdaDot()
+    {
+        if (OdaDot is null) return;
+        if (_odaState.Voice)
+        {
+            OdaDot.Fill = _settings.LightGlass ? ChargingLightBrush : ChargingDarkBrush;
+            OdaDot.Visibility = Visibility.Visible;
+        }
+        else if (_odaState.Unread > 0)
+        {
+            OdaDot.Fill = _settings.LightGlass ? LightAccentBrush : DarkAccentBrush;
+            OdaDot.Visibility = Visibility.Visible;
+        }
+        else OdaDot.Visibility = Visibility.Collapsed;
+    }
+
+    void OdaButton_Click(object sender, RoutedEventArgs e)
+    {
+        CloseContextMenu();
+        OdaRequested?.Invoke(OdaButton);
     }
 
     // ---------- Veri yenileme (backend.Changed + 1 sn saat/durum zamanlayıcısı) ----------
