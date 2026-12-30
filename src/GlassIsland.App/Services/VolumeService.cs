@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using GlassIsland.Core;
 using NAudio.CoreAudioApi;
 using NAudio.CoreAudioApi.Interfaces;
@@ -12,6 +13,14 @@ internal sealed class VolumeService : IDisposable, IMMNotificationClient
     readonly Action _onVolumeChanged;
     MMDeviceEnumerator? _enumerator;
     MMDevice? _device;
+    // Windows'un ses hizmeti takılırsa bu çağrılar dönmez; arayüzde değil, burada sırayla çalışırlar.
+    Task _work = Task.CompletedTask;
+    readonly object _gate = new();
+
+    void Queue(Action work)
+    {
+        lock (_gate) _work = _work.ContinueWith(_ => work(), TaskScheduler.Default);
+    }
 
     public VolumeService(IslandWindow window, Action onVolumeChanged)
     {
@@ -19,7 +28,9 @@ internal sealed class VolumeService : IDisposable, IMMNotificationClient
         _onVolumeChanged = onVolumeChanged;
     }
 
-    public void Start()
+    public void Start() => Queue(Register);
+
+    void Register()
     {
         try
         {
@@ -63,7 +74,7 @@ internal sealed class VolumeService : IDisposable, IMMNotificationClient
     public void OnDefaultDeviceChanged(DataFlow flow, Role role, string defaultDeviceId)
     {
         if (flow == DataFlow.Render && role == Role.Multimedia)
-            _window.Dispatcher.BeginInvoke(AttachDefault);
+            Queue(AttachDefault);
     }
 
     public void OnDeviceStateChanged(string deviceId, DeviceState newState) { }
@@ -71,7 +82,9 @@ internal sealed class VolumeService : IDisposable, IMMNotificationClient
     public void OnDeviceRemoved(string deviceId) { }
     public void OnPropertyValueChanged(string pwstrDeviceId, PropertyKey key) { }
 
-    public void Dispose()
+    public void Dispose() => Queue(Release);
+
+    void Release()
     {
         Detach();
         try { _enumerator?.UnregisterEndpointNotificationCallback(this); } catch { }

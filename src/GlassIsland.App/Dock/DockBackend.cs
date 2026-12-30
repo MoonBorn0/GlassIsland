@@ -34,6 +34,8 @@ public sealed class DockBackend : IDockBackend, IDisposable
     long _statusTime;
     MMDevice? _audio;
     long _audioTime;
+    Task? _audioRead;
+    volatile Tuple<int, bool> _level = Tuple.Create(0, false);
     (bool Up, bool Wifi)? _network;
     volatile bool _networkDirty = true;
 
@@ -295,24 +297,14 @@ public sealed class DockBackend : IDockBackend, IDisposable
     public DockStatus Status()
     {
         if (_status != null && Environment.TickCount64 - _statusTime < 1000) return _status;
-        int volume = 0;
-        bool muted = false;
-        try
+        // Windows'un ses hizmeti takılırsa bu okuma hiç dönmez; dock (ve görev çubuğu) onunla donmasın.
+        // Takılıyken yeni okuma başlatılmaz, son bilinen düzey gösterilir.
+        if (_audioRead is not { IsCompleted: false })
         {
-            // Ses aygıtını önbellekte tut; varsayılan aygıt 10 sn'de bir yeniden alınır (her saniye COM nesnesi açma).
-            if (_audio == null || Environment.TickCount64 - _audioTime > 10_000)
-            {
-                _audio?.Dispose();
-                _audio = null;
-                using var devices = new MMDeviceEnumerator();
-                _audio = devices.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-                _audioTime = Environment.TickCount64;
-            }
-            var endpoint = _audio.AudioEndpointVolume;
-            volume = (int)Math.Round(100 * endpoint.MasterVolumeLevelScalar);
-            muted = endpoint.Mute;
+            _audioRead = Task.Run(ReadVolume);
+            _audioRead.Wait(50);
         }
-        catch (COMException) { _audio?.Dispose(); _audio = null; }
+        var (volume, muted) = _level;
         // Ağ bağdaştırıcılarını taramak pahalı: yalnızca Windows ağ değişti dediğinde yeniden tara.
         if (_network is not var (up, wifi) || _networkDirty)
         {
@@ -340,6 +332,30 @@ public sealed class DockBackend : IDockBackend, IDisposable
             battery != null && (state.HasFlag(BatteryChargeStatus.Charging) || power.PowerLineStatus == PowerLineStatus.Online));
     }
 
+    void ReadVolume()
+    {
+        try
+        {
+            // Ses aygıtını önbellekte tut; varsayılan aygıt 10 sn'de bir yeniden alınır (her saniye COM nesnesi açma).
+            if (_audio == null || Environment.TickCount64 - _audioTime > 10_000)
+            {
+                _audio?.Dispose();
+                _audio = null;
+                using var devices = new MMDeviceEnumerator();
+                _audio = devices.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+                _audioTime = Environment.TickCount64;
+            }
+            var endpoint = _audio.AudioEndpointVolume;
+            _level = Tuple.Create((int)Math.Round(100 * endpoint.MasterVolumeLevelScalar), endpoint.Mute);
+        }
+        catch (Exception e) when (e is COMException or InvalidCastException)
+        {
+            _audio?.Dispose();
+            _audio = null;
+            _level = Tuple.Create(0, false);
+        }
+    }
+
     void StopWatching()
     {
         _timer.Stop();
@@ -355,7 +371,7 @@ public sealed class DockBackend : IDockBackend, IDisposable
         StopWatching();
         NetworkChange.NetworkAddressChanged -= NetworkChanged;
         NetworkChange.NetworkAvailabilityChanged -= NetworkAvailabilityChanged;
-        _audio?.Dispose();
+        if (_audioRead is not { IsCompleted: false }) _audio?.Dispose();
     }
 
     void NetworkChanged(object? sender, EventArgs e) => _networkDirty = true;

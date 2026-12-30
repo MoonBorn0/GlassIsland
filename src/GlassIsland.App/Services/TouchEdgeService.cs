@@ -565,7 +565,7 @@ internal sealed class TouchEdgeService : IDisposable
                 });
                 return true;
             case TouchEdgeAction.Mute when e.Phase == TouchEdgePhase.Tap:
-                SystemControls.ToggleMute();
+                Task.Run(SystemControls.ToggleMute); // bu iş parçacığı fareyi de dinler; ses hizmeti takılırsa donmasın
                 return true;
             case TouchEdgeAction.Mute when e.Phase == TouchEdgePhase.FirstTap:
                 return true;
@@ -585,7 +585,8 @@ internal sealed class TouchEdgeService : IDisposable
         switch (phase)
         {
             case TouchEdgePhase.Start:
-                int? current = SystemControls.GetVolume();
+                var read = Task.Run(SystemControls.GetVolume);
+                int? current = read.Wait(250) ? read.Result : null;
                 if (current is { } level)
                 {
                     _volumeLevel = level;
@@ -604,7 +605,7 @@ internal sealed class TouchEdgeService : IDisposable
                 if (rounded != _lastVolumeSent)
                 {
                     _lastVolumeSent = rounded;
-                    SystemControls.SetVolume(rounded);
+                    if (!Task.Run(() => SystemControls.SetVolume(rounded)).Wait(250)) _volumeLevel = null;
                 }
                 break;
             case TouchEdgePhase.End:

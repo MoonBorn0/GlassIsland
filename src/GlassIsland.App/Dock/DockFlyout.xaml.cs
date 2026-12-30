@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -26,7 +27,8 @@ internal partial class DockFlyout : Popup
 
     static DockFlyout? _open;
     readonly Brush? _darkBg, _darkBorder;
-    bool _refreshing;
+    bool _refreshing, _audioBusy;
+    Action<AudioEndpointVolume>? _audioChange;
 
     public DockFlyout()
     {
@@ -129,35 +131,52 @@ internal partial class DockFlyout : Popup
     void Refresh(DockStatus status)
     {
         if (!Volume.IsMouseCaptureWithin)
-            WithAudio(device => UpdateAudio(device));
+            WithAudio();
     }
 
-    void UpdateAudio(MMDevice device)
+    void ShowAudio((int Percent, bool Muted)? level)
     {
-        var audio = device.AudioEndpointVolume;
-        var percent = (int)Math.Round(audio.MasterVolumeLevelScalar * 100);
-        Mute.Content = audio.Mute ? "Sesi aç" : "Sessize al";
+        Volume.IsEnabled = Mute.IsEnabled = level != null;
+        if (level is not var (percent, muted))
+        {
+            Level.Text = "—";
+            Mute.Content = "Ses yok";
+            return;
+        }
+        Mute.Content = muted ? "Sesi aç" : "Sessize al";
         Level.Text = $"%{percent}";
+        if (Volume.IsMouseCaptureWithin) return; // sürüklenen kaydırıcıyı geri çekme
         _refreshing = true;
         try { Volume.Value = percent; }
         finally { _refreshing = false; }
     }
 
-    void WithAudio(Action<MMDevice> apply)
+    /// <summary>Sesi arka planda değiştirir ve okur: Windows'un ses hizmeti takılırsa panel donmaz. Beklerken gelen son değişiklik geçerlidir.</summary>
+    async void WithAudio(Action<AudioEndpointVolume>? change = null)
+    {
+        if (change != null) _audioChange = change;
+        if (_audioBusy) return;
+        _audioBusy = true;
+        do
+        {
+            var next = _audioChange;
+            _audioChange = null;
+            ShowAudio(await Task.Run(() => UseAudio(next)));
+        } while (_audioChange != null);
+        _audioBusy = false;
+    }
+
+    static (int Percent, bool Muted)? UseAudio(Action<AudioEndpointVolume>? change)
     {
         try
         {
             using var devices = new MMDeviceEnumerator();
             using var device = devices.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-            apply(device);
-            Volume.IsEnabled = Mute.IsEnabled = true;
+            var audio = device.AudioEndpointVolume;
+            change?.Invoke(audio);
+            return ((int)Math.Round(audio.MasterVolumeLevelScalar * 100), audio.Mute);
         }
-        catch (Exception ex) when (ex is COMException or InvalidOperationException or UnauthorizedAccessException)
-        {
-            Volume.IsEnabled = Mute.IsEnabled = false;
-            Level.Text = "—";
-            Mute.Content = "Ses yok";
-        }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException or InvalidCastException or UnauthorizedAccessException) { return null; }
     }
 
     void ToggleDnd(object sender, RoutedEventArgs e)
@@ -192,22 +211,16 @@ internal partial class DockFlyout : Popup
         DndState.Opacity = active ? 0.95 : 0.65;
     }
 
-    void ToggleMute(object sender, RoutedEventArgs e) => WithAudio(device =>
-    {
-        var audio = device.AudioEndpointVolume;
-        audio.Mute = !audio.Mute;
-        UpdateAudio(device);
-    });
+    void ToggleMute(object sender, RoutedEventArgs e) => WithAudio(audio => audio.Mute = !audio.Mute);
 
     void ChangeVolume(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (_refreshing || !IsOpen) return;
-        WithAudio(device =>
+        double value = e.NewValue;
+        WithAudio(audio =>
         {
-            var audio = device.AudioEndpointVolume;
-            audio.MasterVolumeLevelScalar = (float)(e.NewValue / 100);
-            if (audio.Mute && e.NewValue > 0) audio.Mute = false;
-            UpdateAudio(device);
+            audio.MasterVolumeLevelScalar = (float)(value / 100);
+            if (audio.Mute && value > 0) audio.Mute = false;
         });
     }
 

@@ -2,7 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Windows.Threading;
+using System.Threading;
+using System.Threading.Tasks;
 using NAudio.CoreAudioApi;
 
 namespace GlassIsland.App.Services;
@@ -16,7 +17,10 @@ internal sealed class DndAudioMute : IDisposable
 {
     static readonly string[] Markers = [@"\WindowsApps\Claude_", "claude_pzs8sxrjxfjjc", @"\WindowsApps\OpenAI.Codex_"];
 
-    readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
+    // Windows'un ses hizmeti takılırsa bu iş dönmez; arayüzü dondurmasın diye arka planda, üst üste binmeden çalışır.
+    readonly Timer _timer;
+    readonly object _tick = new();
+    bool _disposed;
     readonly Dictionary<uint, bool> _isTarget = new();
     readonly HashSet<string> _muted = new(); // ses oturumu örnek kimlikleri
     readonly object _lock = new();
@@ -27,14 +31,21 @@ internal sealed class DndAudioMute : IDisposable
 
     internal DndAudioMute()
     {
-        _timer.Tick += (_, _) =>
+        _timer = new Timer(_ => Tick(), null, 2000, 2000);
+    }
+
+    void Tick()
+    {
+        if (!Monitor.TryEnter(_tick)) return;
+        try
         {
+            if (_disposed) return;
             bool dnd = WindowsFocusAssist.TryGetEnabled() == true;
             if (dnd && !_dnd) Watch();
             _dnd = dnd;
             Apply(dnd);
-        };
-        _timer.Start();
+        }
+        finally { Monitor.Exit(_tick); }
     }
 
     void Watch()
@@ -136,10 +147,18 @@ internal sealed class DndAudioMute : IDisposable
 
     public void Dispose()
     {
-        _timer.Stop();
+        _timer.Dispose();
         _dnd = false;
-        Unwatch();
-        Apply(false); // Uygulama kapanırken kıstığımız sesleri açık bırak.
+        // Uygulama kapanırken kıstığımız sesleri açık bırak; ses hizmeti takılıysa kapanışı bekletme.
+        Task.Run(() =>
+        {
+            lock (_tick)
+            {
+                _disposed = true;
+                Unwatch();
+                Apply(false);
+            }
+        }).Wait(2000);
     }
 
     [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
