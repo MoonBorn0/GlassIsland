@@ -35,7 +35,7 @@ Windows'un görev çubuğunun yerini alan, koyu cam görünümlü, akıcı anima
 
 ## 🚀 Kurulum
 
-**Hazır derleme:** [Actions](https://github.com/MoonBorn0/GlassIsland/actions/workflows/build.yml) sekmesindeki son başarılı derlemeden **GlassIsland** dosyasını indirip `GlassIsland.exe`'yi çalıştırın. Tek dosyadır; .NET kurulu olması gerekmez. İmzasız olduğu için SmartScreen uyarısında **Ek bilgi → Yine de çalıştır** deyin.
+**Hazır sürüm:** [Releases](https://github.com/MoonBorn0/GlassIsland/releases/latest) sayfasından `GlassIsland.exe`'yi indirip çalıştırın. Tek dosyadır; .NET kurulu olması gerekmez. İmzasız olduğu için SmartScreen uyarısında **Ek bilgi → Yine de çalıştır** deyin.
 
 **Kaynaktan kurulum** (her açılışta otomatik başlar, tekrar çalıştırmak günceller):
 
