@@ -119,7 +119,10 @@ internal sealed class MediaService : IDisposable
             MediaInfo? info = closed || props == null || string.IsNullOrWhiteSpace(props.Title)
                 ? null
                 : new MediaInfo(props.Title, props.Artist ?? "", playing,
-                    VideoMirror.IsPlayerVideo(session.SourceAppUserModelId, playback?.PlaybackType == Windows.Media.MediaPlaybackType.Video));
+                    VideoMirror.IsPlayerVideo(session.SourceAppUserModelId, playback?.PlaybackType == Windows.Media.MediaPlaybackType.Video),
+                    session.SourceAppUserModelId?.Equals("Chrome", StringComparison.OrdinalIgnoreCase) == true
+                    || session.SourceAppUserModelId?.StartsWith("Chrome.", StringComparison.OrdinalIgnoreCase) == true
+                    || session.SourceAppUserModelId?.StartsWith("Chrome_", StringComparison.OrdinalIgnoreCase) == true);
 
             BitmapImage? art = null;
             // Kapak çoğu zaman başlıktan sonra ayrı bir olayla gelir: kapak olup olmadığı da anahtarın parçası.
@@ -135,7 +138,7 @@ internal sealed class MediaService : IDisposable
                 _playing = playing;
                 _timelineDirty = true;
                 _window.Machine.SetMedia(info);
-                _window.SetSong(info == null ? null : Lyrics.QueryFor(info.Title, info.Artist, session.SourceAppUserModelId, playback?.PlaybackType == Windows.Media.MediaPlaybackType.Music));
+                _window.SetSong(info == null ? null : Lyrics.QueryFor(info.Title, info.Artist, session.SourceAppUserModelId ?? "", playback?.PlaybackType == Windows.Media.MediaPlaybackType.Music));
                 if (info == null) { _window.SetArtwork(null); _lastArtKey = null; }
                 else if (artChanged) { _window.SetArtwork(art); _lastArtKey = artKey; }
                 _window.Refresh();

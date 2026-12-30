@@ -37,6 +37,26 @@ public class VideoMirrorTests
     }
 
     [Fact]
+    public void SnapSelectsSmallestContainingCandidateAndRejectsInvalidOnes()
+    {
+        var motion = (Left: 100, Top: 100, Right: 300, Bottom: 212);
+        var small = (Left: 90, Top: 90, Right: 310, Bottom: 222);
+        var big = (Left: 50, Top: 50, Right: 400, Bottom: 300);
+        Assert.Equal(small, VideoMirror.Snap(motion, new[] { big, small }, Page));
+        Assert.Equal(motion, VideoMirror.Snap(motion, new[] { (0, 0, 1000, 1000), (0, 0, 100, 60), (0, 0, 300, 100) }, Page));
+        Assert.Equal(motion, VideoMirror.Snap(motion, Array.Empty<(int, int, int, int)>(), Page));
+    }
+
+    static readonly (int, int, int, int) Page = (0, 0, 5000, 5000);
+
+    [Fact]
+    public void DoesNotGrowAVideoThatAlreadyFillsMuchOfThePage()
+    {
+        var video = (200, 120, 840, 480);
+        Assert.Equal(video, VideoMirror.Snap(video, new[] { (0, 0, 1100, 650) }, (0, 0, 1100, 650)));
+    }
+
+    [Fact]
     public void VideoLayout_FitsAspectAndIgnoresHoverAndFullscreen()
     {
         var (w16, h16) = IslandLayout.VideoSize(16.0 / 9);

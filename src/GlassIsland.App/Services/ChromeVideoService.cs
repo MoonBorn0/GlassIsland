@@ -165,7 +165,9 @@ internal sealed class ChromeVideoService : IDisposable
 
         if (media.IsPlayerVideo) return PollPlayer(media.Title, dismissedTitle != null);
 
-        if (!TryFindChromeWindow(media.Title, out nint chrome, out string windowTitle, out Win32.RECT windowRect))
+        bool titled = TryFindChromeWindow(media.Title, out nint chrome, out string windowTitle, out Win32.RECT windowRect);
+        // Kimi site videonun adını sekme başlığından farklı bildirir: en öndeki Chrome penceresinde hareket aranır.
+        if (!titled && !(media.IsChrome && TryFindUntitledChrome(out chrome, out windowTitle, out windowRect)))
         {
             _covered = 0;
             return null;
@@ -225,7 +227,9 @@ internal sealed class ChromeVideoService : IDisposable
         var now = DateTime.UtcNow;
         if (now >= _nextSearchAt)
         {
-            var foundSource = FindVideoRelative(chrome, windowRect);
+            // Adı eşleşen sekme varsa video öndeki sayfada değil, arka plandaki o sekmededir.
+            var foundSource = !titled && HasMatchingChromeTab(media.Title) ? null : FindVideoRelative(chrome, windowRect, !titled);
+            now = DateTime.UtcNow; // hareket araması birkaç saniye sürer
             if (foundSource is { } relative)
             {
                 _cachedSource = relative;
@@ -368,7 +372,7 @@ internal sealed class ChromeVideoService : IDisposable
     }
 
     /// <summary>Chrome'un görünür içerik penceresinde video dikdörtgenini bulup pencereye göre döndürür.</summary>
-    static Win32.RECT? FindVideoRelative(nint chrome, Win32.RECT windowRect)
+    Win32.RECT? FindVideoRelative(nint chrome, Win32.RECT windowRect, bool untitled)
     {
         var children = new List<nint>();
         EnumChildWindows(chrome, (child, _) =>
@@ -380,7 +384,7 @@ internal sealed class ChromeVideoService : IDisposable
 
         foreach (var child in children)
         {
-            var screenRect = FindVideoInRenderHost(child);
+            var screenRect = FindVideoInRenderHost(child, chrome, windowRect, untitled);
             if (screenRect is not { } found) continue;
 
             var currentWindow = Win32.GetWindowRect(chrome, out var latest) ? latest : windowRect;
@@ -398,7 +402,7 @@ internal sealed class ChromeVideoService : IDisposable
         return null;
     }
 
-    static (int Left, int Top, int Right, int Bottom)? FindVideoInRenderHost(nint child)
+    (int Left, int Top, int Right, int Bottom)? FindVideoInRenderHost(nint child, nint chrome, Win32.RECT windowRect, bool untitled)
     {
         try
         {
@@ -410,14 +414,21 @@ internal sealed class ChromeVideoService : IDisposable
             if (page == null || !TryToRect(page.Current.BoundingRectangle, out var pageRect))
                 return null;
 
-            var player = page.FindFirst(TreeScope.Subtree, MoviePlayerCondition);
+            var player = untitled ? null : page.FindFirst(TreeScope.Subtree, MoviePlayerCondition);
             if (player != null && TryToRect(player.Current.BoundingRectangle, out var playerRect))
             {
                 if (VideoMirror.Clip(playerRect, pageRect) is { } clippedPlayer)
                     return clippedPlayer;
             }
 
-            return FindFallbackVideo(page, pageRect);
+            var candidates = FindCandidates(page, pageRect);
+            var motion = WindowMotion.Find(chrome, windowRect, pageRect, () =>
+            {
+                lock (_gate) return _disposed;
+            });
+            if (motion is { } moving)
+                return VideoMirror.Clip(VideoMirror.Snap(moving, candidates.ConvertAll(c => c.Rect), pageRect), pageRect);
+            return untitled ? null : LargestHinted(candidates);
         }
         catch (Exception e) when (e is ElementNotAvailableException or COMException or InvalidOperationException or ArgumentException)
         {
@@ -425,8 +436,20 @@ internal sealed class ChromeVideoService : IDisposable
         }
     }
 
-    static (int Left, int Top, int Right, int Bottom)? FindFallbackVideo(
-        AutomationElement page,
+    static (int Left, int Top, int Right, int Bottom)? LargestHinted(List<((int Left, int Top, int Right, int Bottom) Rect, bool Hinted)> candidates)
+    {
+        (int Left, int Top, int Right, int Bottom)? best = null;
+        long area = 0;
+        foreach (var (rect, hinted) in candidates)
+        {
+            if (!hinted) continue;
+            long candidateArea = (long)(rect.Right - rect.Left) * (rect.Bottom - rect.Top);
+            if (candidateArea > area) { area = candidateArea; best = rect; }
+        }
+        return best;
+    }
+
+    static List<((int Left, int Top, int Right, int Bottom) Rect, bool Hinted)> FindCandidates(AutomationElement page,
         (int Left, int Top, int Right, int Bottom) pageRect)
     {
         var cache = new CacheRequest
@@ -444,18 +467,15 @@ internal sealed class ChromeVideoService : IDisposable
         {
             descendants = page.FindAll(TreeScope.Descendants, Condition.TrueCondition);
         }
-        if (descendants == null) return null;
+        var result = new List<((int Left, int Top, int Right, int Bottom) Rect, bool Hinted)>();
+        if (descendants == null) return result;
 
         int pageWidth = pageRect.Right - pageRect.Left;
         int pageHeight = pageRect.Bottom - pageRect.Top;
-        (int Left, int Top, int Right, int Bottom)? best = null;
-        long bestArea = 0;
 
         foreach (AutomationElement element in descendants)
         {
             var info = element.Cached;
-            if (!HasVideoHint(info.AutomationId) && !HasVideoHint(info.ClassName) && !HasVideoHint(info.Name))
-                continue;
             if (!TryToRect(info.BoundingRectangle, out var rect))
                 continue;
 
@@ -467,15 +487,45 @@ internal sealed class ChromeVideoService : IDisposable
             if (VideoMirror.Clip(rect, pageRect) is not { } clipped)
                 continue;
 
-            long area = (long)width * height;
-            if (area > bestArea)
-            {
-                bestArea = area;
-                best = clipped;
-            }
+            result.Add((clipped, HasVideoHint(info.AutomationId) || HasVideoHint(info.ClassName) || HasVideoHint(info.Name)));
         }
+        return result;
+    }
 
-        return best;
+    static bool TryFindUntitledChrome(out nint chosen, out string title, out Win32.RECT rect)
+    {
+        nint found = 0;
+        Win32.RECT foundRect = default;
+        Win32.EnumWindows((hwnd, _) =>
+        {
+            if (!Win32.IsWindowVisible(hwnd) || Win32.IsIconic(hwnd) || GetClass(hwnd) != "Chrome_WidgetWin_1" || IsCloaked(hwnd) || !IsProcess(hwnd, "chrome") || !Win32.GetWindowRect(hwnd, out var r)) return true;
+            if (r.Right <= r.Left || r.Bottom <= r.Top) return true;
+            // Chrome'un balonları da aynı sınıftan ayrı pencerelerdir ("Sayfalar geri yüklensin mi?").
+            if (!GetTitle(hwnd).Contains(" - Google Chrome", StringComparison.Ordinal)) return true;
+            found = hwnd; foundRect = r; return false;
+        }, IntPtr.Zero);
+        chosen = found; title = found == 0 ? "" : GetTitle(found); rect = foundRect;
+        return found != 0;
+    }
+
+    static bool HasMatchingChromeTab(string title)
+    {
+        bool matched = false;
+        Win32.EnumWindows((hwnd, _) =>
+        {
+            if (!Win32.IsWindowVisible(hwnd) || Win32.IsIconic(hwnd) || GetClass(hwnd) != "Chrome_WidgetWin_1" || IsCloaked(hwnd) || !IsProcess(hwnd, "chrome")) return true;
+            try
+            {
+                var root = AutomationElement.FromHandle(hwnd);
+                var tabs = root?.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem));
+                if (tabs == null) return true;
+                foreach (AutomationElement tab in tabs)
+                    if (VideoMirror.TitleMatches(tab.Current.Name, title)) { matched = true; return false; }
+            }
+            catch (Exception e) when (e is ElementNotAvailableException or COMException or InvalidOperationException) { }
+            return true;
+        }, IntPtr.Zero);
+        return matched;
     }
 
     // Chrome erişilebilirlik ağacını yalnızca MSAA sorgusu geldikten sonra oluşturur.
